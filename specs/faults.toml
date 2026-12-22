@@ -1042,53 +1042,59 @@ new = '''
 id = "T1"
 promise = "terminal restore"
 what = "Surface.run leaves the cursor hidden"
-caught_by = ["tests/unit/test_surface.py::TestRunSetupFailureRestoresTerminal::test_setup_failure_exits_alt_screen"]
+caught_by = ["tests/integration/test_terminal_restore.py::test_the_terminal_is_back_as_soon_as_the_call_returns"]
 [[fault.edits]]
 file = "tui/surface.py"
 old = '''
-            self._writer.show_cursor()
-            self._writer.exit_alt_screen()'''
+        writer.show_cursor()
+        writer.exit_alt_screen()
+'''
 new = '''
-            self._writer.exit_alt_screen()'''
+        writer.exit_alt_screen()
+'''
 
 [[fault]]
 id = "T2"
 promise = "terminal restore"
 what = "Surface.run leaves the alt screen on"
-caught_by = ["tests/unit/test_surface.py::TestRunSetupFailureRestoresTerminal::test_setup_failure_exits_alt_screen"]
+caught_by = ["tests/integration/test_terminal_restore.py::test_the_terminal_is_back_as_soon_as_the_call_returns"]
 [[fault.edits]]
 file = "tui/surface.py"
 old = '''
-            self._writer.show_cursor()
-            self._writer.exit_alt_screen()'''
+        writer.show_cursor()
+        writer.exit_alt_screen()
+'''
 new = '''
-            self._writer.show_cursor()'''
+        writer.show_cursor()
+'''
 
 [[fault]]
 id = "T3"
 promise = "terminal restore"
 what = "Surface.run leaves mouse reporting on"
-open = "no test notices"
+caught_by = ["tests/integration/test_terminal_restore.py::test_the_terminal_is_back_as_soon_as_the_call_returns"]
 [[fault.edits]]
 file = "tui/surface.py"
 old = '''
-            if self._enable_mouse:
-                self._writer.disable_mouse()
+            writer.disable_mouse()
 '''
 new = '''
+            pass
 '''
 
 [[fault]]
 id = "T4"
 promise = "terminal restore"
-what = "SIGWINCH handler left installed"
-open = "no test notices"
+what = "the app's SIGWINCH handler is not put back"
+caught_by = ["tests/integration/test_terminal_restore.py::test_the_terminal_is_back_as_soon_as_the_call_returns"]
 [[fault.edits]]
-file = "tui/surface.py"
+file = "_terminal.py"
 old = '''
-                loop.remove_signal_handler(signal.SIGWINCH)'''
+            signal.signal(signum, previous)
+'''
 new = '''
-                pass'''
+            pass
+'''
 
 [[fault]]
 id = "T5"
@@ -1107,102 +1113,57 @@ new = '''
 id = "T6"
 promise = "terminal restore"
 what = "cbreak never restored on exit"
-open = "no test notices"
+caught_by = ["tests/integration/test_terminal_restore.py::test_the_terminal_is_back_as_soon_as_the_call_returns"]
 [[fault.edits]]
 file = "keyboard.py"
 old = '''
-                termios.tcsetattr(self._fd, termios.TCSADRAIN, self._old_settings)'''
+                        termios.tcsetattr(fd, termios.TCSANOW, found)
+'''
 new = '''
-                pass'''
+                        pass
+'''
 
 [[fault]]
 id = "T7"
 promise = "terminal restore"
 what = "InPlaceRenderer.__exit__ leaves the cursor hidden"
-open = "no test notices"
+caught_by = ["tests/integration/test_terminal_restore.py::test_the_terminal_is_back_as_soon_as_the_call_returns"]
 [[fault.edits]]
 file = "inplace.py"
 old = '''
-        if self._active:
-            self._writer.show_cursor()
-            self._active = False
-
-    def render'''
+            lambda writer: writer.show_cursor(),
+'''
 new = '''
-        if self._active:
-            self._active = False
-
-    def render'''
-
-[[fault]]
-id = "T8"
-promise = "terminal restore"
-what = "finalize leaves the cursor hidden"
-caught_by = ["tests/unit/test_inplace_renderer.py::TestInPlaceRenderer::test_render_writes_ansi_sequences"]
-[[fault.edits]]
-file = "inplace.py"
-old = '''
-            self._render_frame(block)
-
-        if self._active:
-            self._writer.show_cursor()
-            self._active = False'''
-new = '''
-            self._render_frame(block)
-
-        if self._active:
-            self._active = False'''
+            lambda writer: None,
+'''
 
 [[fault]]
 id = "T9"
 promise = "terminal restore"
-what = "alt screen entered before the try (setup failure not restored)"
-caught_by = ["tests/unit/test_surface.py::TestRunSetupFailureRestoresTerminal::test_setup_failure_exits_alt_screen"]
+what = "a kill skips the restore"
+caught_by = ["tests/integration/test_terminal_restore.py::test_kill_leaves_the_terminal_as_found"]
 [[fault.edits]]
-file = "tui/surface.py"
+file = "_terminal.py"
 old = '''
-        try:
-            self._writer.enter_alt_screen()
-            self._writer.hide_cursor()
-            if self._enable_mouse:
-                self._writer.enable_mouse(all_motion=self._mouse_all_motion)
-
-            # Initial sizing
-            width, height = self._writer.size()'''
-new = '''
-        self._writer.enter_alt_screen()
-        self._writer.hide_cursor()
-        width, height = self._writer.size()
-        try:
-            if self._enable_mouse:
-                self._writer.enable_mouse(all_motion=self._mouse_all_motion)'''
-
-[[fault]]
-id = "T10"
-promise = "terminal restore"
-what = "prompt CELL rung never exits cbreak"
-caught_by = ["tests/unit/test_prompts.py::test_cell_abort_restores_cbreak_before_settling"]
-[[fault.edits]]
-file = "cli/_prompt_cell.py"
-old = '''
-            if keyboard is not None:
-                keyboard.__exit__()
+    signal.signal(signum, signal.SIG_DFL)  # first: a second one ends a restore that is stuck
+    _suspend_all()
 '''
 new = '''
+    signal.signal(signum, signal.SIG_DFL)  # first: a second one ends a restore that is stuck
 '''
 
 [[fault]]
 id = "T11"
 promise = "terminal restore"
 what = "Surface runs without entering cbreak"
-open = "no test notices"
+caught_by = ["tests/integration/test_terminal_restore.py::test_fg_takes_the_modes_again"]
 [[fault.edits]]
 file = "tui/surface.py"
 old = '''
-            with self._keyboard:
+            with handling(signal.SIGWINCH, on_sigwinch), self._keyboard:
 '''
 new = '''
-            if True:
+            with handling(signal.SIGWINCH, on_sigwinch):
 '''
 
 [[fault]]
@@ -1253,9 +1214,11 @@ caught_by = ["tests/integration/test_run_cli_dispatch.py::TestCliRunner::test_st
 [[fault.edits]]
 file = "cli/types.py"
 old = '''
-        resolved_mode = default_mode if is_tty else OutputMode.STATIC'''
+    resolved_mode = resolve_mode(mode, is_tty, not is_tty, default_mode)
+'''
 new = '''
-        resolved_mode = default_mode'''
+    resolved_mode = resolve_mode(mode, True, False, default_mode)
+'''
 
 [[fault]]
 id = "R3"
