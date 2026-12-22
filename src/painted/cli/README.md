@@ -120,8 +120,8 @@ dispatch (`_render`) reads that record, never the callable's arity:
   Mutually exclusive with *all* other renderer forms — pairing it with
   `renderer=` or `render=` is a construction-time `DeclarationError`.
 - `render=` — legacy `(ctx, data) → Block`, optional-positional so existing
-  `run_cli(args, render, fetch)` call sites keep working. Deprecation window; no
-  runtime warning until 0.12.
+  `run_cli(args, render, fetch)` call sites keep working. Raises a
+  `DeprecationWarning`; removed at 1.0.
 - *neither* — the framework installs the transcription default (`_transcription.py`).
   `tags=` is unavailable on this form (transcription can't map facet names onto
   arbitrary data) and declaring it raises `DeclarationError`; a declared

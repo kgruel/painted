@@ -25,6 +25,7 @@ from painted.cli import (
     HelpArg,
     OutputMode,
     Zoom,
+    resolve_mode,
     run_cli,
 )
 from painted.core.errors import ContractError, DeclarationError
@@ -351,6 +352,18 @@ class TestRendererContractConstruction:
         monkeypatch.setattr(runner_mod, "build_parser", _boom)
         with pytest.raises(DeclarationError):
             run_cli([], render=_legacy, renderer=_renderer, fetch=lambda: "x")
+
+
+@pytest.mark.parametrize("is_tty", [True, False])
+@pytest.mark.parametrize("default", [OutputMode.LIVE, OutputMode.STATIC])
+@pytest.mark.parametrize("argv", [[], ["--static"]])
+def test_a_command_runs_in_the_mode_resolve_mode_names(is_tty, default, argv, monkeypatch):
+    monkeypatch.setattr("sys.stdout.isatty", lambda: is_tty)
+    seen = []
+    run_cli(argv, renderer=_renderer, fetch=lambda ctx: seen.append(ctx.mode), default_mode=default)
+    requested = OutputMode.STATIC if argv else OutputMode.AUTO
+    assert seen == [resolve_mode(requested, is_tty, not is_tty, default)]
+    assert seen == [default if is_tty and not argv else OutputMode.STATIC]
 
 
 class TestRendererContractDispatch:

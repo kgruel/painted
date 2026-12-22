@@ -7,7 +7,7 @@ test in it takes, and where a new test belongs.** The gate *ordering* and the on
 tier summaries live in root `CLAUDE.md` (Level 0) — not repeated here.
 
 Contributor-facing, like `demos/CLAUDE.md` — a standalone file, no README symlink (the
-consumer-guide symlink convention is only for `src/painted/{,views,tui}`).
+consumer-guide symlink convention is only for `src/painted/{,views,tui,cli}`).
 
 ---
 

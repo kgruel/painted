@@ -310,10 +310,7 @@ def detect_context(
     stdin_is_tty = hasattr(stdin, "isatty") and stdin.isatty()
     stderr_is_tty = hasattr(stderr, "isatty") and stderr.isatty()
 
-    if mode == OutputMode.AUTO:
-        resolved_mode = default_mode if is_tty else OutputMode.STATIC
-    else:
-        resolved_mode = mode
+    resolved_mode = resolve_mode(mode, is_tty, not is_tty, default_mode)
     # ANSI capability is CONTEXT-derived, never mode-granted: explicit `-i` on a
     # pipe must not manufacture ANSI the destination can't render. The mode may
     # still degrade off-TTY (INTERACTIVE → LIVE fallback in dispatch), but the

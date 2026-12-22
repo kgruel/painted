@@ -2,8 +2,8 @@
 
 Terminal mouse protocol reference and painted implementation notes.
 
-Mouse support is fully implemented. Types live in `tui/mouse.py`, keyboard
-integration in `tui/keyboard.py`, Writer mouse control in `core/writer.py`,
+Mouse support is fully implemented. Types live in `painted/mouse.py`, keyboard
+integration in `painted/keyboard.py`, Writer mouse control in `core/writer.py`,
 and Surface exposes `on_mouse()`. All mouse types are re-exported from
 `painted.tui`.
 
@@ -152,8 +152,8 @@ configuration.
 
 | Concern | Module |
 |---------|--------|
-| Types and parsing | `tui/mouse.py` |
-| Keyboard integration | `tui/keyboard.py` |
+| Types and parsing | `mouse.py` |
+| Keyboard integration | `keyboard.py` |
 | Writer mouse control | `core/writer.py` |
 | Surface callback | `tui/surface.py` |
 
@@ -165,15 +165,13 @@ from painted.tui import MouseEvent, MouseButton, MouseAction
 
 ### Types
 
-`MouseEvent`, `MouseButton`, and `MouseAction` are implemented as described in the
-Proposed Types section above. `MouseButton.NONE = 3` (motion without button).
-`MouseEvent` adds a `scroll_delta` property: `-1` for scroll up, `+1` for scroll
+`MouseButton.NONE = 3` is motion without a button. `MouseEvent` has a `scroll_delta` property: `-1` for scroll up, `+1` for scroll
 down, `0` for non-scroll.
 
 ### Keyboard Integration
 
 `KeyboardInput` detects the `CSI <` prefix in the stdin stream and delegates to
-`parse_sgr_mouse()` (in `tui/mouse.py`). The `Input` union type (`str | MouseEvent`)
+`parse_sgr_mouse()` (in `mouse.py`). The `Input` union type (`str | MouseEvent`)
 is exported from `painted.tui`.
 
 ### Writer Mouse Control

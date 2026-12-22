@@ -138,8 +138,7 @@ class CliRunner(Generic[T]):
     # working) and `renderer` can be keyword-only. Requiredness moves to
     # construction (__post_init__): at most one — declaring both faults; declaring
     # neither installs the transcription default (§4), so there is always exactly
-    # one renderer at dispatch. `render=` is documented legacy through a
-    # deprecation window — no runtime warning yet, that gate opens at 0.12
+    # one renderer at dispatch. `render=` warns, and goes at 1.0
     # (docs/RENDERER_CONTRACT_DESIGN.md §3).
     render: Callable[[CliContext, T], Block] | None = None
     # kw_only so the legacy positional layout is byte-for-byte preserved:
@@ -1519,8 +1518,8 @@ def run_cli(
         dual allocation contract. Keyword-only, mutually exclusive with *all*
         authored-renderer forms.
       * ``render=`` — legacy ``(ctx, data) → Block``, optional-positional so
-        existing ``run_cli(args, render, fetch)`` call sites keep working. Kept
-        through a deprecation window; no runtime warning until 0.12 (§3).
+        existing ``run_cli(args, render, fetch)`` call sites keep working.
+        Raises a ``DeprecationWarning``; removed at 1.0 (§3).
       * *neither* — the framework renders by **transcription** (§4): the fetched
         data is transcribed through the same contract. ``tags=`` is unavailable
         on this form (transcription cannot consume declared facets), and
@@ -1531,7 +1530,7 @@ def run_cli(
 
     Args:
         args: Command-line arguments (sys.argv[1:])
-        render: Legacy render callback ``(ctx, data) → Block`` (deprecation window)
+        render: Deprecated render callback ``(ctx, data) → Block``
         renderer: The renderer contract ``(data, fidelity, width) → Block`` (§1)
         height_renderer: The height-aware renderer contract
             ``(data, fidelity, width, *, height) → Block`` (HOST_RUNG_DESIGN §4)

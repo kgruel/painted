@@ -230,7 +230,7 @@ run_cli(
 Gate content with `fidelity.shows("thinking")`; read `fidelity.chars`
 for budgets. Add `fetch_stream=` for live updates (`--live` appears), and
 `live_delivery="surface"` to upgrade sustained streams to an alt-screen
-render loop (`-i` appears, converging with `--live`). Each rung is additive —
+render loop (`-i` opens the same loop as `--live`). Each rung is additive —
 climbing never rewrites the rung below. For multi-command apps, `run_app`
 routes subcommands through the same harness. The full consumer guide lives in
 [`src/painted/README.md`](src/painted/README.md).
