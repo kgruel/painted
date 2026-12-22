@@ -47,6 +47,9 @@ EXPECTED_FAILURES: dict[str, dict[str, list[str]]] = {
         "questions: right half of a styled wide character is left over": [
             "Block.paint, then the diff"
         ],
+        "regions: a region: it ends inside a wide character, and cuts another there": [
+            "Block.paint, then the diff"
+        ],
     },
     "leaves the left half of a wide character standing when its right half is painted over": {
         "paint: over the right half of a wide character": [
@@ -103,11 +106,23 @@ EXPECTED_FAILURES: dict[str, dict[str, list[str]]] = {
             "Buffer.put",
             "Buffer.fill",
         ],
+        "regions: a region: it starts inside a wide character": [
+            "Block.paint on a view",
+            "Line.paint",
+            "Block.paint, then the diff",
+            "Block.paint, in a first frame",
+            "BufferView.put_text",
+            "BufferView.put",
+            "BufferView.fill",
+        ],
     },
     "puts down the left half of a wide character without the right": {
         "paint: a wide character over halves of two others": ["Buffer.put"],
         "paint: a wide character cut by the right edge": ["Buffer.put"],
         "paint: a cut half keeps the style it was painted in": ["Buffer.put"],
+        "regions: a region: it ends inside a wide character, and cuts another there": [
+            "BufferView.put"
+        ],
     },
     "skips a control character, so what was under it shows through": {
         "paint: a tab covers what was under it": ["Line.paint", "Buffer.put_text"],
@@ -279,9 +294,14 @@ def paint_paths(case: Case) -> Iterator[tuple[str, Check]]:
     block = Block(
         [row.row(0) for row in made], made[0].width, refs=refs if linked - {None} else None
     )
+    region = case.get("region")
 
     def view(buffer: Buffer) -> BufferView:
-        return buffer.region(0, 0, buffer.width, buffer.height)
+        top, left, height, width = region or (0, 0, buffer.height, buffer.width)
+        return buffer.region(left, top, width, height)
+
+    def target(buffer: Buffer) -> Buffer | BufferView:
+        return view(buffer) if region else buffer
 
     def painted(paint: Callable[[Buffer], None]) -> Check:
         def check(case: Case) -> None:
@@ -299,42 +319,44 @@ def paint_paths(case: Case) -> Iterator[tuple[str, Check]]:
         for i, line in enumerate(lines):
             (span,) = line.spans
             style = line.style.merge(span.style)
-            buffer.put_text(x, y + i, span.text, style, span.ref)
+            target(buffer).put_text(x, y + i, span.text, style, span.ref)
 
     def on_screen(case: Case) -> None:
         old = buffer_of(case["before"])
         new = old.clone()
-        block.paint(new, x, y)
+        block.paint(target(new), x, y)
         terminal = terminal_showing(case["before"])
         replay(terminal, old, new)
         answers(case, terminal.grid, shown)
 
     def first_frame(case: Case) -> None:
         new = buffer_of(case["before"])
-        block.paint(new, x, y)
+        block.paint(target(new), x, y)
         blank = Buffer(new.width, new.height)
         terminal = terminal_showing(read(blank))
         replay(terminal, blank, new)
         answers(case, terminal.grid, shown)
 
-    yield "Block.paint", painted(lambda buffer: block.paint(buffer, x, y))
+    on = "BufferView" if region else "Buffer"
+    if not region:
+        yield "Block.paint", painted(lambda buffer: block.paint(buffer, x, y))
     yield "Block.paint on a view", painted(lambda buffer: block.paint(view(buffer), x, y))
     if linked == {LINK}:
         whole = Block([block.row(i) for i in range(block.height)], block.width, ref=LINK)
-        yield "Block.paint, one link", painted(lambda buffer: whole.paint(buffer, x, y))
+        yield "Block.paint, one link", painted(lambda buffer: whole.paint(target(buffer), x, y))
     yield "Line.paint", painted(line_paint)
     yield "Block.paint, then the diff", on_screen
     yield "Block.paint, in a first frame", first_frame
     if all(len(line.spans) == 1 for line in lines):
-        yield "Buffer.put_text", painted(put_text)
+        yield f"{on}.put_text", painted(put_text)
     # `put` and `fill` place one cell, and say they ignore a place off the buffer.
     if x >= 0 and len(lines) == 1 and len(lines[0].spans) == 1 and len(lines[0].spans[0].text) == 1:
         char, style = lines[0].spans[0].text, lines[0].style.merge(lines[0].spans[0].style)
-        yield "Buffer.put", painted(lambda buffer: buffer.put(x, y, char, style))
+        yield f"{on}.put", painted(lambda buffer: target(buffer).put(x, y, char, style))
         if display_width(char) == 1:
             yield (
-                "Buffer.fill",
-                painted(lambda buffer: buffer.fill(x, y, 1, 1, char, style)),
+                f"{on}.fill",
+                painted(lambda buffer: target(buffer).fill(x, y, 1, 1, char, style)),
             )
 
 

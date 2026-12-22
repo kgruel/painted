@@ -184,19 +184,26 @@ def bufferOf (rows : List (List Run)) : Except String (Buffer Style) :=
   else .error s!"rows of different widths: {rows}"
 
 def paintCase (make : Maker) (name : String) (before : List (List Run)) (block : List (List Run))
-    (y x : Int) (line : Style := "plain") : Made := do
+    (y x : Int) (region : Option Area := none) (line : Style := "plain") : Made := do
   let old ← bufferOf before
   let _ ← bufferOf block
+  let area := region.getD (bounds old)
   make name
-    [("before", bufferJ old), ("block", .arr (block.map runsJ)), ("line", .str line),
-      ("at", .arr [.num y, .num x])]
-    fun r => bufferJ (paint r old
+    ([("before", bufferJ old), ("block", .arr (block.map runsJ)), ("line", .str line),
+      ("at", .arr [.num y, .num x])] ++ (region.map fun a =>
+        ("region", J.arr [.num a.y, .num a.x, .num a.height, .num a.width])).toList)
+    fun r => bufferJ (paint r old area
       (block.map fun runs => cells (place r.keepMarks (chars (worn line runs))))
-      x y)
+      (area.x + x) (area.y + y))
 
 def painted (name : String) (law : Lean.Name) (before block : List (List Run)) (y x : Int)
     (line : Style := "plain") : Made :=
-  paintCase (settled "paint" · law) name before block y x line
+  paintCase (settled "paint" · law) name before block y x none line
+
+/-- A paint through a region, given as its row, column, height and width. -/
+def through (name : String) (law : Lean.Name) (before : List (List Run)) (region : Area)
+    (block : List (List Run)) (y x : Int) : Made :=
+  paintCase (settled "paint" · law) name before block y x (some region)
 
 def paintCases : List Made := [
   painted "text in the middle of a row" ``paintRow_under [plain "......"] [plain "ab"] 0 2,
@@ -237,6 +244,32 @@ def paintCases : List Made := [
   painted "plain text over a link" ``paintRow_under [[("abcd", "link")]] [plain "x"] 0 1,
   painted "a line's own style, and a run that keeps its color" ``paintRow_under [plain "...."]
     [[("a", "plain"), ("b", "blue")]] 0 1 "red"]
+
+/-! ## Paint through a region -/
+
+def three : List (List Run) := [plain "......", plain "......", plain "......"]
+
+def regionCases : List Made := [
+  through "a region: paint lands at its corner" ``seen_iff three ⟨1, 2, 1, 3⟩ [plain "ab"] 0 0,
+  through "a region: a place in it counts from its corner" ``seen_iff three ⟨1, 1, 2, 4⟩ [plain "ab"] 1 2,
+  through "a region: one character" ``seen_iff three ⟨1, 2, 2, 3⟩ [plain "x"] 1 1,
+  through "a region: smaller than the block" ``paintRow_outside three ⟨1, 1, 1, 3⟩
+    [plain "abcde", plain "fghij"] 0 0,
+  through "a region: what starts before it is cut" ``paintRow_outside three ⟨1, 2, 2, 3⟩
+    [plain "abcde", plain "fghij"] (-1) (-1),
+  through "a region: off the right edge of the buffer" ``paintRow_under three ⟨2, 4, 1, 5⟩ [plain "a日本"] 0 0,
+  through "a region: off the left edge of the buffer" ``paintRow_under three ⟨1, -1, 1, 5⟩ [plain "日本"] 0 0,
+  through "a region: off the top of the buffer" ``paint_rows three ⟨-1, 1, 2, 2⟩ [plain "ab", plain "cd"] 0 0,
+  through "a region: off the bottom of the buffer" ``paint_rows three ⟨2, 1, 2, 2⟩ [plain "ab", plain "cd"] 0 0,
+  through "a region: nowhere on the buffer" ``paint_rows three ⟨5, 9, 2, 2⟩ [plain "ab", plain "cd"] 0 0,
+  through "a region: a wide character cut by its right edge" ``paintRow_under three ⟨1, 1, 1, 3⟩
+    [[("日本", "reverse")]] 0 0,
+  through "a region: a wide character cut by its left edge" ``paintRow_under three ⟨1, 1, 1, 3⟩
+    [[("日本", "reverse")]] 0 (-1),
+  through "a region: it starts inside a wide character" ``paintRow_outside [plain "日本"] ⟨0, 1, 1, 1⟩
+    [plain "x"] 0 0,
+  through "a region: it ends inside a wide character, and cuts another there" ``paint_whole
+    [plain ".日."] ⟨0, 0, 1, 2⟩ [plain "日"] 0 1]
 
 /-! ## Diff -/
 
@@ -297,7 +330,7 @@ def diffCases : List Made := [
 def writeCase (name : String) (law : Lean.Name) (before : List (List Run))
     (writes : List (Nat × Nat × Run)) : Made := do
   let old ← bufferOf before
-  let columns := (old.headD []).length
+  let columns := (bounds old).width
   let ws : List (Write Style) := writes.flatMap fun (y, x, run) =>
     (place false (chars [run])).map fun p => ⟨y, x, p⟩
   let after := run columns (screen old) ws
@@ -355,7 +388,7 @@ def questionCases : List Made := [
 
 def files : List (String × List Made) := [
   ("text", textCases), ("ellipsis", ellipsisCases),
-  ("paint", paintCases), ("diff", diffCases),
+  ("paint", paintCases), ("regions", regionCases), ("diff", diffCases),
   ("terminal", terminalCases), ("questions", questionCases)]
 
 end Gen

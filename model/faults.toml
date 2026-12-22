@@ -175,18 +175,18 @@ law = "paint_size"
 what = "a block that overhangs the right edge makes the row longer"
 file = "Floor/Paint.lean"
 old = "dst.mapIdx fun i d"
-new = "(dst ++ src).mapIdx fun i d"
-claim = "(paint ⟨false, fun s _ => s, false, true⟩ [[blank 0]] [[blank 1]] 0 0).map List.length = [1]"
-by_law = "paint_size _ _ _ _ _"
+new = "(dst ++ dst).mapIdx fun i d"
+claim = "(paint ⟨false, fun s _ => s, false, true⟩ [[blank 0]] ⟨0, 0, 1, 1⟩ [[blank 1]] 0 0).map List.length = [1]"
+by_law = "paint_size _ _ _ _ _ _"
 
 [[fault]]
-law = "under_iff"
+law = "seen_iff"
 what = "a block's first column is skipped"
 file = "Floor/Paint.lean"
 old = "src[(i - start).toNat]?"
 new = "src[(i - start).toNat + 1]?"
-claim = "under [7, 8] 0 0 = some 7"
-by_law = "(under_iff _ _ _ _).2 ⟨0, by decide, rfl⟩"
+claim = "seen [7, 8] 0 0 2 0 = some 7"
+by_law = "(seen_iff _ _ _ _ _ _).2 ⟨by decide, by decide, 0, by decide, rfl⟩"
 
 [[fault]]
 law = "paintRow_whole"
@@ -194,47 +194,65 @@ what = "half of a wide character is left standing"
 file = "Floor/Paint.lean"
 old = "laid.mapIdx (mendAt r.leftover laid)"
 new = "laid"
-claim = "Whole ((paintRow ⟨false, fun s _ => s, false, true⟩ (cells [⟨⟨'日', []⟩, true, 0⟩]) [.one ⟨'x', []⟩ 0] 1)[·]?)"
-by_law = "paintRow_whole _ _ _ _ (cells_whole _) (cells_whole [⟨⟨'x', []⟩, false, 0⟩])"
+claim = "Whole ((paintRow ⟨false, fun s _ => s, false, true⟩ (cells [⟨⟨'日', []⟩, true, 0⟩]) (cells [⟨⟨'x', []⟩, false, 0⟩]) 1 0 2)[·]?)"
+by_law = "paintRow_whole _ _ _ _ _ _ (cells_whole _) (cells_whole _)"
 refuted = "fun h => absurd (h.1 0 ⟨'日', []⟩ 0 rfl) (by decide)"
 
 [[fault]]
 law = "paint_whole"
-what = "a wide character cut by the left edge leaves its right half"
+what = "a half cut by the area's edge pairs up with a half outside it"
 file = "Floor/Paint.lean"
-old = "    | 0 => blank s"
-new = "    | 0 => c"
-claim = "∀ row ∈ paint ⟨false, fun s _ => s, false, true⟩ [cells [⟨⟨' ', []⟩, false, 0⟩]] [cells [⟨⟨'日', []⟩, true, 0⟩]] (-1) 0, Whole (row[·]?)"
-by_law = "paint_whole _ _ _ _ _ (by simp [cells_whole]) (by simp [cells_whole])"
-refuted = "fun h => by obtain ⟨_, _, e, _⟩ := (h [.right 0] (by decide)).2 0 0 rfl; omega"
+old = "| .right s => if 0 < i ∧ (row (i - 1)).isSome then .right s else blank s"
+new = "| .right s => .right s"
+claim = "∀ row ∈ paint ⟨false, fun s _ => s, false, true⟩ [cells [⟨⟨'日', []⟩, true, 1⟩]] ⟨0, 1, 1, 1⟩ [cells [⟨⟨'本', []⟩, true, 0⟩]] 0 0, Whole (row[·]?)"
+by_law = "paint_whole _ _ _ _ _ _ (by simp [cells_whole]) (by simp [cells_whole])"
+refuted = "fun h => absurd ((h [.left ⟨'日', []⟩ 1, .right 0] (by decide)).1 0 ⟨'日', []⟩ 1 rfl) (by decide)"
 
 [[fault]]
 law = "paintRow_under"
-what = "the block lands one column to the right"
+what = "the block lands one column to the left"
 file = "Floor/Paint.lean"
-old = "(under src x i).getD d"
-new = "(under src (x + 1) i).getD d"
-claim = "(paintRow ⟨false, fun s _ => s, false, true⟩ [blank 0, blank 0] [.one ⟨'x', []⟩ 0] 0)[0]? = some (.one ⟨'x', []⟩ 0)"
-by_law = "paintRow_under _ [blank 0, blank 0] _ 0 0 (hs := cells_whole [⟨⟨'x', []⟩, false, 0⟩]) (hi := by decide) (c := .one ⟨'x', []⟩ 0) (hu := rfl)"
+old = "(src i).getD d"
+new = "(src (i + 1)).getD d"
+claim = "(paintRow ⟨false, fun s _ => s, false, true⟩ [blank 0, blank 0] (cells [⟨⟨'x', []⟩, false, 0⟩]) 0 0 2)[0]? = some (.one ⟨'x', []⟩ 0)"
+by_law = "paintRow_under _ [blank 0, blank 0] _ 0 0 2 0 (.one ⟨'x', []⟩ 0) (cells_whole _) rfl"
+
+[[fault]]
+law = "paintRow_under"
+what = "a half cut by the area's edge takes the style of what is outside"
+file = "Floor/Paint.lean"
+old = "| .left g s => if (row (i + 1)).isSome then .left g s else blank s"
+new = "| .left g s => .left g s"
+claim = "(paintRow ⟨false, fun _ s => s, false, true⟩ [blank 1, blank 1] (cells [⟨⟨'日', []⟩, true, 0⟩]) 0 0 1)[0]? = some (blank 0)"
+by_law = "paintRow_under _ [blank 1, blank 1] _ 0 0 1 0 (.left ⟨'日', []⟩ 0) (cells_whole _) rfl"
 
 [[fault]]
 law = "paintRow_beside"
 what = "the ruling on a leftover half is given its two styles the wrong way round"
 file = "Floor/Paint.lean"
-old = """    | some (.right _) => c
-    | some beside => blank (leftover s beside.style)"""
-new = """    | some (.right _) => c
-    | some beside => blank (leftover beside.style s)"""
-claim = "(paintRow ⟨false, fun s _ => s, false, true⟩ (cells [⟨⟨'日', []⟩, true, 1⟩]) [.one ⟨'x', []⟩ 0] 1)[0]? = some (blank 1)"
-by_law = "paintRow_beside _ _ _ _ 0 (.left ⟨'日', []⟩ 1) (cells_whole [⟨⟨'日', []⟩, true, 1⟩]) (cells_whole [⟨⟨'x', []⟩, false, 0⟩]) rfl rfl"
+old = "blank (leftover s ((beside.map Cell.style).getD s))"
+new = "blank (leftover ((beside.map Cell.style).getD s) s)"
+claim = "(paintRow ⟨false, fun s _ => s, false, true⟩ (cells [⟨⟨'日', []⟩, true, 1⟩]) (cells [⟨⟨'x', []⟩, false, 0⟩]) 1 0 2)[0]? = some (blank 1)"
+by_law = "paintRow_beside _ _ _ _ _ _ 0 (.left ⟨'日', []⟩ 1) (cells_whole _) (cells_whole _) rfl rfl"
+
+[[fault]]
+law = "paintRow_outside"
+what = "an area does not cut at its right edge"
+file = "Floor/Paint.lean"
+old = "lo ≤ i ∧ i < hi ∧ start ≤ i"
+new = "lo ≤ i ∧ start ≤ i"
+claim = "(paintRow ⟨false, fun s _ => s, false, true⟩ [blank 0, blank 0] (cells [⟨⟨'x', []⟩, false, 0⟩, ⟨⟨'x', []⟩, false, 0⟩]) 0 0 1)[1]? = some (blank 0)"
+by_law = """Decidable.byContradiction fun h => by
+  have := paintRow_outside _ [blank 0, blank 0] _ 0 0 1 1 (blank 0) (cells_whole [⟨⟨' ', []⟩, false, 0⟩, ⟨⟨' ', []⟩, false, 0⟩]) (cells_whole _) rfl (by decide) h
+  simp [blank] at this"""
 
 [[fault]]
 law = "paint_rows"
 what = "the block lands one row down"
 file = "Floor/Paint.lean"
-old = "match under block y j with"
-new = "match under block (y + 1) j with"
-claim = "(paint ⟨false, fun s _ => s, false, true⟩ [[blank 0]] [[.one ⟨'x', []⟩ 0]] 0 0)[0]? = some [.one ⟨'x', []⟩ 0]"
+old = "match seen block y area.y"
+new = "match seen block (y + 1) area.y"
+claim = "(paint ⟨false, fun s _ => s, false, true⟩ [[blank 0]] ⟨0, 0, 1, 1⟩ [cells [⟨⟨'x', []⟩, false, 0⟩]] 0 0)[0]? = some (cells [⟨⟨'x', []⟩, false, 0⟩])"
 by_law = "by rw [paint_rows]; decide"
 
 # --- Diff and the terminal ---------------------------------------------------

@@ -126,21 +126,21 @@ caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_
 [[fault.edits]]
 file = "core/buffer.py"
 old = '''
-            if 0 <= col and col + w <= self.width and 0 <= y < self.height:'''
+            fits = left <= col and col + w <= right'''
 new = '''
-            if 0 <= col < self.width and 0 <= y < self.height:'''
+            fits = left <= col < right'''
 
 [[fault]]
 id = "C2"
 promise = "wide chars"
-what = "BufferView.put_text writes half a wide glyph at the view edge"
-caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
+what = "a view that hangs off its buffer writes half a wide glyph at the buffer's edge"
+caught_by = ["tests/integration/test_vectors.py::test_vector"]
 [[fault.edits]]
 file = "core/buffer.py"
 old = '''
-            if 0 <= col and col + w <= self._w and 0 <= y < self._h:'''
+            min(ox + w, buffer.width),'''
 new = '''
-            if 0 <= col < self._w and 0 <= y < self._h:'''
+            ox + w,'''
 
 [[fault]]
 id = "C3"
@@ -150,9 +150,9 @@ caught_by = ["tests/unit/test_block_extended.py::TestBlockPaint::test_paint_wide
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-                        blank = blank_cell(cell.style)'''
+                    char = cell.char if whole else " "'''
 new = '''
-                        blank = cell'''
+                    char = cell.char'''
 
 [[fault]]
 id = "C4"
@@ -2617,18 +2617,8 @@ caught_by = ["tests/property/test_buffer.py::test_an_accent_typed_apart_is_kept_
 [[fault.edits]]
 file = "core/buffer.py"
 old = '''
-        refs = self._ensure_refs() if ref is not None else self._refs
         for ch in compose_marks(text):'''
 new = '''
-        refs = self._ensure_refs() if ref is not None else self._refs
-        for ch in text:'''
-[[fault.edits]]
-file = "core/buffer.py"
-old = '''
-        blank = blank_cell(style)
-        for ch in compose_marks(text):'''
-new = '''
-        blank = blank_cell(style)
         for ch in text:'''
 
 [[fault]]
@@ -2670,6 +2660,18 @@ old = '''
             if (w.x, w.y) in covered:'''
 new = '''
             if any(w.x == x for x, _ in covered):'''
+
+[[fault]]
+id = "C13"
+promise = "wide chars"
+what = "a view does not cut what passes its right edge"
+caught_by = ["tests/integration/test_vectors.py::test_vector"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+            min(ox + w, buffer.width),'''
+new = '''
+            buffer.width,'''
 
 [[fault]]
 id = "N23"

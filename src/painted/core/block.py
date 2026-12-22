@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from enum import Enum
 from typing import cast
 
-from ._row_ops import blank_cell, iter_row_spans
+from ._row_ops import iter_row_spans
 from ._text_width import char_width, compose_marks, display_width
 from .buffer import Buffer, BufferView
 from .cell import Cell, Style
@@ -272,101 +272,60 @@ class Block:
         return Block(rows, width, ref=ref)
 
     def paint(self, buffer: Buffer | BufferView, x: int = 0, y: int = 0) -> None:
-        """Transfer cells into a buffer region. Clips to buffer bounds."""
-        if isinstance(buffer, Buffer):
-            left = max(x, 0)
-            top = max(y, 0)
-            right = min(x + self.width, buffer.width)
-            bottom = min(y + self.height, buffer.height)
-            if left >= right or top >= bottom:
-                return
+        """Transfer cells into a buffer or a view of one. Clips to both."""
+        if isinstance(buffer, BufferView):
+            left, clip_top, right, clip_bottom = buffer._bounds
+            x, y, buffer = x + buffer._ox, y + buffer._oy, buffer._buffer
+        else:
+            left, clip_top, right, clip_bottom = 0, 0, buffer.width, buffer.height
+        width = self.width
+        top = max(y, clip_top)
+        bottom = min(y + self.height, clip_bottom)
+        if top >= bottom or max(x, left) >= min(x + width, right):
+            return
 
-            if 0 <= x and x + self.width <= buffer.width:
-                src_x = left - x
-                src_end = src_x + (right - left)
-                span = src_end - src_x
-                dst_cells = buffer._cells
-                dst_refs = buffer._refs
-                buffer_width = buffer.width
-                rows = self._rows
+        if left <= x and x + width <= right:
+            dst_cells = buffer._cells
+            dst_refs = buffer._refs
+            stride = buffer.width
+            rows = self._rows
+            start = top * stride + x
 
-                if self._refs is None:
-                    if self.ref is None:
-                        clear_refs = [None] * span if dst_refs is not None else None
-                        start = top * buffer_width + left
-                        for by in range(top, bottom):
-                            src_row = rows[by - y]
-                            dst_cells[start : start + span] = src_row[src_x:src_end]
-                            if dst_refs is not None and clear_refs is not None:
-                                dst_refs[start : start + span] = clear_refs
-                            start += buffer_width
-                        return
-
-                    refs = buffer._ensure_refs()
-                    row_refs = [self.ref] * span
-                    start = top * buffer_width + left
-                    for by in range(top, bottom):
-                        src_row = rows[by - y]
-                        dst_cells[start : start + span] = src_row[src_x:src_end]
-                        refs[start : start + span] = row_refs
-                        start += buffer_width
-                    return
-
-                refs = buffer._ensure_refs()
-                src_refs = self._refs
-                assert src_refs is not None
-                start = top * buffer_width + left
+            if self._refs is None:
+                row_refs = [self.ref] * width
+                if self.ref is not None:
+                    dst_refs = buffer._ensure_refs()
                 for by in range(top, bottom):
-                    src_idx = by - y
-                    src_row = rows[src_idx]
-                    dst_cells[start : start + span] = src_row[src_x:src_end]
-                    refs[start : start + span] = src_refs[src_idx][src_x : src_x + span]
-                    start += buffer_width
+                    dst_cells[start : start + width] = rows[by - y][:width]
+                    if dst_refs is not None:
+                        dst_refs[start : start + width] = row_refs
+                    start += stride
                 return
 
-        target = buffer
-        uniform_ref = self.ref if self._refs is None else None
+            dst_refs = buffer._ensure_refs()
+            for by in range(top, bottom):
+                dst_cells[start : start + width] = rows[by - y][:width]
+                dst_refs[start : start + width] = self._refs[by - y][:width]
+                start += stride
+            return
 
-        for row_idx in range(self.height):
-            by = y + row_idx
-            if by < 0 or by >= target.height:
-                continue
-
-            src_row = self._rows[row_idx]
-            src_refs = self._refs[row_idx] if self._refs is not None else None
+        for by in range(top, bottom):
+            src_row = self._rows[by - y]
+            src_refs = self._refs[by - y] if self._refs is not None else None
 
             for span in iter_row_spans(src_row, src_refs):
                 bx = x + span.start
-
-                if span.width == 1:
-                    if 0 <= bx < target.width:
-                        cell = span.cells[0]
-                        cref = span.refs[0] if span.refs is not None else uniform_ref
-                        if cref is None:
-                            target.put(bx, by, cell.char, cell.style)
-                        else:
-                            target.put_ref(bx, by, cell.char, cell.style, cref)
-                    continue
-
-                if 0 <= bx and bx + span.width <= target.width:
-                    for offset, cell in enumerate(span.cells):
-                        cref = span.refs[offset] if span.refs is not None else uniform_ref
-                        px = bx + offset
-                        if cref is None:
-                            target.put(px, by, cell.char, cell.style)
-                        else:
-                            target.put_ref(px, by, cell.char, cell.style, cref)
-                    continue
-
+                whole = left <= bx and bx + span.width <= right
                 for offset, cell in enumerate(span.cells):
                     px = bx + offset
-                    if 0 <= px < target.width:
-                        blank = blank_cell(cell.style)
-                        cref = span.refs[offset] if span.refs is not None else uniform_ref
-                        if cref is None:
-                            target.put(px, by, blank.char, blank.style)
-                        else:
-                            target.put_ref(px, by, blank.char, blank.style, cref)
+                    if not left <= px < right:
+                        continue
+                    cref = span.refs[offset] if span.refs is not None else self.ref
+                    char = cell.char if whole else " "
+                    if cref is None:
+                        buffer.put(px, by, char, cell.style)
+                    else:
+                        buffer.put_ref(px, by, char, cell.style, cref)
 
     def row(self, y: int) -> tuple[Cell, ...]:
         """Access a row by index."""

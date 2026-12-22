@@ -87,6 +87,11 @@ Start from the buffer `before`. Paint `block`, a list of lines of runs, with its
 left corner at `at`. What falls outside the buffer is cut. Compare the whole buffer
 with `expect`.
 
+If there is a `region`, `[row, column, height, width]`, paint through it. `at` then counts
+from the region's top left corner, and what falls outside the region is cut too. A region
+can hang off the buffer. Half of a wide character that is left by a cut, at the region's
+edge or the buffer's, is a blank in its own style.
+
 ### `diff`
 
 Ask for the writes that take a terminal from the buffer `before` to the buffer
