@@ -75,11 +75,13 @@ def test_taking_a_step_cancels_being_taken_somewhere():
     assert app.walk.goal is None and app.walk.speed > 0
 
 
-@pytest.mark.parametrize("key", ["up", "down"])
-def test_the_walls_hold(key):
-    app, _ = _run([key] * 200)
-    pose = app.walk.pose
-    assert 0 < pose.x < W.g.length_of(len(app.works)) and 0 < pose.y < W.g.ACROSS
+@pytest.mark.parametrize("speed", [4.0, -4.0])
+def test_the_walls_hold(speed):
+    app = W.GalleryWalk()
+    walk, count = app.walk, len(app.works)
+    for _ in range(200):
+        walk = W.tick(W.push(walk, speed=speed), count)
+        assert 0 < walk.pose.x < W.g.length_of(count) and 0 < walk.pose.y < W.g.ACROSS
 
 
 def test_standing_still_draws_nothing():

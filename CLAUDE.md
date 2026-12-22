@@ -28,10 +28,12 @@ Below painted in the monorepo: `libs/atoms/` defines Facts and Specs; `libs/engi
 ./dev test [-v]          # pytest wrapper, passthrough args
 ./dev lint               # ty check + ruff format check
 ./dev spec [--sync]      # Spock model check of specs/ (~10 s, then cached; the gate skips it without spock, tier 0 holds the drift ratchet)
-./dev faults [ID ...]    # plant each mistake in specs/faults.toml; its named test must fail (~1 min; not gated)
-./dev cov [--html]       # coverage report (not gated — informational; ~88% today)
+./dev faults [ID ...]    # plant each mistake in specs/faults.toml; its named test must fail (~3 min; not gated)
+./dev cov [--html]       # coverage report (not gated — informational; ~97% today)
 ./dev fmt                # auto-format (ruff)
 ```
+
+What text, painting, wrapping and the frame diff promise is stated and proved in Lean (`model/`), which writes the cases in `vectors/`; `tests/integration/test_vectors.py` runs painted against them. Changing one of those promises starts in the model: `vectors/README.md`.
 
 `./dev check` must pass before any commit. Gate ordering: architecture checks first, then lint, then tests. If structure is wrong, everything else is noise. Tier-by-tier — what each tier catches, the test shape it takes, and where a *new* test goes — is `tests/CLAUDE.md`.
 
