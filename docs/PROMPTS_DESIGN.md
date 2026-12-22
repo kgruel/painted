@@ -413,6 +413,11 @@ a private `KeyboardInterrupt` subclass, so `except KeyboardInterrupt`
 still catches it — but the framework's own graceful-stop handlers (the
 live-stream Ctrl-C → exit 0 path) re-raise it: a run whose question was
 aborted must never report success (checkpoint finding, 2026-07-09).
+While a prompt is open, drawing included, Ctrl-C aborts it whatever handler
+was installed:
+asyncio's own only cancels the task, which left the read waiting and let
+the next Enter accept the default (fixed 2026-12-21). An ignored SIGINT
+stays ignored.
 
 HARD's decline on a mismatch carries the same information at both rungs,
 presented at each rung's own register: LINE prints an explicit inline note

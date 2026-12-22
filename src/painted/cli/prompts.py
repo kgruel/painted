@@ -33,8 +33,10 @@ from __future__ import annotations
 
 import argparse
 import re
+import signal
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import Enum
 from functools import total_ordering
@@ -168,6 +170,34 @@ class PromptAbort(KeyboardInterrupt):
     static mode (terminal restored, no exit-0). Private, like
     ``PromptContractError``: the contract names the abort, not this seam.
     """
+
+
+@contextmanager
+def _ctrl_c_aborts() -> Iterator[None]:
+    """Turn Ctrl-C anywhere in an open prompt, drawing included, into ``PromptAbort``.
+
+    Under ``asyncio.run`` the first SIGINT raises nothing: it only cancels the main
+    task, Python restarts the read, and the next Enter answers a question the user
+    tried to abort. So the default handler is put back while the prompt is open. An
+    ignored SIGINT stays ignored. Off the main thread this changes nothing: signals
+    never interrupt a read there.
+    """
+    previous = signal.getsignal(signal.SIGINT)
+    replaced = previous is not None and previous is not signal.SIG_IGN
+    if replaced:
+        try:
+            signal.signal(signal.SIGINT, signal.default_int_handler)
+        except ValueError:  # not the main thread
+            replaced = False
+    try:
+        yield
+    except PromptAbort:
+        raise
+    except KeyboardInterrupt:
+        raise PromptAbort from None
+    finally:
+        if replaced:
+            signal.signal(signal.SIGINT, previous)
 
 
 # =============================================================================
@@ -684,7 +714,8 @@ class PromptSession:
         capability-honestly by :meth:`_render_interactive`, and either rung feeds
         the same answer→record collapse (§7).
         """
-        value = self._render_interactive(p)
+        with _ctrl_c_aborts():
+            value = self._render_interactive(p)
         self._emit_record(p, value, suffix="")
         return value
 
