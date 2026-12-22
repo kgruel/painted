@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import io
 import json
-import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -29,6 +28,7 @@ from painted.core import (
     display_width,
     fit_to_width,
 )
+from tests.vt import Look, Row, Shown, Terminal
 
 VECTORS = Path(__file__).resolve().parents[2] / "vectors"
 
@@ -117,6 +117,11 @@ EXPECTED_FAILURES: dict[str, dict[str, list[str]]] = {
 
 STYLES = {"plain": Style(), "bold": Style(bold=True), "reverse": Style(reverse=True)}
 STYLE_NAMES = {style: name for name, style in STYLES.items()}
+LOOKS = {
+    "plain": Look(),
+    "bold": Look(marks=frozenset({"bold"})),
+    "reverse": Look(marks=frozenset({"reverse"})),
+}
 
 Case = dict[str, Any]
 Check = Callable[[Case], None]
@@ -159,52 +164,27 @@ def buffer_of(rows: list[list[list[str]]]) -> Buffer:
     return buffer
 
 
-class Terminal:
-    """A terminal that shows ``rows``, and forgets the other half of any wide
-    character it writes over."""
+def shown(rows: list[list[list[str] | None]]) -> list[Row]:
+    return [[cell and Shown(cell[0], LOOKS[cell[1]]) for cell in row] for row in rows]
 
-    def __init__(self, rows: list[list[list[str]]]) -> None:
-        self.rows: list[list[list[str] | None]] = [[*row] for row in rows]
-        self.touched: set[tuple[int, int]] = set()
 
-    def write(self, y: int, x: int, new: list[list[str]]) -> None:
-        row, end = self.rows[y], x + len(new)
-        if x > 0 and (right := row[x]) is not None and right[0] == "":
-            row[x - 1] = None
-        if end < len(row) and (right := row[end]) is not None and right[0] == "":
-            row[end] = None
-        row[x:end] = new
-        self.touched |= {(y, column) for column in range(x, end)}
-
-    def feed(self, output: str) -> None:
-        sgr = {Writer(io.StringIO()).apply_style(style): name for name, style in STYLES.items()}
-        y, x, style = 0, 0, "plain"
-        for code, char in re.findall(r"(\x1b\[[?\d;]*[A-Za-z])|(.)", output, re.DOTALL):
-            if char:
-                new = [[char, style], ["", style]][: display_width(char)]
-                self.write(y, x, new)
-                x += len(new)
-            elif code.endswith("H"):
-                y, x = (int(n) - 1 for n in code[2:-1].split(";"))
-            elif code == "\x1b[0m":
-                style = "plain"
-            elif code not in ("\x1b[?2026h", "\x1b[?2026l"):
-                style = sgr[code]
+def terminal_showing(rows: list[list[list[str]]]) -> Terminal:
+    terminal = Terminal(len(rows[0]) if rows else 0, len(rows))
+    terminal.grid = shown(rows)
+    return terminal
 
 
 def replay(terminal: Terminal, old: Buffer, new: Buffer) -> str:
-    out = io.StringIO()
-    Writer(out, color_depth=ColorDepth.NONE).write_frame(new.diff(old))
-    terminal.feed(out.getvalue())
-    return out.getvalue()
+    Writer(terminal, color_depth=ColorDepth.NONE).write_frame(new.diff(old))
+    return terminal.getvalue()
 
 
-def answers(case: Case, got: object) -> None:
+def answers(case: Case, got: object, form: Callable[[Any], object] = lambda rows: rows) -> None:
     """An open question takes either answer, but nothing else."""
     if "answers" in case:
-        assert got in case["answers"].values()
+        assert got in [form(answer) for answer in case["answers"].values()]
     else:
-        assert got == case["expect"]
+        assert got == form(case["expect"])
 
 
 # --- Text --------------------------------------------------------------------
@@ -276,17 +256,17 @@ def paint_paths(case: Case) -> Iterator[tuple[str, Check]]:
         old = buffer_of(case["before"])
         new = old.clone()
         block.paint(new, x, y)
-        terminal = Terminal(case["before"])
+        terminal = terminal_showing(case["before"])
         replay(terminal, old, new)
-        answers(case, terminal.rows)
+        answers(case, terminal.grid, shown)
 
     def first_frame(case: Case) -> None:
         new = buffer_of(case["before"])
         block.paint(new, x, y)
         blank = Buffer(new.width, new.height)
-        terminal = Terminal(read(blank))
+        terminal = terminal_showing(read(blank))
         replay(terminal, blank, new)
-        answers(case, terminal.rows)
+        answers(case, terminal.grid, shown)
 
     yield "Block.paint", painted(lambda buffer: block.paint(buffer, x, y))
     yield (
@@ -311,9 +291,9 @@ def paint_paths(case: Case) -> Iterator[tuple[str, Check]]:
 
 def diff_paths(case: Case) -> Iterator[tuple[str, Check]]:
     def check(case: Case) -> None:
-        terminal = Terminal(case["before"])
+        terminal = terminal_showing(case["before"])
         output = replay(terminal, buffer_of(case["before"]), buffer_of(case["after"]))
-        assert terminal.rows == case["after"]
+        assert terminal.grid == shown(case["after"])
         may_touch = {(y, x) for y, x in case["expect"]["touches"]}
         assert terminal.touched <= may_touch
         assert may_touch or output == ""
@@ -323,13 +303,13 @@ def diff_paths(case: Case) -> Iterator[tuple[str, Check]]:
 
 def terminal_paths(case: Case) -> Iterator[tuple[str, Check]]:
     def check(case: Case) -> None:
-        terminal = Terminal(case["before"])
+        terminal = terminal_showing(case["before"])
         for write in case["writes"]:
             y, x = write["at"]
-            terminal.write(y, x, write["cells"])
-        assert terminal.rows == case["expect"]
+            terminal.put(y, x, *shown([write["cells"]]))
+        assert terminal.grid == shown(case["expect"])
 
-    yield "this file's terminal", check
+    yield "the reference terminal", check
 
 
 # --- Running them ------------------------------------------------------------

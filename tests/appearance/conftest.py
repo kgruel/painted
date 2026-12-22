@@ -12,8 +12,7 @@ up as a precise one-line diff instead of sailing through a stripped text match.
 Why structured JSON and not raw ANSI: the legacy golden normalizer right-strips
 every line, which would silently corrupt a trailing SGR reset. Structured runs
 are normalizer-safe, diff-stable, and human-readable. The writer's ANSI *bytes*
-are a separate concern, covered by the totality properties in
-`tests/property/test_writer_output.py`.
+are a separate concern: `tests/property/test_screen.py` plays them on a terminal.
 
 Snapshots live under `tests/appearance/snapshots/<module>/<test>/<name>.json`.
 Regenerate with `--update-appearance`; the git diff is the review.

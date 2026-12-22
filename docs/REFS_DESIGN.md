@@ -265,8 +265,7 @@ one. Rules:
   the ANSI writer's `last_ref` — so a ref change re-anchors even when two
   refs resolve to the same URI.
 - The anchor balance and href-escaping property laws live in
-  `tests/property/test_html_refs.py` (their own file, so the ANSI writer
-  laws and the HTML anchor laws evolve without collision); the
+  `tests/property/test_html.py`; the
   appearance-tier serializer gains the ref dimension (see §8).
 
 ## 7. Design general, ship refs — the general annotation channel

@@ -167,7 +167,7 @@ class Writer:
         color: str | int,
         foreground: bool,
         *,
-        depth: ColorDepth | None = None,
+        depth: ColorDepth,
     ) -> list[str]:
         """Convert a color value to SGR parameter strings.
 
@@ -175,13 +175,7 @@ class Writer:
         - Hex RGB -> truecolor / 256-color / 16-color, as needed
         - 256-color index -> 16-color, as needed
         - Named colors always emit as basic SGR (already safe)
-
-        ``depth`` is optional so direct callers can continue using the helper
-        without duplicating capability detection.
         """
-        if depth is None:
-            depth = self.detect_color_depth()
-
         if isinstance(color, int):
             if depth.value >= ColorDepth.EIGHT_BIT.value:
                 prefix = "38" if foreground else "48"
@@ -316,6 +310,7 @@ class Writer:
                 parts.append(self.reset_scroll_region())
                 cursor_x = -1
                 cursor_y = -1
+                covered.clear()
                 continue
 
             # CellWrite

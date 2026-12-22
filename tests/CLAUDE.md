@@ -112,10 +112,15 @@ assertion binds; auto-passing a bootstrapped snapshot is exactly the hole this c
 Regenerate deliberately with `--update-appearance`.
 
 **TestSurface** (`src/painted/tui/testing.py`). A non-TTY Surface harness: no alt screen,
-no raw mode, no signals. Feed it keys/mouse events, get back `CapturedFrame`s (buffer +
-writes) and emissions. This is the *only* way to test a TUI app deterministically — app
+no raw mode, no signals. It draws through the Surface's own flush. Feed it keys/mouse
+events, get back `CapturedFrame`s (buffer + writes) and emissions. This is the *only* way to test a TUI app deterministically — app
 tests (`tests/unit/test_*_app.py`) assert on app state and emitted observations, **not**
 frame-text snapshots (frame text is brittle; state and emissions are the contract).
+
+**The reference terminal** (`tests/vt.py`). `Terminal(columns, rows)` is a stream: give it
+to painted, then compare its `grid` (characters, colours, marks, links) or `screen` (text)
+with what you meant to show. It refuses escapes it doesn't know and marks as unknown
+whatever real terminals disagree on. Assert on this, not on escape codes.
 
 **The two semver tripwires.** `test_public_api.py` pins the stable library surface
 (`core`/`views`/`display`/`publish`) as a committed `frozenset`, checked *bidirectionally*

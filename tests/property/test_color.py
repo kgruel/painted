@@ -1,5 +1,5 @@
-"""The colour a terminal is sent, at each depth. The expected values are xterm's
-published 256 colours and the SGR codes of ECMA-48, written out here by hand."""
+"""The color a terminal is sent, at each depth. The expected values are xterm's
+published 256 colors and the SGR codes of ECMA-48, written out here by hand."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from hypothesis import strategies as st
 
 from painted import Block, ColorDepth, Style, Writer
 from painted.core.html import render_html
+from tests.vt import Look, look
 
 CUBE = (0, 95, 135, 175, 215, 255)
 XTERM = {
@@ -40,6 +41,7 @@ SIXTEEN = [
     ("#00ffff", "96", "106"),
     ("#ffffff", "97", "107"),
 ]
+MARKS = ("bold", "dim", "italic", "underline", "reverse")
 NAMES = ("black", "red", "green", "yellow", "blue", "magenta", "cyan", "white")
 
 RGB = tuple[int, int, int]
@@ -132,6 +134,21 @@ def test_without_color_only_the_color_goes(style: Style) -> None:
     assert sent(style, ColorDepth.NONE) == colorless
     for depth in ColorDepth:
         assert sent(style, depth, no_color=True) == colorless
+
+
+@given(style=styles, depth=st.sampled_from(ColorDepth))
+def test_a_terminal_reads_back_the_marks_and_only_colors_it_has(
+    style: Style, depth: ColorDepth
+) -> None:
+    sgr = sent(style, depth)
+    seen = look(sgr[2:-1]) if sgr else Look()
+    assert seen.marks == {mark for mark in MARKS if getattr(style, mark)}
+    for asked, color in ((style.fg, seen.fg), (style.bg, seen.bg)):
+        assert (color is not None) == (asked is not None and depth != ColorDepth.NONE)
+        if depth == ColorDepth.BASIC:
+            assert color is None or color in range(16)
+        if depth == ColorDepth.EIGHT_BIT:
+            assert color is None or color in range(256)
 
 
 def test_a_name_painted_does_not_know_sends_nothing() -> None:

@@ -1,0 +1,200 @@
+"""The reference terminal: what is on the screen once it has read painted's bytes.
+
+It knows only the escapes painted sends and refuses any other, so it can't show something
+a real terminal wouldn't. Four rules are stricter than any one real terminal:
+
+- Writing over one half of a wide character leaves the other half unknown (``None``).
+  Some terminals blank it and some don't.
+- A character must fit on its row. Terminals differ in when they wrap.
+- Clearing the rest of a full row leaves its last column unknown. The cursor is still on
+  it, so xterm and GNU screen clear it.
+- Colors and links are off when a line or a frame ends, and a link is closed before the
+  cursor moves.
+"""
+
+from __future__ import annotations
+
+import io
+import re
+from typing import NamedTuple
+
+from wcwidth import wcwidth
+
+Color = int | tuple[int, int, int] | None
+
+
+class Look(NamedTuple):
+    fg: Color = None
+    bg: Color = None
+    marks: frozenset[str] = frozenset()
+
+
+class Shown(NamedTuple):
+    """One column. The right half of a wide character has "" for its character."""
+
+    char: str
+    look: Look = Look()
+    link: str | None = None
+
+
+BLANK = Shown(" ")
+Row = list[Shown | None]
+
+_TOKEN = re.compile(r"\x1b\[([?\d;]*)([A-Za-z])|\x1b\]8;;([!-~]*)\x1b\\|([^\x1b])", re.DOTALL)
+_MARKS = {1: "bold", 2: "dim", 3: "italic", 4: "underline", 7: "reverse"}
+_FIRST_COLOR = {30: ("fg", 0), 90: ("fg", 8), 40: ("bg", 0), 100: ("bg", 8)}
+
+
+def look(sgr: str) -> Look:
+    """What the parameters of one SGR sequence turn on."""
+    seen, marks = {}, set()
+    codes = iter([int(code) for code in sgr.split(";")])
+    for code in codes:
+        if code in _MARKS:
+            marks.add(_MARKS[code])
+        elif code in (38, 48):
+            kind = next(codes)
+            color = next(codes) if kind == 5 else (next(codes), next(codes), next(codes))
+            seen["fg" if code == 38 else "bg"] = color
+        elif code % 10 < 8 and code - code % 10 in _FIRST_COLOR:
+            plane, first = _FIRST_COLOR[code - code % 10]
+            seen[plane] = first + code % 10
+        elif code != 0:
+            raise ValueError(f"no such SGR code: {code} in {sgr!r}")
+    return Look(**seen, marks=frozenset(marks))
+
+
+class Terminal(io.StringIO):
+    """A stream to give to painted, or feed it bytes that were kept."""
+
+    def __init__(self, columns: int, rows: int) -> None:
+        super().__init__()
+        self.columns, self.rows = columns, rows
+        self.grid: list[Row] = [[BLANK] * columns for _ in range(rows)]
+        self.scrollback: list[str] = []
+        self.modes = {"25"}  # the cursor is visible
+        self.touched: set[tuple[int, int]] = set()
+        self.scrolls = 0
+        self.idle_moves = 0  # to where the last character of the frame left the cursor
+        self._after_char = False
+        self._at: tuple[int, int] | None = (0, 0)
+        self._look, self._link = Look(), None
+        self._margins = (0, rows - 1)
+
+    @property
+    def screen(self) -> list[str]:
+        return [self._text(row) for row in self.grid]
+
+    @staticmethod
+    def _text(row: Row) -> str:
+        return "".join("?" if cell is None else cell.char for cell in row).rstrip()
+
+    def resize(self, columns: int, rows: int) -> None:
+        """Terminals differ in what they keep, so nothing on the screen is known."""
+        self.columns, self.rows = columns, rows
+        self.grid = [[None] * columns for _ in range(rows)]
+        self._margins = (0, rows - 1)
+
+    def put(self, y: int, x: int, new: Row) -> None:
+        row, end = self.grid[y], x + len(new)
+        if end > self.columns:
+            raise ValueError(f"{new} does not fit in row {y} at column {x}")
+        if x > 0 and (cut := row[x]) is not None and cut.char == "":
+            row[x - 1] = None
+        if end < len(row) and (cut := row[end]) is not None and cut.char == "":
+            row[end] = None
+        row[x:end] = new
+        self.touched |= {(y, column) for column in range(x, end)}
+
+    def write(self, text: str) -> int:
+        self.feed(text)
+        return super().write(text)
+
+    def feed(self, text: str) -> None:
+        at = 0
+        while at < len(text):
+            if (token := _TOKEN.match(text, at)) is None:
+                raise ValueError(f"no such escape: {text[at : at + 12]!r}")
+            at = token.end()
+            argument, final, uri, char = token.groups()
+            if final is not None:
+                self._control(argument, final)
+            elif uri is not None:
+                if not uri and self._link is None:
+                    raise ValueError("closes a link when none is open")
+                self._link = uri or None
+            elif char == "\n":
+                self._newline()
+            else:
+                self._char(char)
+
+    def _char(self, char: str) -> None:
+        width = wcwidth(char)
+        if width < 1 or self._at is None:
+            raise ValueError(f"can't place {char!r}")
+        y, x = self._at
+        halves = [char, ""][:width]
+        self.put(y, x, [Shown(half, self._look, self._link) for half in halves])
+        self._at = (y, x + width)
+        self._after_char = True
+
+    def _newline(self) -> None:
+        self._end("a line")
+        assert self._at is not None
+        y = self._at[0]
+        if y == self.rows - 1:
+            self.scrollback.append(self._text(self.grid.pop(0)))
+            self.grid.append([BLANK] * self.columns)
+        self._at = (min(y + 1, self.rows - 1), 0)
+
+    def _end(self, what: str) -> None:
+        if self._look != Look() or self._link is not None:
+            raise ValueError(f"{what} ends with {self._look} and link {self._link} still on")
+
+    def _control(self, argument: str, final: str) -> None:
+        if final == "m":
+            self._look = Look() if argument == "0" else look(argument)
+            return
+        if final in "hl":
+            if argument == "?2026":
+                self._end("a frame")
+                self._after_char = False
+            (self.modes.add if final == "h" else self.modes.discard)(argument[1:])
+            return
+        if self._link is not None:
+            raise ValueError("moves with a link open")
+        count = int(argument) if argument.isdigit() else 1
+        if final == "H":
+            y, x = (int(n) - 1 for n in argument.split(";"))
+            self.idle_moves += self._after_char and (y, x) == self._at
+            self._at = (y, x)
+        elif final in "AB":
+            assert self._at is not None
+            step = -max(1, count) if final == "A" else max(1, count)
+            self._at = (min(max(0, self._at[0] + step), self.rows - 1), self._at[1])
+        elif final == "r":
+            top, bottom = (int(n) - 1 for n in argument.split(";")) if argument else (0, self.rows)
+            self._margins = (top, min(bottom, self.rows - 1))
+            if argument and self._margins[0] >= self._margins[1]:
+                raise ValueError("terminals ignore a scroll region of less than two rows")
+            self._at = None
+        elif final in "ST":
+            self._end("a scrolled line")
+            self.scrolls += 1
+            top, bottom = self._margins
+            for _ in range(count):
+                out, into = (top, bottom) if final == "S" else (bottom, top)
+                self.grid.pop(out)
+                self.grid.insert(into, [BLANK] * self.columns)
+        elif final == "J" and argument == "2":
+            self._end("a cleared screen")
+            self.grid = [[BLANK] * self.columns for _ in range(self.rows)]
+        elif final == "K":
+            if self._look != Look():
+                raise ValueError("clears a line in a color")
+            assert self._at is not None
+            y, x = (self._at[0], 0) if argument == "2" else self._at
+            full = x == self.columns
+            self.put(y, x - full, [None] if full else [BLANK] * (self.columns - x))
+        else:
+            raise ValueError(f"no such escape: {argument}{final}")
