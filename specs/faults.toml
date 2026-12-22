@@ -2478,3 +2478,46 @@ old = '''
 new = '''
             else:'''
 
+[[fault]]
+id = "A1"
+promise = "app routing"
+what = "a command's -h runs it"
+caught_by = ["tests/integration/test_app_routing.py::test_a_commands_help_is_what_running_it_would_show"]
+[[fault.edits]]
+file = "cli/app_runner.py"
+old = '''
+                    or cmd.tags is not None
+                )
+                if intercepts'''
+new = '''
+                )
+                if intercepts'''
+
+[[fault]]
+id = "A2"
+promise = "app routing"
+what = "the default loses the word it was reached by"
+caught_by = ["tests/integration/test_app_routing.py::test_an_unknown_word_is_the_defaults_or_an_error"]
+[[fault.edits]]
+file = "cli/app_runner.py"
+old = '''
+            return self.default.handler(argv)'''
+new = '''
+            return self.default.handler(rest)'''
+
+[[fault]]
+id = "A3"
+promise = "app routing"
+what = "an unknown command exits 0"
+caught_by = ["tests/integration/test_app_routing.py::test_an_unknown_word_is_the_defaults_or_an_error"]
+[[fault.edits]]
+file = "cli/app_runner.py"
+old = '''
+        print_block(help_block, sys.stderr)
+
+        return 1'''
+new = '''
+        print_block(help_block, sys.stderr)
+
+        return 0'''
+
