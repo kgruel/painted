@@ -574,6 +574,21 @@
       "has_main": true
     },
     {
+      "id": "examples/gallery_walk",
+      "tier": "examples",
+      "name": "gallery_walk",
+      "slug": "gallery_walk",
+      "title": "Gallery Walk",
+      "summary": "Gallery Walk — the long gallery, at your own pace.",
+      "source": "demos/examples/gallery_walk.py",
+      "command": "painted demos gallery_walk",
+      "checkout_command": "uv run demos/examples/gallery_walk.py",
+      "invocations": [
+        "uv run demos/examples/gallery_walk.py"
+      ],
+      "has_main": true
+    },
+    {
       "id": "examples/harmonograph_lab",
       "tier": "examples",
       "name": "harmonograph_lab",
@@ -671,6 +686,27 @@
         "uv run demos/showcase/fire.py --frame 20 -vv     # early ignition, full stats",
         "uv run demos/showcase/fire.py -q                 # one-line census",
         "uv run demos/showcase/fire.py --json             # the heat field as data"
+      ],
+      "has_main": true
+    },
+    {
+      "id": "showcase/gallery",
+      "tier": "showcase",
+      "name": "gallery",
+      "slug": "gallery",
+      "title": "Gallery",
+      "summary": "Gallery — a long hall where every other showcase hangs, still running.",
+      "source": "demos/showcase/gallery.py",
+      "command": "painted demos gallery",
+      "checkout_command": "uv run demos/showcase/gallery.py",
+      "invocations": [
+        "uv run demos/showcase/gallery.py --live",
+        "uv run demos/showcase/gallery.py --at sandpile",
+        "uv run demos/showcase/gallery.py --live --at fire",
+        "uv run demos/showcase/gallery.py -v",
+        "uv run demos/showcase/gallery.py -vv",
+        "uv run demos/showcase/gallery.py --note",
+        "uv run demos/showcase/gallery.py --json"
       ],
       "has_main": true
     },
