@@ -37,6 +37,10 @@ breaking changes.
   `complete_app`, `complete_line`, `Candidate`, `CompletionContext` and `Completer`.
   `Input(completer=)` now takes an argcomplete completer.
   ([4161e2d](https://github.com/kgruel/painted/commit/4161e2d))
+- **Breaking: an `add_args` argument can't use one of painted's own names.** A positional
+  called `live` or an option `--max-lines` was read as painted's flag and missing from
+  `ctx.args`; it now raises `DeclarationError`, as adding `--json` again does (it raised
+  `argparse.ArgumentError`). Migrate: rename it, or give an option its own `dest=`.
 
 ### Fixed
 

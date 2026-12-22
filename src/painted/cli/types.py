@@ -401,33 +401,14 @@ _FRAMEWORK_FLAG_NAMES = frozenset(
     }
 )
 
-# Every flag *spelling* the framework itself may register — long forms plus the
-# short flags argparse would otherwise let a declared prompt shadow. The prompt
-# collision check (a fourth-reflection declaration, docs/PROMPTS_DESIGN.md §6)
-# compares generated ``--flag`` spellings against this set so ``Confirm("input")``
-# → ``--no-input`` is a DeclarationError at construction, not an argparse
-# conflict at runtime. Tag/alias collisions stay name-based (they generate a
-# single ``--{name}``); prompts generate spelling *pairs*, so they check
-# spellings.
-_RESERVED_FLAG_SPELLINGS = frozenset(
-    {
-        "-h",
-        "--help",
-        "-q",
-        "--quiet",
-        "-v",
-        "--verbose",
-        "-i",
-        "--interactive",
-        "--static",
-        "--live",
-        "--json",
-        "--plain",
-        "--no-input",
-        "--max-chars",
-        "--max-lines",
-    }
-)
+# Prompts generate spelling pairs (``Confirm("input")`` makes ``--no-input``), so
+# they are checked against spellings, short ones included (docs/PROMPTS_DESIGN.md §6).
+_RESERVED_FLAG_SPELLINGS = frozenset(f"--{name}" for name in _FRAMEWORK_FLAG_NAMES) | {
+    "-h",
+    "-q",
+    "-v",
+    "-i",
+}
 
 _DECLARED_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
 
@@ -540,24 +521,8 @@ def depth_alias_help(depth: int) -> str:
 # =============================================================================
 
 
-# Namespace dests the framework itself owns. Everything else on a parsed
-# namespace came from the consumer's add_args, and that is what ctx.args
-# surfaces. Declared tag/alias dests are owned too — they compile into
-# fidelity, so re-exposing them as args would double-carry the same intent.
-_FRAMEWORK_DESTS = frozenset(
-    {
-        "quiet",
-        "verbose",
-        "interactive",
-        "static",
-        "live",
-        "json",
-        "plain",
-        "no_input",
-        "max_chars",
-        "max_lines",
-    }
-)
+# Namespace dests the framework itself owns, so ctx.args leaves them out.
+_FRAMEWORK_DESTS = frozenset(_dest(name) for name in _FRAMEWORK_FLAG_NAMES - {"help"})
 
 
 def _check_add_args_dests(
@@ -566,18 +531,20 @@ def _check_add_args_dests(
     depth_aliases: Mapping[str, int] | None,
     prompts: Sequence[Prompt[Any]] | None = None,
 ) -> None:
-    """Custom args must not land on a declared tag/alias/prompt dest.
+    """Custom args must not land on a framework, tag, alias or prompt dest.
 
-    argparse raises only on duplicate option strings, not duplicate dests — a
-    custom arg (or positional) whose dest matches a declared name would
-    silently turn the tag on, override depth, or shadow a prompt's parked answer
-    at compile time. Same promise as the name collision check, extended to the
-    escape hatch.
+    argparse raises only on duplicate option strings, not duplicate dests: a
+    positional named ``live`` would switch delivery and vanish from ``ctx.args``.
+    Framework dests are reserved whatever ``budgets=`` and ``modes=`` say, like
+    framework flag names.
     """
     declared = declared_dests(tags, depth_aliases, prompts)
-    if not declared:
-        return
     for action in added:
+        if action.dest in _FRAMEWORK_DESTS:
+            raise DeclarationError(
+                f"add_args registers dest {action.dest!r}, which collides with a "
+                "framework flag; pass a different name or dest="
+            )
         if action.dest in declared:
             raise DeclarationError(
                 f"add_args registers dest {action.dest!r}, which collides "
@@ -649,7 +616,12 @@ def populate_parser(
 
     if add_args is not None:
         framework_actions = len(parser._actions)
-        add_args(parser)
+        try:
+            add_args(parser)
+        except argparse.ArgumentError as exc:
+            raise DeclarationError(
+                f"add_args collides with a flag already declared: {exc}"
+            ) from exc
         _check_add_args_dests(parser._actions[framework_actions:], tags, depth_aliases, prompts)
 
 

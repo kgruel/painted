@@ -201,7 +201,8 @@ was declared, and a declared capability must change output. The grammar lives in
 **Declarations are promises validated at construction.** `check_declarations`
 raises `DeclarationError` for a malformed name, a collision (tag↔framework,
 alias↔framework, tag↔tag, tag↔alias, prompt-spelling↔anything), or an
-out-of-domain alias depth — at parser build, not at dispatch. `parse_fidelity`
+out-of-domain alias depth — at parser build, not at dispatch. An `add_args` argument
+whose dest is any of these, painted's own included, raises there too. `parse_fidelity`
 resolves tag implications at compile time so the spec stays dumb and consumers
 just call `shows()`. `build_fidelity=` is the escape-hatch, run last.
 
