@@ -14,6 +14,10 @@ breaking changes.
 - **`painted demos sandpile` — a new showcase.** The abelian sandpile, animated;
   its still and its animation are the same data by theorem, and a test holds them
   equal. ([b0da0d6](https://github.com/kgruel/painted/commit/b0da0d6))
+- **`painted demos gallery` — walk a hall where every other showcase hangs,
+  running.** Step up to one and the wall is that demo's own output, cell for cell;
+  `painted demos gallery_walk` lets you explore it yourself, and new showcases are
+  hung automatically. ([712ec18](https://github.com/kgruel/painted/commit/712ec18))
 
 ### Fixed
 
