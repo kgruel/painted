@@ -2877,9 +2877,9 @@ caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_o
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-            if line_w + sp_w + word_w <= width:'''
+        if (line or not lines) and line_w + sp_w + word_w <= width:'''
 new = '''
-            if line_w + sp_w + word_w < width:'''
+        if (line or not lines) and line_w + sp_w + word_w < width:'''
 
 [[fault]]
 id = "W13"
@@ -3135,3 +3135,15 @@ old = '''
             if w.x != cursor_x or w.y != cursor_y:'''
 new = '''
             if w.x != cursor_x:'''
+
+[[fault]]
+id = "W17"
+promise = "text kept"
+what = "word wrap drops the spaces a text starts with"
+caught_by = ["tests/integration/test_vectors.py::test_vector"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+        if (line or not lines) and line_w'''
+new = '''
+        if line and line_w'''

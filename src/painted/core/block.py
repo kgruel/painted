@@ -643,8 +643,9 @@ _SPACE_RE = re.compile(r"( +)")
 def _word_wrap_runs(runs: _StyledRuns, width: int) -> list[_StyledRuns]:
     """Break a styled-run stream at word boundaries to fit within width.
 
-    Source spaces (and their styles) are preserved between words on the same
-    line; the break space at a wrap point is dropped (lines are right-trimmed).
+    Source spaces (and their styles) are preserved before the first word and between
+    words on the same line; the break space at a wrap point is dropped (lines are
+    right-trimmed).
     """
     if width <= 0:
         return [[]]
@@ -674,15 +675,16 @@ def _word_wrap_runs(runs: _StyledRuns, width: int) -> list[_StyledRuns]:
             pending = pending + seg
             continue
 
+        sp_w = _runs_width(pending)
+        # Spaces at the start of the text are its indentation, not a break.
+        if (line or not lines) and line_w + sp_w + word_w <= width:
+            # `line` is always a freshly owned list here — safe to extend.
+            line.extend(pending)
+            line.extend(seg)
+            line_w += sp_w + word_w
+            pending = []
+            continue
         if line:
-            sp_w = _runs_width(pending)
-            if line_w + sp_w + word_w <= width:
-                # `line` is always a freshly owned list here — safe to extend.
-                line.extend(pending)
-                line.extend(seg)
-                line_w += sp_w + word_w
-                pending = []
-                continue
             # Word does not fit; wrap and drop the break space.
             lines.append(line)
             line = []

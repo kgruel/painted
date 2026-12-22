@@ -129,9 +129,6 @@ EXPECTED_FAILURES: dict[str, dict[str, list[str]]] = {
         "paint: a tab between two styles": ["Line.paint"],
         "paint: a carriage return covers what was under it": ["Line.paint", "Buffer.put_text"],
     },
-    "word wrap drops the spaces that start a text, though no row ends there": {
-        "wrap: words: spaces that start the text are kept": ["Line.wrap", "Block.text"],
-    },
 }
 
 LINK, URI = "doc:a", "https://x/a"

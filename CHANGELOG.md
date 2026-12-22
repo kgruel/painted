@@ -154,6 +154,8 @@ breaking changes.
   kebab-case: tags, prompts, vocabularies, roles and ref schemes.
 - **Live output and `PaintedHandler` follow `redirect_stdout` and `redirect_stderr`.** They
   wrote to the streams the program had when painted was imported.
+- **Word wrap keeps the spaces a line starts with.** `Wrap.WORD` stripped the indentation
+  of every line, even one that fit.
 - **Word wrap leaves no blank row for a zero-width character standing alone.** A
   zero-width space between two words as wide as the column took a row to itself.
 - **`truncate` takes a negative width as zero**, as `fit_to_width` and `Block.text` do,
