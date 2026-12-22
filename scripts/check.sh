@@ -26,8 +26,9 @@
 # Coverage is informational and not gated (no --cov-fail-under floor today).
 source "$(dirname "$0")/lib/dev.sh"
 
-# Unit tier re-running the arch file would duplicate tier 0; skip it there.
-UNIT_ARGS=(tests/unit/ --ignore=tests/unit/test_architecture_invariants.py)
+ARCH_ARGS=(tests/unit/test_architecture_rules.py tests/unit/test_architecture_invariants.py)
+# Unit tier re-running the arch files would duplicate tier 0; skip them there.
+UNIT_ARGS=(tests/unit/ --ignore-glob='tests/unit/test_architecture_*.py')
 
 main() {
     local verbose=0
@@ -47,7 +48,7 @@ main() {
 
     if [ $verbose -eq 1 ]; then
         echo -e "${BOLD}=== Architecture ===${NC}"
-        run_uv pytest tests/unit/test_architecture_invariants.py -v --tb=short
+        run_uv pytest "${ARCH_ARGS[@]}" -v --tb=short
         echo ""
         echo -e "${BOLD}=== Lint ===${NC}"
         run_uv ty check src/ tests/typing/
@@ -78,7 +79,7 @@ main() {
         bash "$PROJECT_ROOT/scripts/docs.sh" --check
     else
         step "Arch"
-        run_uv pytest tests/unit/test_architecture_invariants.py -q --tb=line > /dev/null 2>&1 && ok || { fail; run_uv pytest tests/unit/test_architecture_invariants.py -v --tb=short; exit 1; }
+        run_uv pytest "${ARCH_ARGS[@]}" -q --tb=line > /dev/null 2>&1 && ok || { fail; run_uv pytest "${ARCH_ARGS[@]}" -v --tb=short; exit 1; }
 
         step "Lint"
         run_uv ty check src/ tests/typing/ > /dev/null 2>&1 && run_uv ruff format --check src/ tests/ > /dev/null 2>&1 && ok || { fail; run_uv ty check src/ tests/typing/; run_uv ruff format --check src/ tests/; exit 1; }

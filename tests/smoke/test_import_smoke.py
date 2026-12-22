@@ -1,6 +1,6 @@
 """Import-smoke tier — the cheapest test that can fail.
 
-`test_architecture_invariants.py` only AST-*parses* source; it never executes an
+`test_architecture_rules.py` only AST-*parses* source; it never executes an
 import, so it cannot catch an import-time cycle or a broken lazy-import entry.
 This tier does.
 

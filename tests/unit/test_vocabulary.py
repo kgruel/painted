@@ -5,7 +5,7 @@ Pins the testable honesty rules (design doc §1): an undeclared lookup raises
 (rule 3), and construction validates every declaration. Rule 1 ("a declared
 vocabulary must change output") needs a mark-consuming renderer and is pinned
 end-to-end with the gutter re-expression (slice 3) and ``paint(mark=)``; rule 4
-(no CLI dependency) is the structural test in ``test_architecture_invariants``.
+(no CLI dependency) is the structural test in ``test_architecture_rules``.
 """
 
 from __future__ import annotations

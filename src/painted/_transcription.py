@@ -9,7 +9,7 @@ the small bridge between the two.
 
 It lives at the **root**, not in ``cli/``: the CLI layer may import ``core`` and
 root but not ``views`` (the layer boundary and its two-seam tripwire,
-tests/unit/test_architecture_invariants.py), while a root module may compose
+tests/unit/test_architecture_rules.py), while a root module may compose
 ``core`` + ``views`` — the same layering ``paint()`` uses (``display.py`` →
 ``transcribe``). The runner references this root function and installs it as the
 default renderer, so no cli→views crossing is minted. The renderer stays private
