@@ -84,10 +84,8 @@ class Format(Enum):
 class ArgsView:
     """Read-only attribute view over the consumer's parsed CLI args.
 
-    The shared trunk of the three parser reflections: PARSE exposes it as
-    ``ctx.args`` (``ctx.args.frame``), and COMPLETE reuses the same view so a
-    domain completer can scope candidates to what's already been typed without
-    re-parsing the line. Attribute access over a frozen snapshot — assignment
+    What ``ctx.args`` is (``ctx.args.frame``). Attribute access over a frozen
+    snapshot — assignment
     raises (honoring the frozen-state invariant), and an unknown name raises
     ``AttributeError`` rather than fabricating a value (the honesty rule).
     """
@@ -135,9 +133,8 @@ class ArgsView:
 def _empty_session() -> Any:
     """A non-interactive, prompt-free PromptSession — the ``CliContext`` default.
 
-    Imported lazily so ``cli.types`` stays render-free at module load (the
-    completion path imports this module and must not pay for the mark channel
-    ``prompts`` pulls). ``detect_context`` overrides this with a session carrying
+    Imported lazily so ``cli.types`` stays render-free at module load
+    (``prompts`` pulls the mark channel). ``detect_context`` overrides this with a session carrying
     the real stream state and declared prompts; a directly-constructed
     ``CliContext`` gets this empty, stdin-not-a-TTY session, so ``ctx.ask`` there
     resolves by flag/default or refuses — it never tries to prompt.
@@ -153,8 +150,7 @@ class CliContext:
 
     ``fidelity`` is the compiled disclosure spec — the canonical field.
     ``ctx.zoom`` is the rung-1 view of it, blessed permanently.
-    ``args`` is the read-only view of the consumer's parsed args (the same
-    trunk completion walks); empty when no ``add_args`` were declared.
+    ``args`` is the read-only view of the consumer's parsed args; empty when no ``add_args`` were declared.
 
     ``is_tty``/``use_ansi`` are stdout-derived (they govern how the program's
     *output* renders). ``stdin_is_tty`` is the prompt gate — "is a human
@@ -598,17 +594,38 @@ def build_parser(
 ) -> argparse.ArgumentParser:
     """Build a painted CLI parser without render/fetch.
 
-    The single parser the three reflections share: PARSE dispatches it, HELP
-    harvests it, COMPLETE lists its options. Extracted from
-    ``CliRunner._get_parser`` (minus render/fetch) so completion can construct
-    the same parser — same flags, same declaration checks — without
-    instantiating a runner or touching the renderer.
+    PARSE dispatches it, and anything that reads argparse parsers can read it:
+    ``argcomplete.autocomplete(build_parser(...))`` completes a single-command
+    tool. For a ``run_app`` command list, see ``app_parser``.
 
     ``modes`` selects which mode flags exist (``-i``/``--live``/``--static``);
     that set depends on fetch_stream/handlers, which the runner computes and
     passes in — the parser stays render/fetch-free.
     """
     parser = argparse.ArgumentParser(description=description, prog=prog, add_help=False)
+    populate_parser(
+        parser,
+        add_args=add_args,
+        tags=tags,
+        depth_aliases=depth_aliases,
+        budgets=budgets,
+        prompts=prompts,
+        modes=modes,
+    )
+    return parser
+
+
+def populate_parser(
+    parser: argparse.ArgumentParser,
+    *,
+    add_args: Callable[[argparse.ArgumentParser], None] | None = None,
+    tags: Sequence[Tag] | None = None,
+    depth_aliases: Mapping[str, int] | None = None,
+    budgets: bool = False,
+    prompts: Sequence[Prompt[Any]] | None = None,
+    modes: set[OutputMode] | None = None,
+) -> None:
+    """Declare the framework's flags, then the consumer's, on ``parser``."""
     # Re-add -h/--help so argparse still recognizes it for error messages.
     parser.add_argument("-h", "--help", action="help", help=argparse.SUPPRESS)
 
@@ -620,13 +637,16 @@ def build_parser(
         budgets=budgets,
         prompts=prompts,
     )
+    # Tag descriptions and prompt questions are plain text; argparse reads help as a
+    # %-format string, and argcomplete expands it.
+    for action in parser._actions:
+        if action.help and action.help is not argparse.SUPPRESS:
+            action.help = action.help.replace("%", "%%")
 
     if add_args is not None:
         framework_actions = len(parser._actions)
         add_args(parser)
         _check_add_args_dests(parser._actions[framework_actions:], tags, depth_aliases, prompts)
-
-    return parser
 
 
 def consumer_args(

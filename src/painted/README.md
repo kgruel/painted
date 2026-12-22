@@ -297,7 +297,7 @@ inert in link deliveries by design. See `docs/REFS_DESIGN.md`.
 `--force` and `Are you sure? [y/N]` are the same declaration at different
 fidelities: one resolves from argv, one resolves interactively at a TTY.
 Declare a prompt beside your tags and `run_cli` generates its flag, its
-`-h` entry, and completion of its answer values — for free.
+and its `-h` entry.
 
 ```python
 from painted.cli import Confirm, Danger, Select, run_cli
@@ -319,7 +319,7 @@ run_cli(
 - **`Confirm`/`Select`/`Input`** — three domain shapes over one `Prompt[T]`
   primitive: a yes/no, a choice over an enumerable domain (`values=` or a
   declared `Vocabulary`), and free text (`parse=` maps `str → T`;
-  `completer=` rides shell completion).
+  `completer=` is an argcomplete completer for its flag).
 - **`ctx.ask(name)`** — the single door an answer comes through, memoized
   (fires at most once per run). One sentence: a Tag's answer is in
   `ctx.args`; a Prompt's answer is behind `ctx.ask`.

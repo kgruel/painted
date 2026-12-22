@@ -1,8 +1,8 @@
 # painted.cli — the CLI framework
 
-Argument parsing, context detection, mode dispatch, help, completion, prompts,
-and lifecycle. The framework that turns user intent (`-v`, `--json`, a pipe, a
-TAB press) into a call on the renderer. Start at Level 0; escalate on a trigger.
+Argument parsing, context detection, mode dispatch, help, prompts, and
+lifecycle. The framework that turns user intent (`-v`, `--json`, a pipe) into a
+call on the renderer. Start at Level 0; escalate on a trigger.
 
 **You are here** — on top of the renderer, one contract away from it:
 
@@ -48,24 +48,23 @@ is the fastest way to fail `./dev check`.
    a command that never uses them. A module that imports them at the top
    (`_prompt_cell.py`, `stream_surface.py`) is itself imported lazily.
 
-2. **The no-renderer-on-TAB guarantee.** Completion must disclose nothing and
-   deliver nothing, so the completion path imports *none* of `core.block` /
-   `core.doc`. `cli/__init__.py` is lazy (PEP 562) precisely so
-   `import painted.cli.complete` doesn't drag the renderer onto the TAB path.
-   `complete.py`, `completion_shell.py`, and `_argwalk.py` are **render-free by
-   construction** — keep them that way. `help.py` and `runner.py` *do* pull
-   `core.doc`, so they are imported lazily, never at package top.
+2. **A TAB press loads no renderer.** Completion starts the program again on every
+   keypress, so building the parser must not import `core.block` / `core.doc`.
+   `cli/__init__.py` is lazy (PEP 562), and `types.py` and `app_runner.py` import
+   the renderer only inside functions. `help.py` and `runner.py` *do* pull
+   `core.doc`, so they are imported lazily, never at package top. Gated by
+   `test_pressing_tab_never_loads_the_renderer`.
 
 **Don't reach for yet**: the dispatch internals, the prompt rungs.
 
 ---
 
-## Level 1 — The three reflections of one parser
+## Level 1 — One declaration, one parser
 
-**Trigger**: I need to change how flags, help, or completion behave.
+**Trigger**: I need to change how flags or help behave.
 
 The load-bearing local idea: **painted builds one genuine `argparse` parser
-(`build_parser` in `types.py`), and three subsystems read the same actions.**
+(`build_parser` in `types.py`), and everything reads the same declarations.**
 There is no second source of truth for "what flags exist."
 
 ```
@@ -73,16 +72,11 @@ build_parser(...)  →  one argparse.ArgumentParser
         │
         ├─ PARSE     runner.py       parser.parse_args → Fidelity + ctx
         ├─ HELP      help.py         actions → doc-IR Doc (help_doc)
-        └─ COMPLETE  complete.py     actions → Candidates (via _argwalk)
+        └─ COMPLETE  argcomplete     the app hands it this parser, or app_parser
 ```
 
-`_argwalk.py` is that single read: it yields a neutral `ArgSpec` per action, and
-help projects it to a `Def` while completion projects it to a `Candidate`. Add a
-flag once (in `add_cli_args` or a declaration), and parse, help, and completion
-all see it — that's the invariant to preserve. A fourth reflection is
-completion's *shell transport* (`completion_shell.py`): it emits the shell glue
-and parses the `COMP_LINE`/`COMP_POINT` edit buffer back into the producer's
-prefix.
+Add a flag once, in `add_cli_args` or a declaration, and parse, help and completion
+all see it. That is the invariant to preserve.
 
 **Local module map**:
 
@@ -91,22 +85,18 @@ prefix.
 | `types.py` | `Tag`, `OutputMode`, `Format`, `CliContext`, `ArgsView`; `detect_context`, `build_parser`, `add_cli_args`, `parse_fidelity` — the grammar + context detection |
 | `runner.py` | `CliRunner`, `run_cli` — compile flags → `Fidelity`, dispatch by mode, deliver |
 | `help.py` | `help_doc`, `HelpArg` — help as a doc-IR `Doc` (not a print) |
-| `app_runner.py` | `AppCommand`, `run_app` — multi-command routing through `run_cli` |
+| `app_runner.py` | `AppCommand`, `run_app` — multi-command routing through `run_cli`; `app_parser` — the same commands as one argparse parser |
 | `prompts.py` | `Prompt[T]`/`Confirm`/`Select`/`Input`, `PromptSession` — the declared-question grammar behind `ctx.ask` |
 | `_prompt_line.py` | LINE rung: cooked-mode prompt rendering (private sibling of `prompts.py`) |
-| `complete.py` | the completion *producer* — parser actions → `Candidate`s (render-free) |
-| `completion_shell.py` | the completion *transport* — shell glue emit + edit-buffer parse (render-free) |
-| `_argwalk.py` | the single walk over parser actions (render-free) |
 | `stream_surface.py` | alt-screen LIVE delivery (`live_delivery="surface"`) |
 | `live_meter.py` | the opt-in per-frame `cost_meter` dressing |
 
 The `run_cli` dispatch flow (parse → intercept `-h` → compile `Fidelity` →
 `detect_context` → dispatch by mode) is owned by root `CLAUDE.md` Level 2 — read
-it there, don't re-derive it here. What's local: the completion gate is checked
-*first* in `CliRunner.run` (before `-h`, before parsing), and the empty-argv fast
-path skips building a parser entirely.
+it there, don't re-derive it here. What's local: the empty-argv fast path skips
+building a parser entirely.
 
-**Don't reach for yet**: the renderer seam, prompts, completion internals.
+**Don't reach for yet**: the renderer seam, prompts.
 
 ---
 
@@ -221,7 +211,7 @@ Grammar rationale is `docs/FIDELITY_DESIGN.md`. Don't restate the ladder here.
 
 ## Level 4 — Prompts and completion
 
-**Trigger**: I'm modifying the inline-prompt subsystem or shell completion.
+**Trigger**: I'm modifying the inline-prompt subsystem, or what completes.
 
 **Prompts** (`prompts.py`, `_prompt_line.py`, `_prompt_cell.py`) — a
 declared prompt is a CLI flag and an interactive question at two fidelities of
@@ -234,12 +224,9 @@ CELL (raw mode, `_prompt_cell.py`, imported lazily because it loads `views`). St
 TTY-ness is the gate; stderr's is the render fidelity. Full design:
 `docs/PROMPTS_DESIGN.md`.
 
-**Completion** (`complete.py`, `completion_shell.py`, `_argwalk.py`) — the
-parser's third reflection, render-free (see Level 0). A candidate exists only
-because the parser (or a declared `.completer`) produces it — the honesty-rule
-analog. `CompletionContext` carries the parsed `ArgsView` so far plus the prefix,
-so a domain completer scopes candidates to what's already typed. Full design:
-`docs/COMPLETION_DESIGN.md`.
+**Completion** is argcomplete's. painted supplies the parser: `app_parser` for a
+command list, `build_parser` for one command. A declaration that doesn't reach that
+parser doesn't complete. Full design: `docs/COMPLETION_DESIGN.md`.
 
 ---
 
@@ -278,6 +265,6 @@ so a domain completer scopes candidates to what's already typed. Full design:
 | `docs/RENDERER_CONTRACT_DESIGN.md` | the `(data, fidelity, width)` seam, `renderer=`, transcription default, width-at-the-offer, `ref_schemes=` |
 | `docs/FIDELITY_DESIGN.md` | the disclosure grammar: `Tag`, depth aliases, budgets, the honesty rule, the consumption ladder |
 | `docs/PROMPTS_DESIGN.md` | inline prompts: stdin-TTY gate, prompt fidelity rungs, declared answers |
-| `docs/COMPLETION_DESIGN.md` | shell completion: the third reflection, honesty rule, render-free guarantee |
+| `docs/COMPLETION_DESIGN.md` | shell completion: what argcomplete reads, and what the parser leaves out |
 | `docs/MODE_RESOLUTION.md` | AUTO mode collapse, capability filtering |
 | `docs/ERRORS_DESIGN.md` | the exception hierarchy and its site table |

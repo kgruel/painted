@@ -6,11 +6,10 @@ and lifecycle management for CLI tools built on painted's renderer.
     from painted.cli import run_cli, CliContext, Zoom
 
 Imports are lazy (PEP 562), mirroring the top-level ``painted`` facade. This is
-load-bearing for completion: ``import painted.cli.complete`` runs this package
-``__init__``, and an eager ``from .help import …`` / ``from .runner import …``
-here would drag ``core.doc`` / ``core.block`` onto the no-renderer-on-TAB path.
-Lazy resolution keeps the package import itself render-free — only the name you
-actually touch pulls its module.
+load-bearing for shell completion: every TAB press starts the program and builds its
+parser, and an eager ``from .help import …`` / ``from .runner import …`` here would
+drag ``core.doc`` / ``core.block`` along. Only the name you actually touch pulls its
+module.
 """
 
 from __future__ import annotations
@@ -57,14 +56,6 @@ _LAZY_IMPORTS: dict[str, tuple[str, str]] = {
     "Confirm": (".prompts", "Confirm"),
     "Select": (".prompts", "Select"),
     "Input": (".prompts", "Input"),
-    # Completion producer (render-free: complete pulls only types + _argwalk)
-    "Candidate": (".complete", "Candidate"),
-    "CompletionContext": (".complete", "CompletionContext"),
-    "Completer": (".complete", "Completer"),
-    "complete_via": (".complete", "complete_via"),
-    "complete_args": (".complete", "complete_args"),
-    "complete_app": (".complete", "complete_app"),
-    "complete_line": (".complete", "complete_line"),
     # Help (pulls core.doc — renderer)
     "HelpArg": (".help", "HelpArg"),
     "help_doc": (".help", "help_doc"),
@@ -76,6 +67,7 @@ _LAZY_IMPORTS: dict[str, tuple[str, str]] = {
     "AppCommand": (".app_runner", "AppCommand"),
     "AppRunner": (".app_runner", "AppRunner"),
     "run_app": (".app_runner", "run_app"),
+    "app_parser": (".app_runner", "app_parser"),
 }
 
 __all__ = list(_LAZY_IMPORTS)

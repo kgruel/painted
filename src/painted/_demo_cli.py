@@ -20,9 +20,7 @@ from painted import (
 )
 from painted.cli import run_cli
 
-# Discovery lives in the render-free _demo_discovery module so the demos
-# completer can list names without pulling the renderer (no-renderer-on-TAB).
-# Re-exported here so existing importers (__main__, tests) are unaffected.
+# Discovery lives in _demo_discovery, which imports no renderer. Re-exported here so existing importers (__main__, tests) are unaffected.
 from painted._demo_discovery import (
     _GROUPS,
     DemoEntry,

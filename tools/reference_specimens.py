@@ -963,7 +963,7 @@ REFERENCE_FAMILIES: tuple[dict[str, object], ...] = (
             {
                 "id": "completion",
                 "title": "Completion",
-                "summary": "Shell completion is documented as candidates, actions, and host integration.",
+                "summary": "One parser holding every declaration, handed to argcomplete.",
                 "covers": ("completion",),
                 "mode": "link",
                 "href": "/docs/completion/",

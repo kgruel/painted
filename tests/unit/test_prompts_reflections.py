@@ -1,6 +1,6 @@
 """Slice 4 — the reflections beyond parse (docs/PROMPTS_DESIGN.md §12 step 4).
 
-Three deliverables, one theme: a declared prompt is real argparse grammar, so
+Two deliverables, one theme: a declared prompt is real argparse grammar, so
 everything that already reads a parser's actions reads a prompt's for free.
 
 * The run_app mirror — ``AppCommand.prompts`` (§6's "run_app mirrors the
@@ -10,12 +10,8 @@ everything that already reads a parser's actions reads a prompt's for free.
   ``run_cli``'s own ``-h`` and ``AppRunner``'s intercepted subcommand help,
   built the same way ``add_args`` already is: register on a throwaway parser,
   walk it, project to ``Def`` — no new help machinery.
-* Completion (the third reflection, composing with the fourth, §6's domain
-  table): ``Select``'s choices complete for free (enumerable domain);
-  ``Input.completer=`` rides the ``.completer`` seam, and without one the open
-  slot keeps the file/dir fallback; HARD's challenge value never completes
-  (§9) — the explicit "complete nothing" contract COMPLETION_DESIGN §5 already
-  supports (a completer returning no candidates).
+
+Completion of a prompt's flags is pinned in ``tests/integration/test_app_parser.py``.
 """
 
 from __future__ import annotations
@@ -29,12 +25,12 @@ from painted.cli import (
     Danger,
     Input,
     Select,
+    app_parser,
     Tag,
     build_parser,
     run_app,
     run_cli,
 )
-from painted.cli.complete import complete_app, complete_args, wants_file_completion
 from painted.cli.help import framework_sections
 from painted.core.doc import Defs, Section
 from painted.core.errors import DeclarationError
@@ -51,10 +47,6 @@ def _terms(section: Section) -> list[str]:
 
 def _render(data, _fidelity, _width):
     return Block.text(str(data), Style())
-
-
-def _values(cands):
-    return [c.value for c in cands]
 
 
 # =============================================================================
@@ -107,8 +99,8 @@ class TestAppCommandPromptsMirror:
         # tags' existing behavior: TestAddArgsDestCollision in
         # test_tag_grammar.py is a run_cli-level test for the identical
         # reason) — the collision surfaces the first time a real parser is
-        # built from the declarations. completion is exactly that moment at
-        # the app level: the same build_parser() run_cli itself uses.
+        # built from the declarations. app_parser is that moment at the app
+        # level: the same declarations run_cli itself parses.
         cmd = AppCommand(
             "go",
             "Go",
@@ -117,7 +109,7 @@ class TestAppCommandPromptsMirror:
             add_args=lambda p: p.add_argument("--other", dest="scope"),
         )
         with pytest.raises(DeclarationError, match="collides"):
-            complete_app([cmd], ["go"], "--", prog="myapp")
+            app_parser([cmd], prog="myapp")
 
 
 # =============================================================================
@@ -168,7 +160,7 @@ class TestFrameworkSectionsPrompts:
 
     def test_hard_confirm_shows_two_asymmetric_rows(self):
         # HARD registers two distinct argparse actions (a value-carrying yes,
-        # a bare no) — walk_args yields two ArgSpecs, so two rows, honestly
+        # a bare no) — two actions, so two rows, honestly
         # reflecting the asymmetry rather than collapsing it like the boolean
         # pair (which really is one action).
         sections = framework_sections(
@@ -248,156 +240,3 @@ class TestAppSubcommandHelpRendersPrompts:
         assert "Prompts" in out
         assert "--force" in out
         assert "Force?" in out
-
-
-# =============================================================================
-# 3. Completion — the third reflection composing with the fourth
-# =============================================================================
-
-
-class TestSelectCompletionIsFree:
-    def test_values_tuple_choices_complete(self):
-        parser = build_parser(prompts=[Select("scope", "Which?", values=("local", "all"))])
-        assert _values(complete_args(parser, ["--scope"], "")) == ["all", "local"]
-
-    def test_vocabulary_choices_complete(self):
-        vocab = Vocabulary(
-            "scope", values=("local", "all"), roles={"local": "accent", "all": "muted"}
-        )
-        parser = build_parser(prompts=[Select("scope", "Which?", vocabulary=vocab)])
-        assert _values(complete_args(parser, ["--scope"], "")) == ["all", "local"]
-
-    def test_prefix_filters_choices(self):
-        parser = build_parser(prompts=[Select("scope", "Which?", values=("local", "all"))])
-        assert _values(complete_args(parser, ["--scope"], "l")) == ["local"]
-
-    def test_at_app_level_too(self):
-        cmd = AppCommand(
-            "go",
-            "Go",
-            handler=lambda argv: 0,
-            prompts=[Select("scope", "Which?", values=("local", "all"))],
-        )
-        vals = _values(complete_app([cmd], ["go", "--scope"], "", prog="myapp"))
-        assert vals == ["all", "local"]
-
-    def test_prompt_flags_offered_in_word_context(self):
-        cmd = AppCommand(
-            "go",
-            "Go",
-            handler=lambda argv: 0,
-            prompts=[Confirm("force", "Force?"), Select("scope", "Which?", values=("a", "b"))],
-        )
-        vals = _values(complete_app([cmd], ["go"], "--", prog="myapp"))
-        assert "--force" in vals
-        assert "--no-force" in vals
-        assert "--scope" in vals
-
-
-class TestInputCompletion:
-    def test_declared_completer_candidates_appear(self):
-        def complete_reason(ctx):
-            return ["late", "broken", "typo"]
-
-        parser = build_parser(prompts=[Input("reason", "Why?", completer=complete_reason)])
-        assert _values(complete_args(parser, ["--reason"], "")) == ["broken", "late", "typo"]
-
-    def test_completer_receives_the_context(self):
-        seen = []
-
-        def complete_reason(ctx):
-            seen.append(ctx.prefix)
-            return []
-
-        parser = build_parser(prompts=[Input("reason", "Why?", completer=complete_reason)])
-        complete_args(parser, ["--reason"], "br")
-        assert seen == ["br"]
-
-    def test_no_completer_falls_back_to_file_completion(self):
-        parser = build_parser(prompts=[Input("reason", "Why?")])
-        assert wants_file_completion(parser, ["--reason"]) is True
-
-    def test_completer_returning_empty_opts_out_of_file_fallback(self):
-        # The explicit opt-out (COMPLETION_DESIGN §5): a completer that
-        # returns no candidates suppresses the file/dir fallback too, not
-        # just the (already-empty) candidate list.
-        parser = build_parser(prompts=[Input("reason", "Why?", completer=lambda ctx: [])])
-        assert wants_file_completion(parser, ["--reason"]) is False
-        assert complete_args(parser, ["--reason"], "") == []
-
-    def test_at_app_level_too(self):
-        cmd = AppCommand(
-            "go",
-            "Go",
-            handler=lambda argv: 0,
-            prompts=[Input("reason", "Why?", completer=lambda ctx: ["a", "b"])],
-        )
-        vals = _values(complete_app([cmd], ["go", "--reason"], "", prog="myapp"))
-        assert vals == ["a", "b"]
-
-
-class TestHardChallengeNeverCompletes:
-    def test_challenge_value_never_completes(self):
-        parser = build_parser(
-            prompts=[Confirm("reseal", "Reseal?", danger=Danger.HARD, challenge="win-1")]
-        )
-        assert complete_args(parser, ["--reseal"], "") == []
-
-    def test_challenge_value_slot_is_not_file_completion_either(self):
-        # Not offering candidates isn't enough on its own — an untouched open
-        # slot would fall to the file/dir fallback, which is exactly the kind
-        # of surfaced candidate the ceremony (typing it yourself) forbids.
-        parser = build_parser(
-            prompts=[Confirm("reseal", "Reseal?", danger=Danger.HARD, challenge="win-1")]
-        )
-        assert wants_file_completion(parser, ["--reseal"]) is False
-
-    def test_flag_names_still_complete_in_word_context(self):
-        parser = build_parser(
-            prompts=[Confirm("reseal", "Reseal?", danger=Danger.HARD, challenge="win-1")]
-        )
-        vals = _values(complete_args(parser, [], "--"))
-        assert "--reseal" in vals  # the flag NAME, not its value
-        assert "--no-reseal" in vals
-
-
-# =============================================================================
-# Render-free completion is preserved
-# =============================================================================
-
-
-class TestCompletionStillRenderFreeWithPrompts:
-    def _imports_renderer(self, script: str) -> dict:
-        import json
-        import subprocess
-        import sys
-
-        probe = script + (
-            "\nimport sys, json\n"
-            "print(json.dumps({"
-            "'block': 'painted.core.block' in sys.modules, "
-            "'doc': 'painted.core.doc' in sys.modules}))\n"
-        )
-        out = subprocess.run(
-            [sys.executable, "-c", probe], capture_output=True, text=True, check=True
-        )
-        return json.loads(out.stdout.strip().splitlines()[-1])
-
-    def test_app_prompts_completion_is_render_free(self):
-        flags = self._imports_renderer(
-            "from painted.cli import AppCommand, Confirm, Select, complete_app\n"
-            "cmds = [AppCommand('go', 'Go', lambda a: 0, "
-            "prompts=[Confirm('force', 'Force?'), "
-            "Select('scope', 'Which?', values=('a', 'b'))])]\n"
-            "complete_app(cmds, ['go'], '--')\n"
-        )
-        assert flags == {"block": False, "doc": False}
-
-    def test_single_command_prompts_completion_is_render_free(self):
-        flags = self._imports_renderer(
-            "from painted.cli import Confirm, build_parser\n"
-            "from painted.cli.complete import complete_args\n"
-            "parser = build_parser(prompts=[Confirm('force', 'Force?')])\n"
-            "complete_args(parser, [], '--')\n"
-        )
-        assert flags == {"block": False, "doc": False}

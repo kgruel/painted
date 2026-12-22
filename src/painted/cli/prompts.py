@@ -38,13 +38,10 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from functools import total_ordering
-from typing import TYPE_CHECKING, Any, Generic, TextIO, TypeVar
+from typing import Any, Generic, TextIO, TypeVar
 
 from ..core.errors import ContractError, DeclarationError
 from ..vocabulary import Vocabulary, vocab_style
-
-if TYPE_CHECKING:
-    from .complete import Completer
 
 __all__ = [
     "MISSING",
@@ -144,17 +141,6 @@ class Danger(Enum):
 # module is duck-typed *into* ``cli.types`` — types calls a prompt's methods,
 # never the reverse — so importing types' private regex would invert that.
 _NAME_RE = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
-
-
-def _never_completes(_ctx: Any) -> tuple[str, ...]:
-    """The "complete nothing" completer (COMPLETION_DESIGN §5's explicit
-    opt-out: a completer returning no candidates suppresses both dynamic
-    candidates *and* the open-slot file/dir fallback ``wants_file_completion``
-    would otherwise offer). Wired onto HARD's value-carrying challenge flag —
-    typing the challenge is the ceremony (design §9); a completer would let a
-    shell surface it, defeating the point of demanding it be typed.
-    """
-    return ()
 
 
 class PromptContractError(ContractError):
@@ -354,18 +340,13 @@ class Confirm(Prompt[bool]):
         if self.danger is Danger.HARD:
             # A mutually exclusive pair: the value-carrying yes and the bare no.
             group = container.add_mutually_exclusive_group()
-            challenge_action = group.add_argument(
+            group.add_argument(
                 f"--{self.name}",
                 dest=self.dest,
                 default=_UNSET,
                 metavar="CHALLENGE",
                 help=f"{self.question} (type the challenge to proceed)",
             )
-            # The challenge value never completes (design §9): typing it is the
-            # ceremony, so a shell must not surface it as a candidate.
-            from .complete import complete_via
-
-            complete_via(challenge_action, _never_completes)
             group.add_argument(
                 f"--no-{self.name}",
                 dest=self._no_dest,
@@ -413,7 +394,7 @@ class Select(Prompt[str]):
 
     ``values=`` is an open tuple (the series-shaped case); ``vocabulary=`` is a
     declared :class:`~painted.vocabulary.Vocabulary` whose members *are* the
-    legal values (so completion completes them and the mark channel styles them
+    legal values (so argcomplete offers them and the mark channel styles them
     in the rendered prompt — one declaration feeding several generators). Exactly
     one of the two is required. Generates ``--{name} {choices}``,
     choices-validated by the parser. ``danger=HARD`` is a ``DeclarationError``:
@@ -503,16 +484,14 @@ class Input(Prompt[T]):
     ``parse`` at resolution (validated at construction). Without ``parse``,
     ``Input`` is a ``Prompt[str]`` and the answer is the raw string.
 
-    ``completer=`` rides the third reflection (design §6's domain table):
-    attached to the generated flag's action via ``complete_via``, its
-    candidates replace the open-slot file/dir fallback ``wants_file_completion``
-    would otherwise offer. Without one, the flag stays an open slot and gets
-    that fallback. ``danger=HARD`` is a ``DeclarationError`` (HARD is
-    ``Confirm``-only, §9).
+    ``completer=`` is an argcomplete completer for the generated flag, which the
+    caller has no other way to reach: it is set as the action's ``.completer``.
+    Without one, argcomplete offers file names. ``danger=HARD`` is a
+    ``DeclarationError`` (HARD is ``Confirm``-only, §9).
     """
 
     parse: Callable[[str], T] | None = None
-    completer: Completer | None = None
+    completer: Callable[..., Any] | None = None
 
     def __post_init__(self) -> None:
         if self.danger is Danger.HARD:
@@ -563,12 +542,7 @@ class Input(Prompt[T]):
                 help=self.question,
             )
         if self.completer is not None:
-            # Riding the third reflection (design §6's domain table): a
-            # declared completer's candidates, in place of the open-slot
-            # file/dir fallback wants_file_completion would otherwise offer.
-            from .complete import complete_via
-
-            complete_via(action, self.completer)
+            setattr(action, "completer", self.completer)  # argcomplete's attribute
 
     def flag_supplied(self, parked: Mapping[str, object]) -> bool:
         return parked.get(self.dest, _UNSET) is not _UNSET

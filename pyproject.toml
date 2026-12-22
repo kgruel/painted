@@ -1,7 +1,7 @@
 [project]
 name = "painted"
 version = "0.15.0"
-description = "A semantic renderer for the terminal — declare what output means; flags, help, completion, zoom, and format derive"
+description = "A semantic renderer for the terminal — declare what output means; flags, help, zoom, and format derive"
 readme = "README.md"
 license = "MIT"
 authors = [{ name = "Kyle Gruel", email = "kylegruel@gmail.com" }]
@@ -31,6 +31,7 @@ Issues = "https://github.com/kgruel/painted/issues"
 [dependency-groups]
 dev = [
     "archpin>=0.2.0,<0.3; python_version >= '3.12'",
+    "argcomplete>=3.5",
     "hypothesis>=6.0",
     "pytest>=8.0",
     "pytest-asyncio>=0.23",

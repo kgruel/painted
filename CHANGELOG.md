@@ -28,8 +28,19 @@ breaking changes.
   `Renderer` and `HeightRenderer` stay at the root.
   ([75ed9f4](https://github.com/kgruel/painted/commit/75ed9f4))
 
+- **Breaking: shell completion is [argcomplete](https://github.com/kislyuk/argcomplete)'s,
+  and painted's own engine is gone.** `app_parser(COMMANDS)` gives argcomplete one parser
+  holding every command, flag, choice and prompt; `build_parser` covers single-command
+  tools. Migrate: add argcomplete to your app and call
+  `argcomplete.autocomplete(app_parser(COMMANDS))` before `run_app`. Removed: the
+  `completion` command, `run_app(aliases=)`, `complete_via`, `complete_args`,
+  `complete_app`, `complete_line`, `Candidate`, `CompletionContext` and `Completer`.
+  `Input(completer=)` now takes an argcomplete completer.
+
 ### Fixed
 
+- **`-h` expands `%(default)s` and `%%` in the help strings of `add_args`**, as argparse
+  does, instead of printing them raw.
 - **`painted demos disk` works on Python 3.11 again.** The demo used 3.12-only
   syntax, so on the 3.11 floor it silently vanished from the demo list; every
   shipped `.py` is now checked to parse at the declared `requires-python`.

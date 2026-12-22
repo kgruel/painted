@@ -318,7 +318,7 @@ Performance (baseline, not optimization — the model's §6 defers budgets):
 - Record median and p95 latency, peak allocations, output bytes and write
   counts, changed-cell counts, frames over the live budget.
 - Deterministic structural gates where timing gates would be unstable:
-  completion imports no renderer or TUI modules (already built — pin it);
+  completion imports no renderer or TUI modules (pinned);
   unchanged frames emit no cell writes; one-shot delivery uses a bounded
   write count; live delivery does not accumulate obsolete frames; lower
   Fidelity avoids optional computation where the application permits.
@@ -438,8 +438,7 @@ The following do not block 1.0 without additional consumer evidence:
 - Mark-persistence (marks surviving into artifacts as refs do — pressure
   toward one general cell-annotation channel; dissolution-test when it
   lands).
-- `to_markdown` and further doc-IR publishers; fish/pwsh completion
-  emitters.
+- `to_markdown` and further doc-IR publishers.
 - Comprehensive namespace or package reorganization beyond enforced
   boundaries.
 - Native acceleration, packed Cell storage, or other speculative

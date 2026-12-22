@@ -225,7 +225,7 @@ docs/
   DEMO_PATTERNS.md    # TUI app pattern, demo organization
   LIVE_DELIVERY_DESIGN.md  # Two-tier live contract; alt-screen LIVE path (implemented)
   FIDELITY_DESIGN.md  # Disclosure grammar: Tag declarations, consumption ladder (ratified, implemented)
-  COMPLETION_DESIGN.md  # Shell completion: the parser's third reflection, honesty rule, render-free guarantee (implemented)
+  COMPLETION_DESIGN.md  # Shell completion: argcomplete reads app_parser/build_parser; what the parser holds and leaves out (implemented)
   DIAGNOSTICS_DESIGN.md  # Logging + tracebacks as renders: declared severity, the record tree, root-seam resolution (implemented)
   ERRORS_DESIGN.md    # Exception hierarchy: PaintedError/DeclarationError/ContractError/LifecycleError, site table (implemented)
   VOCABULARIES_DESIGN.md  # Declared vocabularies: the mark channel, roles, thresholds, the color contract (implemented)
