@@ -3982,7 +3982,7 @@ new = '''
 id = "CL16"
 promise = "characters"
 what = "a flag in the corner can scroll the screen"
-caught_by = ["tests/property/test_screen.py::test_a_terminal_with_other_widths_is_wrong_only_where_they_differ"]
+caught_by = ["tests/property/test_screen.py::test_what_a_character_could_be_drawn_over_is_sent_again"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
