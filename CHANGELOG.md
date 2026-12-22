@@ -104,6 +104,8 @@ breaking changes.
   data. A nested value over its budget shows as its count, `dict[3]`.
 - **`default_mode=OutputMode.AUTO` raises `DeclarationError`.** At a terminal it ran
   nothing and exited 0. Leave it out for the usual behavior.
+- **Every Python sample in the README and the guides runs.** The modal layer, focus and
+  search samples raised, and four components were shown without the size they require.
 
 ## [0.15.0] — 2026-09-28
 

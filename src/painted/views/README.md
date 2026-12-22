@@ -35,11 +35,11 @@ from painted.views import DataExplorerState, data_explorer
 ```
 
 - **`spinner(state) → Block`** — animated spinner. Frames: `DOTS`, `LINE`, `BRAILLE`.
-- **`progress_bar(state) → Block`** — horizontal progress bar. `ProgressState` holds its value to 0.0–1.0; NaN draws a bar of `?`.
-- **`list_view(state, items, render_item) → Block`** — scrollable list with selection.
+- **`progress_bar(state, width) → Block`** — horizontal progress bar. `ProgressState` holds its value to 0.0–1.0; NaN draws a bar of `?`.
+- **`list_view(state, items, visible_height) → Block`** — scrollable list with selection. `items` are `Line`s. Start from `ListState().with_count(len(items))`, move with `move_down()` / `move_up()` / `move_to(i)`, and follow the selection with `scroll_into_view(visible_height)`.
 - **`table(state, columns, rows, visible_height) → Block`** — scrollable table with headers and selection. For a *static* table, reach for `table_lens` instead.
-- **`text_input(state) → Block`** — single-line input with cursor.
-- **`data_explorer(state) → Block`** — interactive data browser. Dicts, dataclasses, lists, tuples and sets open, and every item is reachable. The tree is read once per `data`/`expanded` pair, not per frame; pass new data with `replace(state, data=...)`.
+- **`text_input(state, width) → Block`** — single-line input with cursor.
+- **`data_explorer(state, width, height) → Block`** — interactive data browser. Dicts, dataclasses, lists, tuples and sets open, and every item is reachable. The tree is read once per `data`/`expanded` pair, not per frame; pass new data with `replace(state, data=...)`.
 
 <!-- docgen:begin frag:frozen-state#full -->
 All state types are frozen — immutable dataclasses. State is created through its
