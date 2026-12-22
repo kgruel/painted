@@ -88,6 +88,8 @@ breaking changes.
   out. `ProgressState` holds any value to 0.0–1.0 instead of overrunning the bar.
 - **Word wrap leaves no blank row for a zero-width character standing alone.** A
   zero-width space between two words as wide as the column took a row to itself.
+- **`truncate` takes a negative width as zero**, as `fit_to_width` and `Block.text` do,
+  instead of raising.
 
 ## [0.15.0] — 2026-09-28
 

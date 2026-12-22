@@ -405,6 +405,7 @@ def truncate(block: Block, width: int, ellipsis: str | None = None) -> Block:
     marker degrades to ASCII under ``use_icons(ASCII_ICONS)``; pass an explicit
     string to override.
     """
+    width = max(width, 0)
     if block.width <= width:
         return block
 
@@ -418,7 +419,7 @@ def truncate(block: Block, width: int, ellipsis: str | None = None) -> Block:
     for row_idx in range(block.height):
         src_row = block.row(row_idx)
         src_refs = block._refs[row_idx] if block._refs is not None else None
-        if width <= 0:
+        if width == 0:
             rows.append([])
             if refs_rows is not None:
                 refs_rows.append([])

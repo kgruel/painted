@@ -25,7 +25,7 @@ assumptions:
    each with an id-free fast path and a grid-building path. `Block.paint`
    moves it into `Buffer._ids` (flat, lazily allocated); `Buffer.hit` /
    `Surface.hit` read it. Test coverage is real
-   (`test_hit_testing.py`, `test_compose_extended.py` exercise per-cell
+   (`test_hit_testing.py`, `property/test_compose.py` exercise per-cell
    grids through every op).
 2. **Only one of five deliveries reads it.** TUI hit-testing consumes the
    channel; ANSI, HTML, PLAIN, JSON ignore it. PLAIN and JSON are correct

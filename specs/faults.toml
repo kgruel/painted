@@ -5,7 +5,7 @@
 id = "W1"
 promise = "exact width"
 what = "fit_to_width pads on the left instead of the right"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_declared_enums_align_left_ordinary_numbers_right_and_overrides_win"]
+caught_by = ["tests/property/test_compose.py::test_fitting_pads_or_truncates_to_the_width"]
 [[fault.edits]]
 file = "core/compose.py"
 old = '''
@@ -29,7 +29,7 @@ width = display_width(rows[0][0])'''
 id = "W3"
 promise = "exact width"
 what = "truncate: skip refilling the gap a wide char leaves at the cut (marker shifts left)"
-open = "no test notices"
+open = "waits on the spare column question in vectors/questions.json"
 [[fault.edits]]
 file = "core/compose.py"
 old = '''
@@ -774,7 +774,7 @@ new = '''
 id = "O10"
 promise = "omission evidence"
 what = "a cut border title is dropped with no mark"
-caught_by = ["tests/unit/test_wide_char.py::TestBorderTitleWide::test_title_guard_ellipsizes_wide_chars_by_display_width"]
+caught_by = ["tests/property/test_compose.py::test_a_title_is_whole_or_marked_or_not_there"]
 [[fault.edits]]
 file = "core/compose.py"
 old = '''
@@ -1905,7 +1905,7 @@ new = '''
 id = "X12"
 promise = "private-helper behaviour"
 what = "text input lets the cursor sit one column past the field"
-open = "no test notices"
+caught_by = ["tests/property/test_text_input.py::test_the_cursor_is_always_on_its_character_or_a_blank"]
 [[fault.edits]]
 file = "views/components/_text_input.py"
 old = '''
@@ -2368,3 +2368,62 @@ new = '''
                         cref = span.refs[offset] if span.refs is not None else uniform_ref
                         px = bx + offset
                         if True:'''
+
+[[fault]]
+id = "W10"
+promise = "exact width"
+what = "truncate to a negative width raises"
+caught_by = ["tests/property/test_compose.py::test_truncating_keeps_the_start_and_marks_the_cut"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+    width = max(width, 0)
+    if block.width <= width:'''
+new = '''
+    if block.width <= width:'''
+
+[[fault]]
+id = "B3"
+promise = "composition"
+what = "centering in a stack puts the odd column on the left"
+caught_by = ["tests/property/test_compose.py::test_a_stack_of_blocks_holds_each_one_and_blanks"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+    diff = container_width - block_width
+    if align == Align.START:
+        return 0
+    elif align == Align.CENTER:
+        return diff // 2'''
+new = '''
+    diff = container_width - block_width
+    if align == Align.START:
+        return 0
+    elif align == Align.CENTER:
+        return (diff + 1) // 2'''
+
+[[fault]]
+id = "B4"
+promise = "composition"
+what = "border ignores title_style"
+caught_by = ["tests/property/test_compose.py::test_a_title_is_whole_or_marked_or_not_there"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+        ts = title_style if title_style is not None else style
+        pos = 2'''
+new = '''
+        ts = style
+        pos = 2'''
+
+[[fault]]
+id = "B5"
+promise = "omission evidence"
+what = "a border title that just fits is cut"
+caught_by = ["tests/property/test_compose.py::test_a_title_is_whole_or_marked_or_not_there"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+elif capacity >= title_width:'''
+new = '''
+elif capacity > title_width:'''
