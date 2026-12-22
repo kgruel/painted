@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import replace
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
+from ...core._text_width import truncate_count
 from ...core.block import Block
-from ...core.cell import Style, scrub_control
+from ...core.cell import Style
 from ...core.compose import Align, fit_to_width
 from ...core.errors import ContractError
 from ...core.span import Line
@@ -27,13 +27,13 @@ def _is_numeric(value: Any) -> bool:
 
 
 def _single_line(text: str, location: str) -> str:
-    """Refuse declared breaks first, then neutralize other controls like Cell."""
+    """Refuse a line break. Any other control character is a space, as in all text."""
     if "\n" in text or "\r" in text:
         raise ContractError(
             f"table_lens {location} must be single-line (no LF or CR); "
             "supply single-line text or use a multiline layout instead."
         )
-    return scrub_control(text)
+    return text
 
 
 def table_lens(
@@ -68,10 +68,7 @@ def table_lens(
     fields show ``N rows x 0 columns`` at every zoom; empty input shows ``0 rows``.
     Formatted cells and derived/explicit headers must be single-line (no LF or
     CR), validated even at count zoom or when clipped. Other C0/C1 controls,
-    including DEL, become one space each, as in Cell/transcription; explicit
-    headers retain styles, refs and settings at the ``table()`` input boundary
-    without mutating caller values. This does not alter ``table()``'s header
-    base-style override or lack of output refs. Enum leaves preserve
+    including DEL, become one space each, as in all text. Enum leaves preserve
     transcription's named spelling and unnamed fallback. Cells do not recurse.
 
     **Zoom is deliberately two-rung**: ``0`` is the count line (``3 rows x 4
@@ -156,20 +153,6 @@ def table_lens(
                 "".join(span.text for span in column.header.spans),
                 f"explicit header at column {index}",
             )
-        # Clone only the text-bearing path; retain all column/line/span settings
-        # and caller-owned values. Validation above includes split-span CRLF.
-        columns = [
-            replace(
-                column,
-                header=replace(
-                    column.header,
-                    spans=tuple(
-                        replace(span, text=scrub_control(span.text)) for span in column.header.spans
-                    ),
-                ),
-            )
-            for column in columns
-        ]
     rows = [
         [
             Line.plain(_single_line(format_value(record[name]), f"row {index}, field {name!r}"))
@@ -185,7 +168,7 @@ def table_lens(
         text = f"{count} row{'s' if count != 1 else ''}"
         if count:
             text += f" x {len(names)} column{'s' if len(names) != 1 else ''}"
-        return Block.text(text, Style(), width=width)
+        return Block.text(truncate_count(text, width), Style(), width=width)
 
     if columns is None:
         derived = []

@@ -1,0 +1,4214 @@
+# Plausible mistakes in src/painted, each with the test that must notice it.
+# `./dev faults` plants them. tools/plant_faults.py says how.
+
+[[fault]]
+id = "W1"
+promise = "exact width"
+what = "fit_to_width pads on the left instead of the right"
+caught_by = ["tests/property/test_compose.py::test_fitting_pads_or_truncates_to_the_width"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+    return pad(block, right=width - block.width)'''
+new = '''
+    return pad(block, left=width - block.width)'''
+
+[[fault]]
+id = "W2"
+promise = "exact width"
+what = "Block.column infers width from the first row, not the widest"
+caught_by = ["tests/property/test_text.py::test_a_column_pads_each_row_in_its_own_style"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+width = max(display_width(text) for text, _style in rows)'''
+new = '''
+width = display_width(rows[0][0])'''
+
+[[fault]]
+id = "W3"
+promise = "exact width"
+what = "a wide character that is cut leaves its column before the marker"
+caught_by = ["tests/property/test_compose.py::test_truncating_keeps_the_start_and_marks_the_cut"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+    cells = kept + pad_row(cells_from_text(marker, hidden, max_width=rest), rest, hidden)'''
+new = '''
+    mark = cells_from_text(marker, hidden, max_width=rest)
+    cells = pad_row(kept, width - len(mark), hidden) + mark'''
+
+[[fault]]
+id = "W4"
+promise = "exact width"
+what = "wrapped rows are padded with default style, not pad_style"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+            word_rows.append(pad_row(cells, width, pad_style))'''
+new = '''
+            word_rows.append(pad_row(cells, width, Style()))'''
+
+[[fault]]
+id = "W5"
+promise = "exact width"
+what = "ASCII clip/pad row pads with an unstyled space"
+caught_by = ["tests/property/test_text.py::test_every_way_to_turn_text_into_a_block_agrees"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+            cells = pad_row(ascii_cells(content[:width], style), width, style)'''
+new = '''
+            cells = pad_row(ascii_cells(content[:width], style), width, Style())'''
+
+[[fault]]
+id = "W6"
+promise = "exact width"
+what = "table_lens skips the final fit_to_width"
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+    return fit_to_width(block, width)'''
+new = '''
+    return block'''
+
+[[fault]]
+id = "W7"
+promise = "exact width"
+what = "list_view ignores the width cap"
+caught_by = ["tests/property/test_windows.py::test_a_list_row_is_whole_or_marked_as_cut"]
+[[fault.edits]]
+file = "views/components/_list_view.py"
+old = '''
+        max_width = min(max_width, width)'''
+new = '''
+        max_width = max_width'''
+
+[[fault]]
+id = "W8"
+promise = "exact width"
+what = "Fill columns drop the largest-remainder columns"
+caught_by = ["tests/property/test_column_widths.py::test_fill_columns_share_what_the_others_leave"]
+[[fault.edits]]
+file = "views/components/_table.py"
+old = '''
+    for i in by_frac[:remainder]:
+        share[i] += 1
+'''
+new = '''
+'''
+
+[[fault]]
+id = "W9"
+promise = "exact width"
+what = "record_line_composed reserves no marker columns"
+caught_by = ["tests/property/test_records.py::test_a_gutter_and_a_marker_stand_beside_the_record"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+width - gutter_cols - marker_cols'''
+new = '''
+width - gutter_cols'''
+
+[[fault]]
+id = "C1"
+promise = "wide chars"
+what = "a row cut at its right edge ends in half a wide character"
+caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+    tail = start < stop < len(row) and row[stop].char == ""'''
+new = '''
+    tail = False'''
+
+[[fault]]
+id = "C2"
+promise = "wide chars"
+what = "a view that hangs off its buffer writes half a wide glyph at the buffer's edge"
+caught_by = ["tests/integration/test_vectors.py::test_vector"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+            min(ox + w, buffer.width),'''
+new = '''
+            ox + w,'''
+
+[[fault]]
+id = "C3"
+promise = "wide chars"
+what = "a row cut at its left edge starts with half a wide character"
+caught_by = ["tests/property/test_block.py::test_painting_changes_only_the_cells_the_block_covers"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+    head = start < stop and row[start].char == ""'''
+new = '''
+    head = False'''
+
+[[fault]]
+id = "C4"
+promise = "wide chars"
+what = "Writer takes a right half for a character of its own"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+            if not w.cell.char:
+'''
+new = '''
+            if False:
+'''
+
+[[fault]]
+id = "C5"
+promise = "wide chars"
+what = "Writer thinks the cursor advanced one column after a wide glyph"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+display_width(char) if plain else -1'''
+new = '''
+1 if plain else -1'''
+
+[[fault]]
+id = "C6"
+promise = "wide chars"
+what = "a right half in another style than its left is accepted"
+caught_by = ["tests/property/test_block.py::test_a_row_holds_whole_characters_and_reads_as_them"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+            if left is None or cell.style != left.style:'''
+new = '''
+            if left is None:'''
+
+[[fault]]
+id = "C7"
+promise = "wide chars"
+what = "a row reads with a space for each right half"
+caught_by = ["tests/property/test_block.py::test_a_row_holds_whole_characters_and_reads_as_them"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+    return "".join([cell.char for cell in row])'''
+new = '''
+    return "".join([cell.char or " " for cell in row])'''
+
+[[fault]]
+id = "C8"
+promise = "wide chars"
+what = "word wrap measures runs with len()"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+    return sum(display_width(text) for text, _style, _ref in runs)'''
+new = '''
+    return sum(len(text) for text, _style, _ref in runs)'''
+
+[[fault]]
+id = "C9"
+promise = "wide chars"
+what = "a cut lets a wide character straddle the column"
+caught_by = ["tests/property/test_text.py::test_measuring_finds_the_longest_start_that_fits"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+        max_width -= columns
+'''
+new = '''
+        max_width -= 1
+'''
+
+[[fault]]
+id = "C10"
+promise = "wide chars"
+what = "a cut line loses the style of the spans it cuts"
+caught_by = ["tests/property/test_text.py::test_a_cut_line_is_its_longest_start_that_fits"]
+[[fault.edits]]
+file = "core/span.py"
+old = '''
+replace(span, text=text)'''
+new = '''
+Span(text)'''
+
+[[fault]]
+id = "F1"
+promise = "frozen state"
+what = "Block accepts attribute assignment"
+caught_by = ["tests/property/test_block.py::test_a_block_cannot_be_changed"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+        if getattr(self, "_frozen", False):
+'''
+new = '''
+        if False:
+'''
+
+[[fault]]
+id = "F2"
+promise = "frozen state"
+what = "Block keeps the caller's mutable rows"
+caught_by = ["tests/property/test_block.py::test_a_block_cannot_be_changed"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+        frozen.append(cast(tuple[Cell, ...], row) if isinstance(row, tuple) else tuple(row))
+    return tuple(frozen)'''
+new = '''
+        frozen.append(cast(tuple[Cell, ...], row))
+    return tuple(frozen)'''
+
+[[fault]]
+id = "F3"
+promise = "frozen state"
+what = "Line keeps the caller's list"
+caught_by = ["tests/unit/test_frozen_containers.py::test_tuple_field_normalizes_a_list"]
+[[fault.edits]]
+file = "core/span.py"
+old = '''
+        freeze_fields(self, "spans")'''
+new = '''
+        pass'''
+
+[[fault]]
+id = "F4"
+promise = "frozen state"
+what = "Buffer.clone shares cells with its source"
+caught_by = ["tests/property/test_buffer.py::test_a_clone_is_equal_and_then_goes_its_own_way"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+        buf._cells = self._cells.copy()'''
+new = '''
+        buf._cells = self._cells'''
+
+[[fault]]
+id = "F5"
+promise = "frozen state"
+what = "Buffer.clone shares refs with its source"
+caught_by = ["tests/property/test_buffer.py::test_a_clone_is_equal_and_then_goes_its_own_way"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+        buf._refs = self._refs.copy() if self._refs is not None else None'''
+new = '''
+        buf._refs = self._refs'''
+
+[[fault]]
+id = "F6"
+promise = "frozen state"
+what = "use_capabilities never restores"
+caught_by = ["tests/unit/test_capabilities.py::test_a_bracket_gives_back_what_it_found"]
+[[fault.edits]]
+file = "capabilities.py"
+old = '''
+            _capabilities.reset(self._token)
+'''
+new = '''
+            pass
+'''
+
+[[fault]]
+id = "F7"
+promise = "purity"
+what = "use_palette leaks: merge cache keyed on `other` only"
+caught_by = ["tests/property/test_cell_invariants.py::test_merging_keeps_each_field_the_overlay_leaves_unset"]
+[[fault.edits]]
+file = "core/cell.py"
+old = '''
+        key = (self, other)
+'''
+new = '''
+        key = other
+'''
+
+[[fault]]
+id = "D1"
+promise = "Buffer diff"
+what = "dimension mismatch ignores height"
+caught_by = ["tests/property/test_buffer.py::test_a_diff_holds_each_changed_cell_once_or_every_cell_if_the_size_changed"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+        if width != other.width or self.height != other.height:'''
+new = '''
+        if width != other.width:'''
+
+[[fault]]
+id = "D2"
+promise = "Buffer diff"
+what = "a ref-only change emits no write"
+caught_by = ["tests/property/test_buffer.py::test_a_diff_holds_each_changed_cell_once_or_every_cell_if_the_size_changed"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+                and (not has_refs or ref == (other_refs[i] if other_refs is not None else None))
+'''
+new = '''
+'''
+
+[[fault]]
+id = "D3"
+promise = "Buffer diff"
+what = "only the new buffer's ref grid is consulted (cleared ref stays linked)"
+caught_by = ["tests/property/test_buffer.py::test_a_diff_holds_each_changed_cell_once_or_every_cell_if_the_size_changed"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+        has_refs = self_refs is not None or other_refs is not None'''
+new = '''
+        has_refs = self_refs is not None'''
+
+[[fault]]
+id = "D4"
+promise = "Buffer diff"
+what = "resize diff drops refs"
+caught_by = ["tests/property/test_buffer.py::test_a_diff_holds_each_changed_cell_once_or_every_cell_if_the_size_changed"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+                    self_refs[i] if self_refs is not None else None,
+                )
+                for i, cell'''
+new = '''
+                    None,
+                )
+                for i, cell'''
+
+[[fault]]
+id = "D5"
+promise = "Buffer diff"
+what = "Surface keeps the live buffer as `prev` (no clone)"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "tui/surface.py"
+old = '''
+        # Swap: current becomes previous for next frame
+        self._prev = self._buf.clone()'''
+new = '''
+        # Swap: current becomes previous for next frame
+        self._prev = self._buf'''
+
+[[fault]]
+id = "D6"
+promise = "Buffer diff"
+what = "resize does not request a clear"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "tui/surface.py"
+old = '''
+        self._needs_clear = True
+'''
+new = '''
+        pass
+'''
+
+[[fault]]
+id = "D7"
+promise = "Buffer diff"
+what = "resize keeps the stale previous buffer"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "tui/surface.py"
+old = '''
+        self._needs_clear = True
+        self._buf = Buffer(width, height)
+        self._prev = Buffer(width, height)'''
+new = '''
+        self._needs_clear = True
+        self._buf = Buffer(width, height)'''
+
+[[fault]]
+id = "D8"
+promise = "Buffer diff"
+what = "line_hashes ignores refs (stale link after scroll)"
+caught_by = ["tests/property/test_screen.py::test_scrolling_the_terminal_shows_the_same_as_drawing"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+        refs = self._refs if include_style else None'''
+new = '''
+        refs = None'''
+
+[[fault]]
+id = "D9"
+promise = "Buffer diff"
+what = "scroll flush skips changed lines below the region"
+caught_by = ["tests/property/test_screen.py::test_scrolling_the_terminal_shows_the_same_as_drawing"]
+[[fault.edits]]
+file = "tui/surface.py"
+old = '''
+        for y in range(bottom + 1, height):
+            if new_full[y] != old_full[y]:
+                repaint_lines.add(y)
+'''
+new = '''
+'''
+
+[[fault]]
+id = "D10"
+promise = "Buffer diff"
+what = "scroll flush compares the overlap against the unshifted old row"
+caught_by = ["tests/property/test_screen.py::test_a_scrolled_screen_sends_only_its_new_row"]
+[[fault.edits]]
+file = "tui/surface.py"
+old = '''
+            if new_full[y] != old_full[y + n]:'''
+new = '''
+            if new_full[y] != old_full[y]:'''
+
+[[fault]]
+id = "D11"
+promise = "Buffer diff"
+what = "scroll flush drops the ref on repainted cells"
+caught_by = ["tests/property/test_screen.py::test_scrolling_the_terminal_shows_the_same_as_drawing"]
+[[fault.edits]]
+file = "tui/surface.py"
+old = '''
+CellWrite(x, y, cells[idx], refs[idx] if refs is not None else None)'''
+new = '''
+CellWrite(x, y, cells[idx])'''
+
+[[fault]]
+id = "D12"
+promise = "Buffer diff"
+what = "scroll flush leaves `prev` stale"
+caught_by = ["tests/property/test_screen.py::test_scrolling_the_terminal_shows_the_same_as_drawing"]
+[[fault.edits]]
+file = "tui/surface.py"
+old = '''
+self._try_flush_scroll_optimized():
+            self._prev = self._buf.clone()
+'''
+new = '''
+self._try_flush_scroll_optimized():
+'''
+
+[[fault]]
+id = "N1"
+promise = "colour depth / NO_COLOR"
+what = "empty NO_COLOR counts as set (Writer)"
+caught_by = ["tests/unit/test_no_color.py::test_who_decides"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+            self._no_color = bool(os.environ.get("NO_COLOR"))'''
+new = '''
+            self._no_color = "NO_COLOR" in os.environ'''
+
+[[fault]]
+id = "N2"
+promise = "colour depth / NO_COLOR"
+what = "NO_COLOR suppresses fg but not bg"
+caught_by = ["tests/property/test_color.py::test_without_color_only_the_color_goes"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+        if not self._no_color:
+            depth = self.detect_color_depth()
+            if depth is not ColorDepth.NONE:
+                if style.fg is not None:
+                    codes.extend(self._color_codes(style.fg, foreground=True, depth=depth))
+                if style.bg is not None:'''
+new = '''
+        depth = self.detect_color_depth()
+        if True:
+            if depth is not ColorDepth.NONE:
+                if style.fg is not None and not self._no_color:
+                    codes.extend(self._color_codes(style.fg, foreground=True, depth=depth))
+                if style.bg is not None:'''
+
+[[fault]]
+id = "N3"
+promise = "colour depth / NO_COLOR"
+what = "ColorDepth.NONE still emits colour"
+caught_by = ["tests/property/test_color.py::test_without_color_only_the_color_goes"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+            if depth is not ColorDepth.NONE:
+'''
+new = '''
+            if True:
+'''
+
+[[fault]]
+id = "N4"
+promise = "colour depth / NO_COLOR"
+what = "COLORTERM=truecolor ignored when TERM says 256color"
+caught_by = ["tests/unit/test_writer.py::test_the_environment_says_how_many_colors_a_terminal_has"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+        if colorterm in ("truecolor", "24bit"):'''
+new = '''
+        if colorterm in ("truecolor", "24bit") and "256" not in os.environ.get("TERM", ""):'''
+
+[[fault]]
+id = "N5"
+promise = "colour depth / NO_COLOR"
+what = "TERM=*-256color detected as BASIC"
+caught_by = ["tests/unit/test_writer.py::test_the_environment_says_how_many_colors_a_terminal_has"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+            self._color_depth = ColorDepth.EIGHT_BIT
+            return self._color_depth'''
+new = '''
+            self._color_depth = ColorDepth.BASIC
+            return self._color_depth'''
+
+[[fault]]
+id = "N6"
+promise = "colour depth / NO_COLOR"
+what = "256-colour index down-converted on a 256-colour terminal"
+caught_by = ["tests/property/test_color.py::test_a_terminal_with_more_colors_gets_indexes_and_names_unchanged"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+            if depth.value >= ColorDepth.EIGHT_BIT.value:'''
+new = '''
+            if depth.value > ColorDepth.EIGHT_BIT.value:'''
+
+[[fault]]
+id = "N7"
+promise = "colour depth / NO_COLOR"
+what = "explicit no_color=False loses to the environment"
+caught_by = ["tests/unit/test_no_color.py::test_who_decides"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+        if no_color is not None:
+            self._no_color'''
+new = '''
+        if no_color:
+            self._no_color'''
+
+[[fault]]
+id = "N9"
+promise = "colour depth / NO_COLOR"
+what = "alt-screen deposit re-reads NO_COLOR"
+caught_by = ["tests/integration/test_run_delivery.py::test_no_color_is_decided_once"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+                # serialized under the delivery's one NO_COLOR snapshot (§9.1).
+                print_block(block, use_ansi=ctx.use_ansi, no_color=self._delivery_no_color)'''
+new = '''
+                # serialized under the delivery's one NO_COLOR snapshot (§9.1).
+                print_block(block, use_ansi=ctx.use_ansi)'''
+
+[[fault]]
+id = "N10"
+promise = "writer"
+what = "frame leaves the last style active (no final reset)"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+        parts.append(self.reset_style())
+        if clip:'''
+new = '''
+        if clip:'''
+
+[[fault]]
+id = "N11"
+promise = "writer"
+what = "an open link bleeds across a cursor jump"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+                if last_ref is not None:
+                    parts.append(self.close_hyperlink())
+                    last_ref = None
+                parts.append(self.move_cursor(w.x, w.y))'''
+new = '''
+                parts.append(self.move_cursor(w.x, w.y))'''
+
+[[fault]]
+id = "N12"
+promise = "writer"
+what = "resolver URI is not percent-encoded"
+caught_by = ["tests/property/test_screen.py::test_no_uri_ends_its_link_early_or_changes_where_it_goes"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+                uri = quote(uri, safe=_URI_SAFE)'''
+new = '''
+                pass'''
+
+[[fault]]
+id = "N13"
+promise = "writer"
+what = "ANSI rows keep trailing padding (last-column auto-wrap)"
+caught_by = ["tests/property/test_screen.py::test_a_printed_block_is_read_back_without_the_blanks_at_line_ends"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+    while end and row[end - 1].char == " ":'''
+new = '''
+    while False and row[end - 1].char == " ":'''
+
+[[fault]]
+id = "O1"
+promise = "omission evidence"
+what = "evidence_row counts only rows below"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
+[[fault.edits]]
+file = "views/_frame.py"
+old = '''
+f"{above + below} more rows"'''
+new = '''
+f"{below or above} more rows"'''
+
+[[fault]]
+id = "O2"
+promise = "omission evidence"
+what = "assemble_frame overcounts hidden-below by the visible rows"
+caught_by = ["tests/property/test_host_adapter.py::test_a_frame_is_its_height_and_says_how_much_it_leaves_out"]
+[[fault.edits]]
+file = "views/_frame.py"
+old = '''
+    below = content.height - (off + shown)'''
+new = '''
+    below = content.height - off'''
+
+[[fault]]
+id = "O3"
+promise = "omission evidence"
+what = "in-place clip under-reports by one row"
+caught_by = ["tests/unit/test_inplace_renderer.py::TestOversizedFrames::test_redrawing_an_oversized_frame_loses_no_row"]
+[[fault.edits]]
+file = "inplace.py"
+old = '''
++{block.height - kept} rows'''
+new = '''
++{block.height - rows} rows'''
+
+[[fault]]
+id = "O4"
+promise = "omission evidence"
+what = "in-place frame is clipped with no marker"
+caught_by = ["tests/unit/test_inplace_renderer.py::TestOversizedFrames::test_redrawing_an_oversized_frame_loses_no_row"]
+[[fault.edits]]
+file = "inplace.py"
+old = '''
+        return join_vertical(vslice(block, 0, kept), evidence, gap=0)'''
+new = '''
+        return vslice(block, 0, rows)'''
+
+[[fault]]
+id = "O5"
+promise = "omission evidence"
+what = "list_view evidence counts one row too few"
+caught_by = ["tests/property/test_windows.py::test_the_selection_is_on_screen_and_what_is_hidden_is_counted"]
+[[fault.edits]]
+file = "views/components/_list_view.py"
+old = '''
+evidence_row(start, n - end, max_width)'''
+new = '''
+evidence_row(start, n - end - 1, max_width)'''
+
+[[fault]]
+id = "O6"
+promise = "omission evidence"
+what = "table evidence ignores rows above the window"
+caught_by = ["tests/property/test_column_widths.py::test_a_scrolled_table_counts_every_row_it_hides"]
+[[fault.edits]]
+file = "views/components/_table.py"
+old = '''
+evidence_row(start, n - end, total_width)'''
+new = '''
+evidence_row(0, n - end, total_width)'''
+
+[[fault]]
+id = "O7"
+promise = "omission evidence"
+what = "table +Nc badge misses a column that starts exactly at the cut"
+caught_by = ["tests/property/test_table_cells.py::test_a_table_wider_than_asked_counts_the_columns_that_are_gone"]
+[[fault.edits]]
+file = "views/components/_table.py"
+old = '''
+if start >= cutoff)'''
+new = '''
+if start > cutoff)'''
+
+[[fault]]
+id = "O8"
+promise = "omission evidence"
+what = "list_view cuts a wide item silently"
+caught_by = ["tests/property/test_windows.py::test_a_list_row_is_whole_or_marked_as_cut"]
+[[fault.edits]]
+file = "views/components/_list_view.py"
+old = '''
+        if row_line.width > max_width:'''
+new = '''
+        if False:'''
+
+[[fault]]
+id = "O9"
+promise = "omission evidence"
+what = "budget_fields drops whole fields without counting them"
+caught_by = ["tests/property/test_budget_fields_properties.py::test_what_is_shown_and_what_is_dropped_add_up"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+    return BudgetFit(text=sep.join(parts), dropped=total - kept)'''
+new = '''
+    return BudgetFit(text=sep.join(parts), dropped=sum(w for _, w in nonempty[: len(parts)]) - kept)'''
+
+[[fault]]
+id = "O10"
+promise = "omission evidence"
+what = "a cut border title is dropped with no mark"
+caught_by = ["tests/property/test_compose.py::test_a_title_is_whole_or_marked_or_not_there"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+next(spaced, truncate_ellipsis(title, room))'''
+new = '''
+next(spaced, title if display_width(title) <= room else "")'''
+
+[[fault]]
+id = "O11"
+promise = "omission evidence"
+what = "Wrap.ELLIPSIS cuts without the marker"
+caught_by = ["tests/property/test_text.py::test_an_ellipsis_marks_a_cut_and_only_a_cut"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+if len(cells) > width and wrap == Wrap.ELLIPSIS:'''
+new = '''
+if False:'''
+
+[[fault]]
+id = "O12"
+promise = "omission evidence"
+what = "record MINIMAL summary clipped silently"
+caught_by = ["tests/property/test_records.py::test_a_record_is_as_wide_as_asked_and_marks_each_cut"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+        if width is not None and display_width(summary) > width:
+            summary = truncate_ellipsis(summary, width)
+        return Block.text(summary, Style(), width=width)'''
+new = '''
+        return Block.text(summary, Style(), width=width)'''
+
+[[fault]]
+id = "O13"
+promise = "omission evidence"
+what = "record rows with no room for content vanish instead of leaving a marker"
+caught_by = ["tests/property/test_records.py::test_a_record_with_no_room_beside_its_indent_leaves_one_mark"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+    if width < 1:
+        return None
+'''
+new = '''
+    if True:
+        return None
+'''
+
+[[fault]]
+id = "H1"
+promise = "viewport anchoring"
+what = "publish drops follow intent"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+        if was_following:
+'''
+new = '''
+        if False:
+'''
+
+[[fault]]
+id = "H2"
+promise = "viewport anchoring"
+what = "publish accepts a stale ticket"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+        if plan.base is not current:'''
+new = '''
+        if False:'''
+
+[[fault]]
+id = "H3"
+promise = "viewport anchoring"
+what = "re-anchor scans from the content top, not the window top"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+    start = old_view.offset
+'''
+new = '''
+    start = 0
+'''
+
+[[fault]]
+id = "H4"
+promise = "viewport anchoring"
+what = "no shared ref: scroll resets to top instead of holding the offset"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+                view = base.scroll_to(old_view.offset)  # (4) numeric hold, clamped'''
+new = '''
+                view = base  # (4)'''
+
+[[fault]]
+id = "H5"
+promise = "viewport anchoring"
+what = "retained cursor survives a new content identity"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+        elif cursor is not None and not fresh:'''
+new = '''
+        elif cursor is not None:'''
+
+[[fault]]
+id = "H6"
+promise = "viewport anchoring"
+what = "height resize drops follow"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+        if self.following:
+            view = base.end()
+        elif self.cursor is not None:
+            view = base.scroll_into_view(_clamp'''
+new = '''
+        if False:
+            view = base.end()
+        elif self.cursor is not None:
+            view = base.scroll_into_view(_clamp'''
+
+[[fault]]
+id = "H7"
+promise = "viewport anchoring"
+what = "frame token omits the frame height"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+offset=self.viewport.offset, height=self.frame_height)'''
+new = '''
+offset=self.viewport.offset, height=0)'''
+
+[[fault]]
+id = "H8"
+promise = "viewport anchoring"
+what = "click resolves against the live mapping, not the displayed frame"
+caught_by = ["tests/property/test_host_events.py::test_each_input_is_told_once_with_the_frame_it_was_aimed_at"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+        hit = self.adapter.resolve(x, y, token)'''
+new = '''
+        hit = self.adapter.resolve(x, y, self.adapter.token())'''
+
+[[fault]]
+id = "H9"
+promise = "viewport anchoring"
+what = "evidence row hit-tests as content"
+caught_by = ["tests/property/test_host_adapter.py::test_a_point_is_what_the_frame_shows_there"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+        if ly >= F - 1:
+'''
+new = '''
+        if ly > F - 1:
+'''
+
+[[fault]]
+id = "H10"
+promise = "viewport anchoring"
+what = "page_down to the bottom does not re-follow"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+        view = self.viewport.page_down()
+        return self._move(view, following=view.is_at_bottom, cursor=None)'''
+new = '''
+        view = self.viewport.page_down()
+        return self._move(view, following=False, cursor=None)'''
+
+[[fault]]
+id = "H11"
+promise = "viewport anchoring"
+what = "stream publish emits FollowChange for a scrolled-up viewer"
+caught_by = ["tests/integration/test_follow_acceptance.py::test_follow_comes_home_through_run_cli"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+        if self.adapter.following:
+            self._emit_viewport(FollowChange())'''
+new = '''
+        if True:
+            self._emit_viewport(FollowChange())'''
+
+[[fault]]
+id = "H12"
+promise = "viewport anchoring"
+what = "cursor row not clamped on publish"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+            c = _clamp_cursor(cursor, content.height)
+            view, following'''
+new = '''
+            c = cursor
+            view, following'''
+
+[[fault]]
+id = "H13"
+promise = "viewport anchoring"
+what = "quit event copies `observed` into `current`"
+caught_by = ["tests/property/test_host_events.py::test_each_input_is_told_once_with_the_frame_it_was_aimed_at"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+HostQuitEvent(observed=observed, current=self.adapter.token())'''
+new = '''
+HostQuitEvent(observed=observed, current=observed)'''
+
+[[fault]]
+id = "H14"
+promise = "viewport anchoring"
+what = "up-scroll at the bottom of fitted content keeps follow"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+following=view.is_at_bottom if delta > 0 else False, cursor=None)'''
+new = '''
+following=view.is_at_bottom, cursor=None)'''
+
+[[fault]]
+id = "H15"
+promise = "viewport anchoring"
+what = "one Plan published twice yields equal tokens (gid minted per plan)"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+gid=_GenerationId(), seq=seq)'''
+new = '''
+gid=plan.base or _GenerationId(), seq=seq)'''
+
+[[fault]]
+id = "H16"
+promise = "viewport anchoring"
+what = "re-anchor picks the last matching row"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+    for y in range(block.height):
+        for x in range(block.width):
+            if block.cell_ref(x, y) == ref:'''
+new = '''
+    for y in reversed(range(block.height)):
+        for x in range(block.width):
+            if block.cell_ref(x, y) == ref:'''
+
+[[fault]]
+id = "T1"
+promise = "terminal restore"
+what = "Surface.run leaves the cursor hidden"
+caught_by = ["tests/integration/test_terminal_restore.py::test_the_terminal_is_back_as_soon_as_the_call_returns"]
+[[fault.edits]]
+file = "tui/surface.py"
+old = '''
+        writer.show_cursor()
+        writer.exit_alt_screen()
+'''
+new = '''
+        writer.exit_alt_screen()
+'''
+
+[[fault]]
+id = "T2"
+promise = "terminal restore"
+what = "Surface.run leaves the alt screen on"
+caught_by = ["tests/integration/test_terminal_restore.py::test_the_terminal_is_back_as_soon_as_the_call_returns"]
+[[fault.edits]]
+file = "tui/surface.py"
+old = '''
+        writer.show_cursor()
+        writer.exit_alt_screen()
+'''
+new = '''
+        writer.show_cursor()
+'''
+
+[[fault]]
+id = "T3"
+promise = "terminal restore"
+what = "Surface.run leaves mouse reporting on"
+caught_by = ["tests/integration/test_terminal_restore.py::test_the_terminal_is_back_as_soon_as_the_call_returns"]
+[[fault.edits]]
+file = "tui/surface.py"
+old = '''
+            writer.disable_mouse()
+'''
+new = '''
+            pass
+'''
+
+[[fault]]
+id = "T4"
+promise = "terminal restore"
+what = "the app's SIGWINCH handler is not put back"
+caught_by = ["tests/integration/test_terminal_restore.py::test_the_terminal_is_back_as_soon_as_the_call_returns"]
+[[fault.edits]]
+file = "_terminal.py"
+old = '''
+            signal.signal(signum, previous)
+'''
+new = '''
+            pass
+'''
+
+[[fault]]
+id = "T5"
+promise = "terminal restore"
+what = "disable_mouse leaves any-motion mode (1003) on"
+caught_by = ["tests/unit/test_writer.py::test_what_is_switched_on_is_switched_off"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+        self._stream.write("\x1b[?1003l")  # Disable any-event
+'''
+new = '''
+'''
+
+[[fault]]
+id = "T6"
+promise = "terminal restore"
+what = "cbreak never restored on exit"
+caught_by = ["tests/integration/test_terminal_restore.py::test_the_terminal_is_back_as_soon_as_the_call_returns"]
+[[fault.edits]]
+file = "keyboard.py"
+old = '''
+                        termios.tcsetattr(fd, termios.TCSANOW, found)
+'''
+new = '''
+                        pass
+'''
+
+[[fault]]
+id = "T7"
+promise = "terminal restore"
+what = "InPlaceRenderer.__exit__ leaves the cursor hidden"
+caught_by = ["tests/integration/test_terminal_restore.py::test_the_terminal_is_back_as_soon_as_the_call_returns"]
+[[fault.edits]]
+file = "inplace.py"
+old = '''
+            lambda writer: writer.show_cursor(),
+'''
+new = '''
+            lambda writer: None,
+'''
+
+[[fault]]
+id = "T9"
+promise = "terminal restore"
+what = "a kill skips the restore"
+caught_by = ["tests/integration/test_terminal_restore.py::test_kill_leaves_the_terminal_as_found"]
+[[fault.edits]]
+file = "_terminal.py"
+old = '''
+    signal.signal(signum, signal.SIG_DFL)  # first: a second one ends a restore that is stuck
+    _suspend_all()
+'''
+new = '''
+    signal.signal(signum, signal.SIG_DFL)  # first: a second one ends a restore that is stuck
+'''
+
+[[fault]]
+id = "T11"
+promise = "terminal restore"
+what = "Surface runs without entering cbreak"
+caught_by = ["tests/integration/test_terminal_restore.py::test_fg_takes_the_modes_again"]
+[[fault.edits]]
+file = "tui/surface.py"
+old = '''
+            with handling(signal.SIGWINCH, on_sigwinch), self._keyboard:
+'''
+new = '''
+            with handling(signal.SIGWINCH, on_sigwinch):
+'''
+
+[[fault]]
+id = "T12"
+promise = "terminal restore"
+what = "shrunk in-place frame leaves the old tail on screen"
+caught_by = ["tests/unit/test_inplace_renderer.py::TestInPlaceRenderer::test_shrinking_frame_blanks_only_leftover_rows"]
+[[fault.edits]]
+file = "inplace.py"
+old = '''
+            if leftover > 0:
+'''
+new = '''
+            if False:
+'''
+
+[[fault]]
+id = "T13"
+promise = "terminal restore"
+what = "clear() keeps diffing against the erased frame"
+caught_by = ["tests/property/test_screen.py::test_in_place_the_terminal_shows_the_last_frame_or_nothing_once_cleared"]
+[[fault.edits]]
+file = "inplace.py"
+old = '''
+            self._prev = None  # the screen is blank — nothing to diff against'''
+new = '''
+            pass'''
+
+[[fault]]
+id = "R1"
+promise = "run_cli resolution"
+what = "-vv resolves to DETAILED"
+caught_by = ["tests/property/test_fidelity_flags.py::test_the_apps_own_hook_has_the_last_word"]
+[[fault.edits]]
+file = "cli/types.py"
+old = '''
+    if verbose >= 2:
+'''
+new = '''
+    if verbose >= 3:
+'''
+
+[[fault]]
+id = "R2"
+promise = "run_cli resolution"
+what = "piped AUTO resolves to default_mode"
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
+[[fault.edits]]
+file = "cli/types.py"
+old = '''
+    resolved_mode = resolve_mode(mode, is_tty, not is_tty, default_mode)
+'''
+new = '''
+    resolved_mode = resolve_mode(mode, True, False, default_mode)
+'''
+
+[[fault]]
+id = "R3"
+promise = "run_cli resolution"
+what = "explicit mode on a pipe grants ANSI"
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
+[[fault.edits]]
+file = "cli/types.py"
+old = '''
+    use_ansi = not force_plain and is_tty
+'''
+new = '''
+    use_ansi = not force_plain and (is_tty or mode == OutputMode.INTERACTIVE)
+'''
+
+[[fault]]
+id = "R4"
+promise = "run_cli resolution"
+what = "--plain no longer implies static"
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+            is_json or force_plain or fidelity.depth'''
+new = '''
+            is_json or fidelity.depth'''
+
+[[fault]]
+id = "R5"
+promise = "run_cli resolution"
+what = "-q no longer implies static"
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+            is_json or force_plain or fidelity.depth <= int(Zoom.MINIMAL)'''
+new = '''
+            is_json or force_plain'''
+
+[[fault]]
+id = "R6"
+promise = "run_cli resolution"
+what = "--json --plain resolves to plain"
+caught_by = ["tests/integration/test_prompt_answers.py::test_the_answer_is_the_first_source_that_has_one"]
+[[fault.edits]]
+file = "cli/types.py"
+old = '''
+    if getattr(args, "json", False):
+        return Format.JSON
+    if getattr(args, "plain", False):
+        return Format.PLAIN
+    return Format.AUTO'''
+new = '''
+    if getattr(args, "plain", False):
+        return Format.PLAIN
+    if getattr(args, "json", False):
+        return Format.JSON
+    return Format.AUTO'''
+
+[[fault]]
+id = "R7"
+promise = "run_cli resolution"
+what = "JSON error object goes to stdout"
+caught_by = ["tests/integration/test_run_delivery.py::test_how_it_ends"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+print(json.dumps({"error": message}), file=sys.stderr)'''
+new = '''
+print(json.dumps({"error": message}))'''
+
+[[fault]]
+id = "R8"
+promise = "run_cli resolution"
+what = "off-TTY renderer is offered ctx.width"
+caught_by = ["tests/integration/test_run_delivery.py::test_each_frame_is_offered_the_terminal_as_it_is_now"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+        return known if ctx.is_tty else None'''
+new = '''
+        return known'''
+
+[[fault]]
+id = "R9"
+promise = "run_cli resolution"
+what = "in-place LIVE offers the start-up width every frame"
+caught_by = ["tests/integration/test_run_delivery.py::test_each_frame_is_offered_the_terminal_as_it_is_now"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+                                        self._offered_width(ctx, self._current_columns()),
+                                    )
+                                except PromptContractError:'''
+new = '''
+                                        self._offered_width(ctx),
+                                    )
+                                except PromptContractError:'''
+
+[[fault]]
+id = "R10"
+promise = "run_cli resolution"
+what = "--plain stream on a TTY offers the start-up width"
+caught_by = ["tests/integration/test_run_delivery.py::test_each_frame_is_offered_the_terminal_as_it_is_now"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+                                        self._offered_width(ctx, self._current_columns()),
+                                    )
+                                last_schemes'''
+new = '''
+                                        self._offered_width(ctx),
+                                    )
+                                last_schemes'''
+
+[[fault]]
+id = "R11"
+promise = "run_cli resolution"
+what = "alt-screen deposit uses the start-up width"
+caught_by = ["tests/integration/test_run_delivery.py::test_each_frame_is_offered_the_terminal_as_it_is_now"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+                        self._offered_width(ctx, self._current_columns()),
+                    )
+                except PromptContractError:
+                    raise'''
+new = '''
+                        self._offered_width(ctx),
+                    )
+                except PromptContractError:
+                    raise'''
+
+[[fault]]
+id = "R12"
+promise = "run_cli resolution"
+what = "tag implied one depth late"
+caught_by = ["tests/property/test_fidelity_flags.py::test_flags_compile_to_what_they_say"]
+[[fault.edits]]
+file = "cli/types.py"
+old = '''
+depth >= t.implied_at
+'''
+new = '''
+depth > t.implied_at
+'''
+
+[[fault]]
+id = "R13"
+promise = "run_cli resolution"
+what = "errors take stdout's ANSI decision, not stderr's"
+caught_by = ["tests/integration/test_run_delivery.py::test_no_color_is_decided_once"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+            use_ansi=ctx.stderr_use_ansi,
+            no_color=self._delivery_no_color'''
+new = '''
+            use_ansi=ctx.use_ansi,
+            no_color=self._delivery_no_color'''
+
+[[fault]]
+id = "R14"
+promise = "run_cli resolution"
+what = "render failure exits 1 like a fetch failure"
+caught_by = ["tests/integration/test_run_delivery.py::test_how_it_ends"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+                block = self._render(ctx, state, self._offered_width(ctx))
+            except Exception as exc:
+                self._emit_error(ctx, self._render_error_block(ctx, exc), exc)
+                return 2'''
+new = '''
+                block = self._render(ctx, state, self._offered_width(ctx))
+            except Exception as exc:
+                self._emit_error(ctx, self._render_error_block(ctx, exc), exc)
+                return 1'''
+
+[[fault]]
+id = "R15"
+promise = "run_cli resolution"
+what = "-i on a declared stream mounts the one-shot host"
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+        if self.fetch_stream is not None:
+            return self._run_live(ctx)
+        return self._run_host(ctx)'''
+new = '''
+        return self._run_host(ctx)'''
+
+[[fault]]
+id = "R16"
+promise = "run_cli resolution"
+what = "COLUMNS/LINES cache ignores a LINES change"
+caught_by = ["tests/integration/test_run_delivery.py::test_the_size_offered_is_the_environments_if_it_gives_a_whole_one"]
+[[fault.edits]]
+file = "cli/types.py"
+old = '''
+    if cols == cached_cols and lines == cached_lines:'''
+new = '''
+    if cols == cached_cols and cached_lines is not None:'''
+
+[[fault]]
+id = "R17"
+promise = "run_cli resolution"
+what = "off-TTY -i does not fall back to LIVE"
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+        if not (ctx.is_tty and ctx.use_ansi):
+            return self._run_live(ctx)
+'''
+new = '''
+'''
+
+[[fault]]
+id = "R18"
+promise = "run_cli resolution"
+what = "-i --plain on a TTY takes the alt screen"
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+        if not (ctx.is_tty and ctx.use_ansi):
+            return self._run_live(ctx)
+'''
+new = '''
+        if not ctx.is_tty:
+            return self._run_live(ctx)
+'''
+
+[[fault]]
+id = "R19"
+promise = "run_cli resolution"
+what = "build_fidelity runs but its result is dropped"
+caught_by = ["tests/property/test_fidelity_flags.py::test_the_apps_own_hook_has_the_last_word"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+                fidelity = self.build_fidelity(parsed, fidelity)'''
+new = '''
+                self.build_fidelity(parsed, fidelity)'''
+
+[[fault]]
+id = "R20"
+promise = "run_cli resolution"
+what = "--max-lines compiled into the chars budget"
+caught_by = ["tests/property/test_fidelity_flags.py::test_flags_compile_to_what_they_say"]
+[[fault.edits]]
+file = "cli/types.py"
+old = '''
+        lines=max_lines if max_lines is not None else 0,'''
+new = '''
+        lines=max_chars if max_chars is not None else 0,'''
+
+[[fault]]
+id = "R21"
+promise = "run_cli resolution"
+what = "live_delivery=surface ignored for --plain guard (alt screen under --plain)"
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+            if self.live_delivery == "surface" and ctx.is_tty and ctx.use_ansi:'''
+new = '''
+            if self.live_delivery == "surface" and ctx.is_tty:'''
+
+[[fault]]
+id = "R22"
+promise = "run_cli resolution"
+what = "default_mode=INTERACTIVE takes the screen with no keyboard"
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+                    default_mode = OutputMode.LIVE'''
+new = '''
+                    pass'''
+
+[[fault]]
+id = "R23"
+promise = "run_cli resolution"
+what = "--json at a terminal is live"
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+            is_json or force_plain or fidelity.depth'''
+new = '''
+            force_plain or fidelity.depth'''
+
+[[fault]]
+id = "R24"
+promise = "run_cli endings"
+what = "a renderer that fails under -i ends in a traceback"
+caught_by = ["tests/integration/test_run_delivery.py::test_how_it_ends"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+                fault = exc
+                raise'''
+new = '''
+                raise'''
+
+[[fault]]
+id = "R25"
+promise = "run_cli endings"
+what = "a prompt aborted by a renderer under -i exits 0"
+caught_by = ["tests/integration/test_run_delivery.py::test_how_it_ends"]
+[[fault.edits]]
+file = "cli/stream_surface.py"
+old = '''
+    except PromptAbort:
+        raise  # an aborted question is not an answer
+'''
+new = '''
+'''
+
+[[fault]]
+id = "R26"
+promise = "run_cli endings"
+what = "a prompt aborted in an alt-screen stream leaves asyncio's traceback"
+caught_by = ["tests/integration/test_run_delivery.py::test_how_it_ends"]
+[[fault.edits]]
+file = "cli/stream_surface.py"
+old = '''
+            self._consumer.exception()  # an aborted prompt: read, or asyncio prints it'''
+new = '''
+            pass'''
+
+[[fault]]
+id = "R27"
+promise = "run_cli resolution"
+what = "--json writes a record inside a record as text"
+caught_by = ["tests/property/test_json_export.py::test_records_are_objects_at_any_depth"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+    if is_dataclass(value) and not isinstance(value, type):
+        return'''
+new = '''
+    if False:
+        return'''
+
+[[fault]]
+id = "R28"
+promise = "run_cli endings"
+what = "the app's own listener fails and the renderer is blamed"
+caught_by = ["tests/integration/test_live_screen.py::test_a_fault_in_the_apps_own_listener_is_never_lost"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+            if exc is not fault:  # the sink's own fault stays loud (§7)
+                raise
+'''
+new = '''
+'''
+
+[[fault]]
+id = "P1"
+promise = "prompt refusal"
+what = "stdin gate removed: prompt reads a pipe"
+caught_by = ["tests/integration/test_prompt_answers.py::test_the_answer_is_the_first_source_that_has_one"]
+[[fault.edits]]
+file = "cli/prompts.py"
+old = '''
+        if self._stdin_tty and not self._no_input:'''
+new = '''
+        if not self._no_input:'''
+
+[[fault]]
+id = "P2"
+promise = "prompt refusal"
+what = "--no-input ignored"
+caught_by = ["tests/integration/test_prompt_answers.py::test_the_answer_is_the_first_source_that_has_one"]
+[[fault.edits]]
+file = "cli/prompts.py"
+old = '''
+        if self._stdin_tty and not self._no_input:'''
+new = '''
+        if self._stdin_tty:'''
+
+[[fault]]
+id = "P3"
+promise = "prompt refusal"
+what = "stdin gate reads stdout's TTY-ness"
+caught_by = ["tests/integration/test_prompt_answers.py::test_the_answer_is_the_first_source_that_has_one"]
+[[fault.edits]]
+file = "cli/types.py"
+old = '''
+    stdin_is_tty = hasattr(stdin, "isatty") and stdin.isatty()'''
+new = '''
+    stdin_is_tty = is_tty'''
+
+[[fault]]
+id = "P4"
+promise = "prompt refusal"
+what = "EOF at the LINE prompt returns an empty answer"
+caught_by = ["tests/property/test_prompt_typing.py::test_the_end_of_input_is_no_answer"]
+[[fault.edits]]
+file = "cli/_prompt_line.py"
+old = '''
+    if raw == "":
+        stderr.write("\n")
+        stderr.flush()
+        raise PromptAbort
+'''
+new = '''
+'''
+
+[[fault]]
+id = "P5"
+promise = "prompt refusal"
+what = "wrong HARD challenge on argv declines instead of refusing"
+caught_by = ["tests/property/test_prompt_typing.py::test_only_the_exact_challenge_approves"]
+[[fault.edits]]
+file = "cli/prompts.py"
+old = '''
+            if attempt != self.challenge:
+                raise PromptContractError('''
+new = '''
+            if attempt != self.challenge:
+                return False
+                raise PromptContractError('''
+
+[[fault]]
+id = "P6"
+promise = "prompt refusal"
+what = "SOFT confirm accepts bare Enter at CELL"
+caught_by = ["tests/property/test_prompt_typing.py::test_what_is_no_answer_is_asked_again"]
+[[fault.edits]]
+file = "cli/_prompt_cell.py"
+old = '''
+        if key == "enter" and has_default:
+            # NONE tier: bare Enter accepts the declared default.
+            return bool(prompt.default)'''
+new = '''
+        if key == "enter":
+            return True'''
+
+[[fault]]
+id = "P7"
+promise = "prompt refusal"
+what = "HARD challenge compared after strip at LINE"
+caught_by = ["tests/property/test_prompt_typing.py::test_only_the_exact_challenge_approves"]
+[[fault.edits]]
+file = "cli/_prompt_line.py"
+old = '''
+    if raw == prompt.challenge:'''
+new = '''
+    if raw.strip() == prompt.challenge:'''
+
+[[fault]]
+id = "P8"
+promise = "prompt refusal"
+what = "flag parsed to None treated as absent (Input)"
+caught_by = ["tests/integration/test_prompt_answers.py::test_the_answer_is_the_first_source_that_has_one"]
+[[fault.edits]]
+file = "cli/prompts.py"
+old = '''
+    def flag_supplied(self, parked: Mapping[str, object]) -> bool:
+        return parked.get(self.dest, _UNSET) is not _UNSET
+
+    def resolve_flag(self, parked: Mapping[str, object]) -> T:'''
+new = '''
+    def flag_supplied(self, parked: Mapping[str, object]) -> bool:
+        return parked.get(self.dest, _UNSET) not in (_UNSET, None)
+
+    def resolve_flag(self, parked: Mapping[str, object]) -> T:'''
+
+[[fault]]
+id = "P9"
+promise = "prompt refusal"
+what = "answers are not memoized"
+caught_by = ["tests/integration/test_prompt_answers.py::test_the_answer_is_the_first_source_that_has_one"]
+[[fault.edits]]
+file = "cli/prompts.py"
+old = '''
+        self._answers[name] = value
+'''
+new = '''
+'''
+
+[[fault]]
+id = "P10"
+promise = "prompt refusal"
+what = "assumed default is silent (no record line)"
+caught_by = ["tests/integration/test_prompt_answers.py::test_the_answer_is_the_first_source_that_has_one"]
+[[fault.edits]]
+file = "cli/prompts.py"
+old = '''
+            self._emit_record(p, value, suffix=" (default)")
+'''
+new = '''
+'''
+
+[[fault]]
+id = "P11"
+promise = "prompt refusal"
+what = "declared one-choice Select resolves itself instead of refusing"
+caught_by = ["tests/integration/test_prompt_answers.py::test_the_answer_is_the_first_source_that_has_one"]
+[[fault.edits]]
+file = "cli/prompts.py"
+old = '''
+isinstance(p, Select) and p.name not in self._declared and len(p.choices) == 1'''
+new = '''
+isinstance(p, Select) and len(p.choices) == 1'''
+
+[[fault]]
+id = "P12"
+promise = "prompt refusal"
+what = "CELL chosen although stderr is not a TTY"
+caught_by = ["tests/integration/test_prompt_answers.py::test_the_answer_is_the_first_source_that_has_one"]
+[[fault.edits]]
+file = "cli/prompts.py"
+old = '''
+        if not self._force_plain and self._stdin_tty and self._stderr_tty:'''
+new = '''
+        if not self._force_plain and self._stdin_tty:'''
+
+[[fault]]
+id = "P13"
+promise = "prompt refusal"
+what = "a prompt reads NO_COLOR when it is asked"
+caught_by = ["tests/integration/test_prompt_answers.py::test_no_color_is_decided_before_the_question"]
+[[fault.edits]]
+file = "cli/prompts.py"
+old = '''
+            use_ansi=self._use_ansi,
+            no_color=self.no_color,
+'''
+new = '''
+            use_ansi=self._use_ansi,
+'''
+
+[[fault]]
+id = "P14"
+promise = "prompt refusal"
+what = "a one-line choice of ² crashes the command"
+caught_by = ["tests/property/test_prompt_typing.py::test_what_is_no_answer_is_asked_again"]
+[[fault.edits]]
+file = "cli/_prompt_line.py"
+old = '''
+        if text.isdecimal():'''
+new = '''
+        if text.isdigit():'''
+
+[[fault]]
+id = "P15"
+promise = "prompt refusal"
+what = "choice 0 picks the last option"
+caught_by = ["tests/property/test_prompt_typing.py::test_what_is_no_answer_is_asked_again"]
+[[fault.edits]]
+file = "cli/_prompt_line.py"
+old = '''
+            if 1 <= n <= len(choices):'''
+new = '''
+            if n <= len(choices):'''
+
+[[fault]]
+id = "P16"
+promise = "prompt refusal"
+what = "a refused prompt names only the prompt, not its flag"
+caught_by = ["tests/integration/test_prompt_answers.py::test_the_answer_is_the_first_source_that_has_one"]
+[[fault.edits]]
+file = "cli/prompts.py"
+old = '''
+provided for {p.name!r} — pass {flags}"'''
+new = '''
+provided for {p.name!r} — pass its flag"'''
+
+[[fault]]
+id = "K1"
+promise = "colour depth / NO_COLOR"
+what = "256-cube index decoded with red and blue swapped"
+caught_by = ["tests/property/test_color.py::test_every_xterm_color_is_sent_and_shown_as_itself"]
+[[fault.edits]]
+file = "core/_color.py"
+old = '''
+        return (_CUBE_LEVELS[r], _CUBE_LEVELS[g], _CUBE_LEVELS[b])
+    gray'''
+new = '''
+        return (_CUBE_LEVELS[b], _CUBE_LEVELS[g], _CUBE_LEVELS[r])
+    gray'''
+
+[[fault]]
+id = "K2"
+promise = "colour depth / NO_COLOR"
+what = "nearest-256 search stops at the cube (no grays)"
+caught_by = ["tests/property/test_color.py::test_a_hex_color_becomes_its_xterm_index"]
+[[fault.edits]]
+file = "core/_color.py"
+old = '''
+    for i in range(17, 256):'''
+new = '''
+    for i in range(17, 232):'''
+
+[[fault]]
+id = "K3"
+promise = "colour depth / NO_COLOR"
+what = "nearest-256 always answers 16+first match below distance 5000"
+caught_by = ["tests/property/test_color.py::test_every_xterm_color_is_sent_and_shown_as_itself"]
+[[fault.edits]]
+file = "core/_color.py"
+old = '''
+        if d < best_dist:
+            best_dist = d
+            best_idx = i
+    return best_idx
+
+
+def _rgb_to_basic'''
+new = '''
+        if d < best_dist - 2500:
+            best_dist = d
+            best_idx = i
+    return best_idx
+
+
+def _rgb_to_basic'''
+
+[[fault]]
+id = "K4"
+promise = "colour depth / NO_COLOR"
+what = "a 256-colour index always down-converts to white at BASIC"
+caught_by = ["tests/property/test_color.py::test_on_sixteen_colors_an_index_is_sent_as_the_color_it_stands_for"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+            return [_basic_code(_nearest_basic(color), foreground)]'''
+new = '''
+            return [_basic_code(7, foreground)]'''
+
+[[fault]]
+id = "K5"
+promise = "colour depth / NO_COLOR"
+what = "hex background down-converted as a foreground at BASIC"
+caught_by = ["tests/property/test_color.py::test_sixteen_colors_have_these_codes"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+                return [_basic_code(_rgb_to_basic(r, g, b), foreground)]'''
+new = '''
+                return [_basic_code(_rgb_to_basic(r, g, b), True)]'''
+
+[[fault]]
+id = "K6"
+promise = "colour depth / NO_COLOR"
+what = "a bright colour is numbered on from the normal ones, so white is sent as a magenta background"
+caught_by = ["tests/property/test_color.py::test_sixteen_colors_have_these_codes"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+    return str(base + idx if idx < 8 else base + 60 + idx - 8)'''
+new = '''
+    return str(base + idx)'''
+
+[[fault]]
+id = "K7"
+promise = "colour depth / NO_COLOR"
+what = "the 256-colour cube taken as evenly spaced"
+caught_by = ["tests/property/test_color.py::test_a_hex_color_becomes_its_xterm_index"]
+[[fault.edits]]
+file = "core/_color.py"
+old = "(0, 95, 135, 175, 215, 255)"
+new = "(0, 51, 102, 153, 204, 255)"
+
+[[fault]]
+id = "X2"
+promise = "private-helper behaviour"
+what = "take cursor loses the ref on a split run"
+caught_by = ["tests/property/test_text.py::test_char_wrap_fills_each_row_before_the_next"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+            prefix.append(("".join(pieces), style, ref))'''
+new = '''
+            prefix.append(("".join(pieces), style, None))'''
+
+[[fault]]
+id = "X3"
+promise = "private-helper behaviour"
+what = "_rest_runs restarts the split run"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+for char, _, _ in divided[text][pos:]'''
+new = '''
+for char, _, _ in divided[text]'''
+
+[[fault]]
+id = "X4"
+promise = "private-helper behaviour"
+what = "word split across two runs breaks between them"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+            if segments and segments[-1][0] == sp:'''
+new = '''
+            if segments and segments[-1][0] == sp and sp:'''
+
+[[fault]]
+id = "X5"
+promise = "private-helper behaviour"
+what = "the right half of a wide character is unstyled"
+caught_by = ["tests/property/test_text.py::test_a_cut_line_is_its_longest_start_that_fits"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+            cells.append(seen.get("") or cell_of("", style))'''
+new = '''
+            cells.append(Cell("", Style()))'''
+
+[[fault]]
+id = "X6"
+promise = "omission evidence"
+what = "flame remainder reserves one cell instead of its merged share"
+caught_by = ["tests/property/test_flame.py::test_every_cost_is_a_segment_under_its_parent_or_counted_in_the_tail"]
+[[fault.edits]]
+file = "views/lens/flame.py"
+old = '''
+            rem_w = max(1, int(width * rem_value / total)) if total > 0 else 1'''
+new = '''
+            rem_w = 1'''
+
+[[fault]]
+id = "X7"
+promise = "omission evidence"
+what = "flame remainder counts dropped zero segments"
+caught_by = ["tests/property/test_flame.py::test_every_cost_is_a_segment_under_its_parent_or_counted_in_the_tail"]
+[[fault.edits]]
+file = "views/lens/flame.py"
+old = '''
+if cells[j] <= 0 and values[keep[j]] > 0]'''
+new = '''
+if cells[j] <= 0]'''
+
+[[fault]]
+id = "X8"
+promise = "omission evidence"
+what = "flame remainder count off by one"
+caught_by = ["tests/property/test_flame.py::test_every_cost_is_a_segment_under_its_parent_or_counted_in_the_tail"]
+[[fault.edits]]
+file = "views/lens/flame.py"
+old = '''
+        remainder = (rem_w, len(merged)) if merged else None'''
+new = '''
+        remainder = (rem_w, len(merged) - 1) if merged else None'''
+
+[[fault]]
+id = "X9"
+promise = "private-helper behaviour"
+what = "indented record row keeps its content one column short"
+caught_by = ["tests/property/test_records.py::test_a_timeline_is_each_record_once_under_its_day"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+        return pad(render(content_width), left=indent)'''
+new = '''
+        return pad(render(max(1, content_width - 1)), left=indent)'''
+
+[[fault]]
+id = "X10"
+promise = "private-helper behaviour"
+what = "sparkline tail sampling takes the head"
+caught_by = ["tests/property/test_gauges.py::test_a_sparkline_shows_the_last_values_at_their_height"]
+[[fault.edits]]
+file = "_sparkline_core.py"
+old = '''
+        return list(values[-width:])'''
+new = '''
+        return list(values[:width])'''
+
+[[fault]]
+id = "X11"
+promise = "private-helper behaviour"
+what = "sparkline uniform sampling skips the scale step"
+caught_by = ["tests/property/test_gauges.py::test_a_sparkline_shows_the_last_values_at_their_height"]
+[[fault.edits]]
+file = "_sparkline_core.py"
+old = '''
+    span = hi - lo if hi > lo else 1.0'''
+new = '''
+    span = hi if hi > lo else 1.0'''
+
+[[fault]]
+id = "X12"
+promise = "private-helper behaviour"
+what = "text input lets the cursor sit one column past the field"
+caught_by = ["tests/property/test_text_input.py::test_the_cursor_is_in_the_field_between_what_is_before_and_after_it"]
+[[fault.edits]]
+file = "views/components/_text_input.py"
+old = '''
+first, room = cursor, width - 1'''
+new = '''
+first, room = cursor, width'''
+
+[[fault]]
+id = "X13"
+promise = "private-helper behaviour"
+what = "keyboard returns a partial UTF-8 character without waiting"
+caught_by = ["tests/unit/test_keyboard_sequences.py::test_utf8_continuation_uses_generous_timeout"]
+[[fault.edits]]
+file = "keyboard.py"
+old = '''
+            cont = self._read_byte(_UTF8_CONT_TIMEOUT)'''
+new = '''
+            cont = self._read_byte(0)'''
+
+[[fault]]
+id = "X14"
+promise = "private-helper behaviour"
+what = "CSI modifier arrows fall through to escape"
+caught_by = ["tests/unit/test_keyboard_sequences.py::test_csi_modifier_variants_return_base_key"]
+[[fault.edits]]
+file = "keyboard.py"
+old = '''
+                if final in _CSI_FINAL:
+                    return _CSI_FINAL.get(final, "escape")
+'''
+new = '''
+'''
+
+[[fault]]
+id = "X15"
+promise = "private-helper behaviour"
+what = "height exactness not verified at the offer site"
+caught_by = ["tests/integration/test_run_delivery.py::test_a_renderer_that_ignores_the_height_it_is_offered_has_failed"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+            self._verify_height(block, height)  # §5 exactness at the offer site
+'''
+new = '''
+'''
+
+[[fault]]
+id = "S1"
+promise = "private-helper behaviour"
+what = "stream failure is swallowed"
+caught_by = ["tests/integration/test_run_delivery.py::test_how_it_ends"]
+[[fault.edits]]
+file = "cli/stream_surface.py"
+old = '''
+            self.error = exc
+            self.error_kind = "fetch"'''
+new = '''
+            self.error_kind = "fetch"'''
+
+[[fault]]
+id = "S2"
+promise = "private-helper behaviour"
+what = "pause toggles nothing"
+caught_by = ["tests/integration/test_live_screen.py::test_space_stops_the_stream_until_space_again"]
+[[fault.edits]]
+file = "cli/stream_surface.py"
+old = '''
+            self._paused = not self._paused
+'''
+new = '''
+            pass
+'''
+
+[[fault]]
+id = "S3"
+promise = "private-helper behaviour"
+what = "resize while a yield is pending publishes it twice"
+caught_by = ["tests/integration/test_live_screen.py::test_a_state_is_drawn_once_at_each_width"]
+[[fault.edits]]
+file = "cli/stream_surface.py"
+old = '''
+        if self._frame is None or self._pending:'''
+new = '''
+        if self._frame is None:'''
+
+[[fault]]
+id = "S4"
+promise = "private-helper behaviour"
+what = "generator never closed on quit"
+caught_by = ["tests/integration/test_live_screen.py::test_stopping_a_stream_leaves_its_last_state"]
+[[fault.edits]]
+file = "cli/stream_surface.py"
+old = '''
+                await aclose()'''
+new = '''
+                pass'''
+
+[[fault]]
+id = "S5"
+promise = "private-helper behaviour"
+what = "meter row not reserved (frame overflows by one)"
+caught_by = ["tests/integration/test_live_screen.py::test_the_meter_is_on_the_screen_however_tall_the_frame"]
+[[fault.edits]]
+file = "cli/stream_surface.py"
+old = '''
+        return 1 if self._live_meter else 0'''
+new = '''
+        return 0'''
+
+[[fault]]
+id = "S6"
+promise = "live delivery"
+what = "an in-place stream leaves its last frame cut to the terminal"
+caught_by = ["tests/integration/test_live_screen.py::test_what_is_left_is_what_a_static_run_prints"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+                            renderer.finalize(last)'''
+new = '''
+                            renderer.finalize()'''
+
+[[fault]]
+id = "S7"
+promise = "live delivery"
+what = "the meter's budget is the last gap, not the median"
+caught_by = ["tests/property/test_live_meter.py::test_the_gauge_is_one_row_of_what_was_measured"]
+[[fault.edits]]
+file = "cli/live_meter.py"
+old = '''
+budget_ms=median(self._periods)'''
+new = '''
+budget_ms=self._periods[-1]'''
+
+[[fault]]
+id = "L9"
+promise = "table_lens contract"
+what = "CR accepted"
+caught_by = ["tests/property/test_table_lens.py::test_a_line_break_anywhere_is_refused_at_every_depth"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+    if "\n" in text or "\r" in text:'''
+new = '''
+    if "\n" in text:'''
+
+[[fault]]
+id = "L10"
+promise = "table_lens contract"
+what = "bool counts as numeric"
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+not isinstance(value, (bool, Enum))'''
+new = '''
+not isinstance(value, Enum)'''
+
+[[fault]]
+id = "L11"
+promise = "table_lens contract"
+what = "IntEnum counts as numeric"
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+not isinstance(value, (bool, Enum))'''
+new = '''
+not isinstance(value, bool)'''
+
+[[fault]]
+id = "L12"
+promise = "table_lens contract"
+what = "missing field renders 'None'"
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+            else Line.plain("")'''
+new = '''
+            else Line.plain("None")'''
+
+[[fault]]
+id = "L13"
+promise = "table_lens contract"
+what = "negative zoom renders the table"
+caught_by = ["tests/property/test_table_lens.py::test_without_depth_or_fields_a_table_is_its_counts"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+    if zoom <= 0 or not names:'''
+new = '''
+    if zoom == 0 or not names:'''
+
+[[fault]]
+id = "L14"
+promise = "table_lens contract"
+what = "zero width falls through to validation"
+caught_by = ["tests/property/test_table_lens.py::test_no_width_shows_nothing_and_checks_nothing"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+    if width is not None and width <= 0:'''
+new = '''
+    if width is not None and width < 0:'''
+
+[[fault]]
+id = "L15"
+promise = "table_lens contract"
+what = "column-count mismatch ignored on empty data"
+caught_by = ["tests/property/test_table_lens.py::test_columns_must_match_the_fields_and_the_refusal_is_safe_to_print"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+    if columns is not None and len(columns) != len(names):'''
+new = '''
+    if columns is not None and names and len(columns) != len(names):'''
+
+[[fault]]
+id = "L16"
+promise = "table_lens contract"
+what = "row index in the refusal is one-based"
+caught_by = ["tests/property/test_table_lens.py::test_a_row_that_is_not_a_record_is_named"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+                f"table_lens row {index} has'''
+new = '''
+                f"table_lens row {index + 1} has'''
+
+[[fault]]
+id = "L17"
+promise = "table_lens contract"
+what = "static table shows a selected row"
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+width=width, selected_style=Style()
+'''
+new = '''
+width=width
+'''
+
+[[fault]]
+id = "L18"
+promise = "table_lens contract"
+what = "derived header break accepted when explicit columns given"
+caught_by = ["tests/property/test_table_lens.py::test_a_line_break_anywhere_is_refused_at_every_depth"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+        _single_line(str(name), f"derived header at column {index}")
+'''
+new = '''
+        (_single_line(str(name), "derived header") if columns is None else str(name))
+'''
+
+[[fault]]
+id = "L19"
+promise = "table_lens contract"
+what = "columns come from the first record only"
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+        for key in record:
+'''
+new = '''
+        for key in (record if not names else ()):
+'''
+
+[[fault]]
+id = "L20"
+promise = "table_lens contract"
+what = "singular/plural lost in the count line"
+caught_by = ["tests/property/test_table_lens.py::test_without_depth_or_fields_a_table_is_its_counts"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+row{'s' if count != 1 else ''}'''
+new = '''
+rows'''
+
+[[fault]]
+id = "L21"
+promise = "table_lens contract"
+what = "generators materialized instead of refused"
+caught_by = ["tests/property/test_table_lens.py::test_only_a_sequence_is_a_table"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+or not isinstance(data, Sequence):'''
+new = '''
+or not hasattr(data, "__iter__"):'''
+
+[[fault]]
+id = "Q1"
+promise = "cost"
+what = "table reads every row though no column needs it"
+caught_by = ["tests/property/test_cost.py::test_a_window_costs_the_window"]
+[[fault.edits]]
+file = "views/components/_table.py"
+old = '''
+    if sized:
+        for row in rows:
+            for i in sized:
+'''
+new = '''
+    if True:
+        for row in rows:
+            for i in range(n):
+'''
+
+[[fault]]
+id = "Q2"
+promise = "cost"
+what = "data_explorer flattens its data again on every move"
+caught_by = ["tests/property/test_cost.py::test_a_window_costs_the_window"]
+[[fault.edits]]
+file = "views/components/_data_explorer.py"
+old = '''
+        object.__setattr__(moved, "_nodes", self._nodes)
+'''
+new = '''
+        pass
+'''
+
+[[fault]]
+id = "Q3"
+promise = "cost"
+what = "list_view measures every item, not the visible ones"
+caught_by = ["tests/property/test_cost.py::test_a_window_costs_the_window"]
+[[fault.edits]]
+file = "views/components/_list_view.py"
+old = '''
+        content_w = max(items[i].width for i in range(start, end))
+'''
+new = '''
+        content_w = max([it.width for it in items][start:end])
+'''
+
+[[fault]]
+id = "Q4"
+promise = "cost"
+what = "a frame resends every cell"
+caught_by = ["tests/property/test_cost.py::test_one_changed_cell_writes_one_cell"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+                i >= covered
+                and (cell is'''
+new = '''
+                False
+                and (cell is'''
+
+[[fault]]
+id = "N16"
+promise = "writer"
+what = "links are sent although the writer was told not to"
+caught_by = ["tests/property/test_screen.py::test_a_printed_block_is_read_back_without_the_blanks_at_line_ends"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+        if not self._hyperlinks or ref is None:'''
+new = '''
+        if ref is None:'''
+
+[[fault]]
+id = "N17"
+promise = "writer"
+what = "a ref that resolves to an empty URI opens a link"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+        if not uri:
+            return (None, None)
+        return (ref, uri)'''
+new = '''
+        if uri is None:
+            return (None, None)
+        return (ref, uri)'''
+
+[[fault]]
+id = "N18"
+promise = "writer"
+what = "a link is still open where a printed row ends"
+caught_by = ["tests/property/test_screen.py::test_a_printed_block_is_read_back_without_the_blanks_at_line_ends"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+    if last_ref is not None:
+        out.append(writer.close_hyperlink())
+    out.append(writer.reset_style())
+'''
+new = '''
+    out.append(writer.reset_style())
+'''
+
+[[fault]]
+id = "N19"
+promise = "writer"
+what = "after a scroll the cursor is thought to be where it was"
+caught_by = ["tests/property/test_screen.py::test_after_a_scroll_a_frame_draws_where_it_did_before"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+                cursor_x = -1
+                cursor_y = -1
+'''
+new = '''
+'''
+
+[[fault]]
+id = "N21"
+promise = "writer"
+what = "a scroll uncovers rows in the last colour"
+caught_by = ["tests/property/test_screen.py::test_a_buffer_scrolls_as_a_terminal_does"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+                parts.append(self.reset_style())
+                last_style = None
+'''
+new = '''
+'''
+
+[[fault]]
+id = "D13"
+promise = "Buffer diff"
+what = "the screen is cleared again on every frame after a resize"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "tui/surface.py"
+old = '''
+        needs_clear = self._needs_clear
+        self._needs_clear = False
+'''
+new = '''
+        needs_clear = self._needs_clear
+'''
+
+[[fault]]
+id = "D14"
+promise = "Buffer diff"
+what = "text or a block written over a link stays linked"
+caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+            self._refs[first:end] = [None] * len(row)'''
+new = '''
+            pass'''
+
+[[fault]]
+id = "D16"
+promise = "Buffer diff"
+what = "scrolled rows leave their refs behind"
+caught_by = ["tests/property/test_screen.py::test_a_buffer_scrolls_as_a_terminal_does"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+                    self._refs[dst : dst + w] = self._refs[src : src + w]
+            for y in range(bottom - n + 1, bottom + 1):'''
+new = '''
+                    pass
+            for y in range(bottom - n + 1, bottom + 1):'''
+
+[[fault]]
+id = "D17"
+promise = "Buffer diff"
+what = "TestSurface hands out the buffer the app goes on painting"
+caught_by = ["tests/unit/test_surface_harness.py::test_each_input_gives_a_frame_until_the_app_quits"]
+[[fault.edits]]
+file = "tui/testing.py"
+old = '''
+CapturedFrame(buffer=buf.clone(),'''
+new = '''
+CapturedFrame(buffer=buf,'''
+
+[[fault]]
+id = "M1"
+promise = "html"
+what = "a character is written unescaped"
+caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
+[[fault.edits]]
+file = "core/html.py"
+old = '''
+                out.append(_html.escape(cell.char))
+                continue'''
+new = '''
+                out.append(cell.char)
+                continue'''
+
+[[fault]]
+id = "M2"
+promise = "html"
+what = "a URI is written unescaped"
+caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
+[[fault.edits]]
+file = "core/html.py"
+old = '''
+{_html.escape(href, quote=True)}'''
+new = '''
+{href}'''
+
+[[fault]]
+id = "M3"
+promise = "html"
+what = "reverse does not swap the colours"
+caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
+[[fault.edits]]
+file = "core/html.py"
+old = '''
+    if style.reverse:'''
+new = '''
+    if False and style.reverse:'''
+
+[[fault]]
+id = "M4"
+promise = "html"
+what = "an anchor runs on into the next ref"
+caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
+[[fault.edits]]
+file = "core/html.py"
+old = '''
+            if target_ref != open_ref:'''
+new = '''
+            if (target_ref is None) != (open_ref is None):'''
+
+[[fault]]
+id = "M5"
+promise = "html"
+what = "an anchor is still open where a row ends"
+caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
+[[fault.edits]]
+file = "core/html.py"
+old = '''
+        if open_ref is not None:
+            out.append("</a>")
+        out.append("\n")'''
+new = '''
+        out.append("\n")
+        if open_ref is not None:
+            out.append("</a>")'''
+
+[[fault]]
+id = "M6"
+promise = "html"
+what = "the right half of a wide character is written as a space in HTML"
+caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
+[[fault.edits]]
+file = "core/html.py"
+old = '''
+        for x, cell in enumerate(block.row(row_idx)):'''
+new = '''
+        for x, cell in enumerate(type(c)(c.char or ' ', c.style) for c in block.row(row_idx)):'''
+
+[[fault]]
+id = "M7"
+promise = "html"
+what = "the resolver is asked for every cell"
+caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
+[[fault.edits]]
+file = "core/html.py"
+old = '''
+        if ref not in resolved:'''
+new = '''
+        if True:'''
+
+[[fault]]
+id = "M8"
+promise = "html"
+what = "a ref that resolves to an empty URI links to the page itself"
+caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
+[[fault.edits]]
+file = "core/html.py"
+old = '''
+resolve_ref(ref) or None'''
+new = '''
+resolve_ref(ref)'''
+
+[[fault]]
+id = "C12"
+promise = "wide chars"
+what = "text loses an accent typed apart"
+caught_by = ["tests/property/test_clusters.py::test_what_text_is_divided_into"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+            if columns := _columns(part):
+                found'''
+new = '''
+            part = part[0]
+            if columns := _columns(part):
+                found'''
+
+[[fault]]
+id = "N22"
+promise = "writer"
+what = "a live row as wide as the terminal erases its own last character"
+caught_by = ["tests/property/test_screen.py::test_in_place_the_terminal_shows_the_last_frame_or_nothing_once_cleared"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+    if clear_eol and end < writer.size()[0]:'''
+new = '''
+    if clear_eol:'''
+
+[[fault]]
+id = "A1"
+promise = "app routing"
+what = "a command's -h runs it"
+caught_by = ["tests/integration/test_app_routing.py::test_a_commands_help_is_what_running_it_would_show"]
+[[fault.edits]]
+file = "cli/app_runner.py"
+old = '''
+                    or cmd.tags is not None
+                )
+                if intercepts'''
+new = '''
+                )
+                if intercepts'''
+
+[[fault]]
+id = "A2"
+promise = "app routing"
+what = "the default loses the word it was reached by"
+caught_by = ["tests/integration/test_app_routing.py::test_an_unknown_word_is_the_defaults_or_an_error"]
+[[fault.edits]]
+file = "cli/app_runner.py"
+old = '''
+            return self.default.handler(argv)'''
+new = '''
+            return self.default.handler(rest)'''
+
+[[fault]]
+id = "A3"
+promise = "app routing"
+what = "an unknown command exits 0"
+caught_by = ["tests/integration/test_app_routing.py::test_an_unknown_word_is_the_defaults_or_an_error"]
+[[fault.edits]]
+file = "cli/app_runner.py"
+old = '''
+        print_block(help_block, sys.stderr)
+
+        return 1'''
+new = '''
+        print_block(help_block, sys.stderr)
+
+        return 0'''
+
+[[fault]]
+id = "P17"
+promise = "prompts"
+what = "a question wider than the terminal is drawn whole, so clearing it leaves some behind"
+caught_by = ["tests/property/test_prompt_typing.py::test_an_answered_question_leaves_one_line"]
+[[fault.edits]]
+file = "cli/_prompt_cell.py"
+old = '''
+    renderer.render(truncate(block, width) if block.width > width else block)
+'''
+new = '''
+    renderer.render(block)
+'''
+
+[[fault]]
+id = "W11"
+promise = "exact width"
+what = "Block.column pads its rows unstyled"
+caught_by = ["tests/property/test_text.py::test_a_column_pads_each_row_in_its_own_style"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+cells = pad_row(cells, width, style)'''
+new = '''
+cells = pad_row(cells, width, Style())'''
+
+[[fault]]
+id = "W12"
+promise = "exact width"
+what = "a word that fits the row exactly goes to the next one"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+        if (line or not lines) and line_w + sp_w + word_w <= width:'''
+new = '''
+        if (line or not lines) and line_w + sp_w + word_w < width:'''
+
+[[fault]]
+id = "F8"
+promise = "purity"
+what = "a merge takes black (color 0) for unset"
+caught_by = ["tests/property/test_cell_invariants.py::test_merging_keeps_each_field_the_overlay_leaves_unset"]
+[[fault.edits]]
+file = "core/cell.py"
+old = '''
+fg=other.fg if other.fg is not None else self.fg,'''
+new = '''
+fg=other.fg or self.fg,'''
+
+[[fault]]
+id = "B2"
+promise = "composition"
+what = "a block painted with one ref for the whole loses it"
+caught_by = ["tests/property/test_block.py::test_painting_changes_only_the_cells_the_block_covers"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+self._rows[by - y], self.ref, refs, clip)'''
+new = '''
+self._rows[by - y], None, refs, clip)'''
+
+[[fault]]
+id = "W10"
+promise = "exact width"
+what = "truncate to a negative width raises"
+caught_by = ["tests/property/test_compose.py::test_truncating_keeps_the_start_and_marks_the_cut"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+    width = max(width, 0)
+    if block.width <= width:'''
+new = '''
+    if block.width <= width:'''
+
+[[fault]]
+id = "B3"
+promise = "composition"
+what = "centering in a stack puts the odd column on the left"
+caught_by = ["tests/property/test_compose.py::test_a_stack_of_blocks_holds_each_one_and_blanks"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+    diff = container_width - block_width
+    if align == Align.START:
+        return 0
+    elif align == Align.CENTER:
+        return diff // 2'''
+new = '''
+    diff = container_width - block_width
+    if align == Align.START:
+        return 0
+    elif align == Align.CENTER:
+        return (diff + 1) // 2'''
+
+[[fault]]
+id = "B4"
+promise = "composition"
+what = "border ignores title_style"
+caught_by = ["tests/property/test_compose.py::test_a_title_is_whole_or_marked_or_not_there"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+style if title_style is None else title_style'''
+new = '''
+style'''
+
+[[fault]]
+id = "B5"
+promise = "omission evidence"
+what = "a border title that just fits is cut"
+caught_by = ["tests/property/test_compose.py::test_a_title_is_whole_or_marked_or_not_there"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+truncate_ellipsis(title, room))'''
+new = '''
+truncate_ellipsis(title, room - 1))'''
+
+[[fault]]
+id = "W14"
+promise = "exact width"
+what = "a Fill's min_width is left out of the share (CLIP)"
+caught_by = ["tests/property/test_column_widths.py::test_fill_columns_share_what_the_others_leave"]
+[[fault.edits]]
+file = "views/components/_table.py"
+old = '''
+floor = {i: (columns[i].min_width or 0) for i in fill_idx}'''
+new = '''
+floor = {i: 0 for i in fill_idx}'''
+
+[[fault]]
+id = "W15"
+promise = "exact width"
+what = "a Fill shrinks though the table fits (FIT)"
+caught_by = ["tests/property/test_column_widths.py::test_fit_shrinks_only_the_fills_and_never_drops_anything"]
+[[fault.edits]]
+file = "views/components/_table.py"
+old = '''
+        if natural_total <= available or not fill_idx:
+            return widths'''
+new = '''
+        if not fill_idx:
+            return widths'''
+
+[[fault]]
+id = "W16"
+promise = "exact width"
+what = "a shrunk column is wider than its content (FIT)"
+caught_by = ["tests/property/test_column_widths.py::test_fit_shrinks_only_the_fills_and_never_drops_anything"]
+[[fault.edits]]
+file = "views/components/_table.py"
+old = '''
+clamp(min(w, natural[i]) if overflow == Overflow.FIT else w, columns[i])'''
+new = '''
+clamp(w, columns[i])'''
+
+[[fault]]
+id = "B6"
+promise = "composition"
+what = "a callout's detail is not muted"
+caught_by = ["tests/property/test_callout.py::test_each_part_is_one_row"]
+[[fault.edits]]
+file = "views/components/_callout.py"
+old = '''
+Span(_one_line(detail), muted)'''
+new = '''
+Span(_one_line(detail))'''
+
+[[fault]]
+id = "B7"
+promise = "composition"
+what = "a callout's box is not in the color of its severity"
+caught_by = ["tests/property/test_callout.py::test_a_box_goes_round_the_callout_and_counts_toward_the_width"]
+[[fault.edits]]
+file = "views/components/_callout.py"
+old = '''
+LIGHT, role)'''
+new = '''
+LIGHT)'''
+
+[[fault]]
+id = "B8"
+promise = "composition"
+what = "big text is mirrored"
+caught_by = ["tests/property/test_big_text.py::test_filled_text_shows_the_pixels_of_the_font"]
+[[fault.edits]]
+file = "views/big_text.py"
+old = '''
+[(byte >> col) & 1 for col in range(8)]'''
+new = '''
+[(byte >> (7 - col)) & 1 for col in range(8)]'''
+
+[[fault]]
+id = "A4"
+promise = "declarations"
+what = "a declared name may end in a newline"
+caught_by = ["tests/property/test_refs.py::test_a_scheme_name_is_lowercase_kebab_case"]
+[[fault.edits]]
+file = "core/_names.py"
+old = '''
+_KEBAB.fullmatch(name)'''
+new = '''
+re.match(_KEBAB.pattern + "$", name)'''
+
+[[fault]]
+id = "N24"
+promise = "writer"
+what = "a style is reset only before plain text, so styles side by side add up"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+                parts.append(self.reset_style())
+                sgr = self.apply_style(current_palette().resolve_style(w.cell.style))
+                if sgr:
+                    parts.append(sgr)'''
+new = '''
+                sgr = self.apply_style(current_palette().resolve_style(w.cell.style))
+                parts.append(sgr or self.reset_style())'''
+
+[[fault]]
+id = "C13"
+promise = "wide chars"
+what = "a view does not cut what passes its right edge"
+caught_by = ["tests/integration/test_vectors.py::test_vector"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+            min(ox + w, buffer.width),'''
+new = '''
+            buffer.width,'''
+
+[[fault]]
+id = "N23"
+promise = "writer"
+what = "the cursor moves only when the column differs, not the row"
+caught_by = ["tests/integration/test_vectors.py::test_vector"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+w.x != cursor_x or w.y != cursor_y or not'''
+new = '''
+w.x != cursor_x or not'''
+
+[[fault]]
+id = "W17"
+promise = "text kept"
+what = "word wrap drops the spaces a text starts with"
+caught_by = ["tests/integration/test_vectors.py::test_vector"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+        if (line or not lines) and line_w'''
+new = '''
+        if line and line_w'''
+
+[[fault]]
+id = "V1"
+promise = "selection in view"
+what = "data_explorer keeps the old window after new data"
+caught_by = ["tests/property/test_windows.py::test_the_selection_is_on_screen_and_what_is_hidden_is_counted"]
+[[fault.edits]]
+file = "views/components/_data_explorer.py"
+old = '''
+state.viewport.with_visible(height).with_content(n), cursor_index
+'''
+new = '''
+state.viewport.with_visible(height).with_content(n), 0
+'''
+
+[[fault]]
+id = "V2"
+promise = "selection in view"
+what = "text input does not scroll back to the cursor"
+caught_by = ["tests/property/test_text_input.py::test_the_cursor_is_in_the_field_between_what_is_before_and_after_it"]
+[[fault.edits]]
+file = "views/components/_text_input.py"
+old = '''
+min(bisect_left(starts, state.scroll_offset), cursor)'''
+new = '''
+bisect_left(starts, state.scroll_offset)'''
+
+[[fault]]
+id = "V3"
+promise = "selection in view"
+what = "the cursor inside a character is not drawn"
+caught_by = ["tests/property/test_text_input.py::test_the_cursor_is_in_the_field_between_what_is_before_and_after_it"]
+[[fault.edits]]
+file = "views/components/_text_input.py"
+old = '''
+cursor = bisect_left(starts, state.cursor)'''
+new = '''
+cursor = starts.index(state.cursor) if state.cursor in starts else -1'''
+
+[[fault]]
+id = "V4"
+promise = "selection in view"
+what = "content that shrinks leaves the viewport past its end"
+caught_by = ["tests/property/test_windows.py::test_a_viewport_never_leaves_its_content"]
+[[fault.edits]]
+file = "viewport.py"
+old = '''
+        new = replace(self, content=content)
+        return replace(new, offset=new._clamp(new.offset))'''
+new = '''
+        return replace(self, content=content)'''
+
+[[fault]]
+id = "V5"
+promise = "selection in view"
+what = "a wrapping cursor stops at the last item"
+caught_by = ["tests/property/test_windows.py::test_a_cursor_is_on_an_item_or_at_zero"]
+[[fault.edits]]
+file = "cursor.py"
+old = '''
+            index %= count'''
+new = '''
+            index = max(0, min(index, count - 1))'''
+
+[[fault]]
+id = "V6"
+promise = "omission evidence"
+what = "data_explorer cuts a wide row silently"
+caught_by = ["tests/property/test_windows.py::test_an_explorer_row_is_whole_or_marked_as_cut"]
+[[fault.edits]]
+file = "views/components/_data_explorer.py"
+old = '''
+truncate_ellipsis(" ".join(line_text.splitlines()), width)'''
+new = '''
+" ".join(line_text.splitlines())'''
+
+[[fault]]
+id = "V7"
+promise = "omission evidence"
+what = "the evidence arrows point the wrong way"
+caught_by = ["tests/property/test_windows.py::test_the_selection_is_on_screen_and_what_is_hidden_is_counted"]
+[[fault.edits]]
+file = "views/_frame.py"
+old = '''
+        direction = icons.scroll_down
+'''
+new = '''
+        direction = icons.scroll_up
+'''
+
+[[fault]]
+id = "V8"
+promise = "omission evidence"
+what = "a tree counts one node too many as hidden"
+caught_by = ["tests/property/test_lenses.py::test_a_tree_counts_the_nodes_its_width_has_no_room_for"]
+[[fault.edits]]
+file = "views/lens/tree.py"
+old = '''
+label=f"{count} {noun} hidden"'''
+new = '''
+label=f"{count + 1} {noun} hidden"'''
+
+[[fault]]
+id = "V9"
+promise = "omission evidence"
+what = "an object in a list is cut to ten characters silently"
+caught_by = ["tests/property/test_lenses.py::test_a_value_in_its_containers_row_is_short_but_still_itself"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+return truncate_ellipsis(" ".join(text_of(item).splitlines()), 10)'''
+new = '''
+return text_of(item)[:10]'''
+
+[[fault]]
+id = "V10"
+promise = "omission evidence"
+what = "a list past the item limit counts one too few"
+caught_by = ["tests/property/test_lenses.py::test_items_past_the_limit_are_counted"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+    truncated = len(lst) - max_items if len(lst) > max_items else 0'''
+new = '''
+    truncated = len(lst) - max_items - 1 if len(lst) > max_items else 0'''
+
+[[fault]]
+id = "V11"
+promise = "omission evidence"
+what = "the counts of a timeline are cut silently"
+caught_by = ["tests/property/test_records.py::test_the_first_zoom_counts_the_records_or_marks_the_cut"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+truncate_count(", ".join(parts), width)'''
+new = '''
+", ".join(parts)'''
+
+[[fault]]
+id = "V12"
+promise = "omission evidence"
+what = "a map shows the oldest record of a group, not the latest"
+caught_by = ["tests/property/test_records.py::test_a_map_counts_each_group_and_shows_its_latest_or_all"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+sub_records[-1]'''
+new = '''
+sub_records[0]'''
+
+[[fault]]
+id = "V13"
+promise = "omission evidence"
+what = "a long series is sampled by position, so a spike is lost"
+caught_by = ["tests/property/test_gauges.py::test_one_odd_value_survives_however_long_the_series"]
+[[fault.edits]]
+file = "_sparkline_core.py"
+old = '''
+key=lambda v: abs(v - mean) if isfinite(v) else inf,'''
+new = '''
+key=lambda v: 0,'''
+
+[[fault]]
+id = "V14"
+promise = "depth adds"
+what = "at the third zoom a definition loses its detail"
+caught_by = ["tests/property/test_documents.py::test_how_each_node_is_laid_out"]
+[[fault.edits]]
+file = "core/doc.py"
+old = '''
+show_detail = eff >= 2'''
+new = '''
+show_detail = eff >= 3'''
+
+[[fault]]
+id = "V15"
+promise = "depth adds"
+what = "a hidden tag is shown"
+caught_by = ["tests/property/test_documents.py::test_a_document_shows_what_was_asked_for_and_links_only_its_links"]
+[[fault.edits]]
+file = "core/doc.py"
+old = '''
+if node.tag is not None and not fidelity.shows(node.tag):'''
+new = '''
+if False:'''
+
+[[fault]]
+id = "V16"
+promise = "values as given"
+what = "bars of negative values grow from the lowest value, not from zero"
+caught_by = ["tests/property/test_gauges.py::test_a_bar_is_as_long_as_its_value_on_one_scale_from_zero"]
+[[fault.edits]]
+file = "views/lens/chart.py"
+old = '''
+zero = round(fraction(0.0, lo, hi) * bar_width)'''
+new = '''
+zero = 0'''
+
+[[fault]]
+id = "V17"
+promise = "values as given"
+what = "the meter judges the first sample, not the last"
+caught_by = ["tests/property/test_gauges.py::test_the_meter_keeps_its_width_and_judges_the_last_sample"]
+[[fault.edits]]
+file = "views/components/_meter.py"
+old = '''
+cost = samples_ms[-1]'''
+new = '''
+cost = samples_ms[0]'''
+
+[[fault]]
+id = "V18"
+promise = "values as given"
+what = "a collapsed stack that ends in a caller replaces its cost"
+caught_by = ["tests/property/test_profile.py::test_every_sample_is_counted_in_each_of_its_callers"]
+[[fault.edits]]
+file = "views/_profile.py"
+old = '''
+node[leaf]["[self]"] = node[leaf].get("[self]", 0) + count'''
+new = '''
+node[leaf]["[self]"] = count'''
+
+[[fault]]
+id = "V19"
+promise = "values as given"
+what = "a threshold excludes its own floor"
+caught_by = ["tests/property/test_vocabulary.py::test_an_ordered_vocabulary_compares_in_the_order_declared"]
+[[fault.edits]]
+file = "vocabulary.py"
+old = '''
+if value >= floor and'''
+new = '''
+if value > floor and'''
+
+[[fault]]
+id = "V20"
+promise = "values as given"
+what = "a theme cannot change a role of the application"
+caught_by = ["tests/property/test_vocabulary.py::test_a_value_has_the_style_of_its_role_and_a_theme_can_change_it"]
+[[fault.edits]]
+file = "vocabulary.py"
+old = '''
+    if role_name in overrides:'''
+new = '''
+    if False:'''
+
+[[fault]]
+id = "V21"
+promise = "values as given"
+what = "a rail keeps its full weight below the first row"
+caught_by = ["tests/property/test_records.py::test_a_rail_is_lighter_below_its_first_row"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+cont_ch = _GUTTER_STEP.get(ch, ch)'''
+new = '''
+cont_ch = ch'''
+
+[[fault]]
+id = "V22"
+promise = "hostile values"
+what = "a value whose __str__ raises stops the render"
+caught_by = ["tests/property/test_hostile_values.py::test_any_value_renders_the_same_twice_at_the_width_asked"]
+[[fault.edits]]
+file = "views/lens/_records.py"
+old = '''
+    except Exception:
+        return "<unrepresentable>"'''
+new = '''
+    except OSError:
+        return "<unrepresentable>"'''
+
+[[fault]]
+id = "V23"
+promise = "hostile values"
+what = "a list that holds itself is followed to the depth limit"
+caught_by = ["tests/property/test_lenses.py::test_a_deep_or_cyclic_value_ends_in_a_mark"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+        return _muted_marker(_CYCLE_MARKER, width)'''
+new = '''
+        pass'''
+
+[[fault]]
+id = "V24"
+promise = "hostile values"
+what = "a huge integer stops a chart"
+caught_by = ["tests/property/test_hostile_values.py::test_any_value_renders_the_same_twice_at_the_width_asked"]
+[[fault.edits]]
+file = "views/lens/chart.py"
+old = '''
+except OverflowError:'''
+new = '''
+except ValueError:'''
+
+[[fault]]
+id = "V25"
+promise = "traceback"
+what = "a secret local is shown"
+caught_by = ["tests/property/test_traceback.py::test_a_secret_is_never_shown_and_other_locals_are_at_the_last_zoom"]
+[[fault.edits]]
+file = "views/_traceback.py"
+old = '''
+if redact is not None and redact(name):'''
+new = '''
+if False:'''
+
+[[fault]]
+id = "V26"
+promise = "traceback"
+what = "the caret counts characters, not columns"
+caught_by = ["tests/property/test_traceback.py::test_the_caret_is_under_the_failing_code"]
+[[fault.edits]]
+file = "views/_traceback.py"
+old = '''
+    offset = display_width(line[:start])'''
+new = '''
+    offset = start'''
+
+[[fault]]
+id = "V27"
+promise = "traceback"
+what = "a suppressed context is shown"
+caught_by = ["tests/property/test_traceback.py::test_every_exception_in_the_chain_is_named_once_per_place"]
+[[fault.edits]]
+file = "views/_traceback.py"
+old = '''
+if exc.__context__ is not None and not exc.__suppress_context__'''
+new = '''
+if exc.__context__ is not None'''
+
+[[fault]]
+id = "V28"
+promise = "traceback"
+what = "folded frames are counted one short"
+caught_by = ["tests/property/test_traceback.py::test_folded_frames_are_counted"]
+[[fault.edits]]
+file = "views/_traceback.py"
+old = '''
+            n = j - i
+'''
+new = '''
+            n = j - i - 1
+'''
+
+[[fault]]
+id = "G1"
+promise = "whole characters"
+what = "writing over the right half of a wide character leaves the left"
+caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+            cells[first - 1] = blank_cell(cells[first - 1].style)'''
+new = '''
+            pass'''
+
+[[fault]]
+id = "G2"
+promise = "whole characters"
+what = "writing over the left half of a wide character leaves the right"
+caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+            cells[end] = blank_cell(cells[end].style)'''
+new = '''
+            pass'''
+
+[[fault]]
+id = "G3"
+promise = "whole characters"
+what = "the blank left of a wide character has no style"
+caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+            cells[end] = blank_cell(cells[end].style)'''
+new = '''
+            cells[end] = EMPTY_CELL'''
+
+[[fault]]
+id = "G4"
+promise = "whole characters"
+what = "text that ends in half a wide character at the edge leaves what was under it"
+caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+        room = clip[2] - x + 1'''
+new = '''
+        room = clip[2] - x'''
+
+[[fault]]
+id = "G5"
+promise = "whole characters"
+what = "filling with a wide character leaves an odd column as it was"
+caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+    return cells * (columns // len(cells)) + [blank_cell(style)] * (columns % len(cells))'''
+new = '''
+    return cells * (columns // len(cells))'''
+
+[[fault]]
+id = "G6"
+promise = "whole characters"
+what = "a bar of wide glyphs is laid out by count, not by columns"
+caught_by = ["tests/property/test_component_width.py::test_a_bar_of_wide_glyphs_is_as_wide_and_holds_only_whole_ones"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+    return cells * (columns // len(cells)) + [blank_cell(style)] * (columns % len(cells))'''
+new = '''
+    return cells * columns'''
+
+[[fault]]
+id = "G7"
+promise = "whole characters"
+what = "Block() accepts half of a wide character"
+caught_by = ["tests/property/test_block.py::test_a_row_holds_whole_characters_and_reads_as_them"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+            check_row(row, row_refs)'''
+new = '''
+            pass'''
+
+[[fault]]
+id = "G8"
+promise = "whole characters"
+what = "the halves of a wide character may have different refs"
+caught_by = ["tests/property/test_block.py::test_a_row_holds_whole_characters_and_reads_as_them"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+            if refs is not None and refs[x] != refs[x - 1]:'''
+new = '''
+            if False:'''
+
+[[fault]]
+id = "G9"
+promise = "whole characters"
+what = "a border takes a glyph two columns wide"
+caught_by = ["tests/property/test_compose.py::test_a_border_two_columns_wide_is_refused"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+        if part != "crossing" and display_width(char) != 1:'''
+new = '''
+        if False:'''
+
+[[fault]]
+id = "G10"
+promise = "whole characters"
+what = "a Block pickled with a space for a right half stays malformed"
+caught_by = ["tests/unit/test_ref_naming_aliases.py::test_an_old_pickle_loads_whole_characters"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+pairs = [paired(row, lane) for'''
+new = '''
+pairs = [(row, lane) for'''
+
+[[fault]]
+id = "G11"
+promise = "whole characters"
+what = "a cell may hold two characters, or none"
+caught_by = ["tests/property/test_cell_invariants.py::test_a_cell_holds_one_character_that_takes_a_column_or_a_right_half"]
+[[fault.edits]]
+file = "core/cell.py"
+old = '''
+        if len(found) != 1:'''
+new = '''
+        if not found:'''
+
+[[fault]]
+id = "G12"
+promise = "control characters"
+what = "DEL and the C1 controls get into a cell"
+caught_by = ["tests/property/test_cell_invariants.py::test_a_control_character_becomes_a_space_and_nothing_else_changes"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f]")'''
+new = '''
+_CONTROLS = re.compile(r"[\x00-\x1f]")'''
+
+[[fault]]
+id = "G13"
+promise = "control characters"
+what = "the last C1 control gets into a cell"
+caught_by = ["tests/property/test_cell_invariants.py::test_a_control_character_becomes_a_space_and_nothing_else_changes"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f]")'''
+new = '''
+_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9e]")'''
+
+[[fault]]
+id = "G14"
+promise = "control characters"
+what = "a tab gets into a cell"
+caught_by = ["tests/property/test_cell_invariants.py::test_a_control_character_becomes_a_space_and_nothing_else_changes"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f]")'''
+new = '''
+_CONTROLS = re.compile(r"[\x00-\x08\x0a-\x1f\x7f-\x9f]")'''
+
+[[fault]]
+id = "L22"
+promise = "table_lens contract"
+what = "an explicit Column's alignment is overridden"
+caught_by = ["tests/property/test_table_lens.py::test_given_columns_are_used_as_they_are"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+        derived = columns
+'''
+new = '''
+        derived = [Column(c.header, c.width, ellipsis=c.ellipsis) for c in columns]
+'''
+
+[[fault]]
+id = "W18"
+promise = "exact width"
+what = "an indent that is dropped leaves a blank row"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+        if line:
+            # Word does not fit'''
+new = '''
+        if line or (pending and not lines):
+            # Word does not fit'''
+
+[[fault]]
+id = "W19"
+promise = "control characters"
+what = "a tab does not end a word"
+caught_by = ["tests/integration/test_vectors.py::test_vector"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+re.compile(r"([ \x00-\x1f\x7f-\x9f]+)")'''
+new = '''
+re.compile(r"( +)")'''
+
+[[fault]]
+id = "G15"
+promise = "whole characters"
+what = "a scroll fills with half a character"
+caught_by = ["tests/property/test_buffer.py::test_half_a_character_is_refused_wherever_it_is_put"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+        check_row((fill,))
+'''
+new = '''
+'''
+
+[[fault]]
+id = "G16"
+promise = "whole characters"
+what = "half a character can be put by itself"
+caught_by = ["tests/property/test_buffer.py::test_half_a_character_is_refused_wherever_it_is_put"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+    if not char:
+        raise'''
+new = '''
+    if False:
+        raise'''
+
+[[fault]]
+id = "G17"
+promise = "whole characters"
+what = "an old pickle keeps a wide character with no right half"
+caught_by = ["tests/unit/test_ref_naming_aliases.py::test_an_old_pickle_loads_whole_characters"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+                cells[x] = blank_cell(cell.style)
+    return tuple(cells)'''
+new = '''
+                pass
+    return tuple(cells)'''
+
+[[fault]]
+id = "G18"
+promise = "whole characters"
+what = "the halves of a character from an old pickle have different refs"
+caught_by = ["tests/unit/test_ref_naming_aliases.py::test_an_old_pickle_loads_whole_characters"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+                    lane[x + 1] = lane[x]
+'''
+new = '''
+                    pass
+'''
+
+[[fault]]
+id = "G19"
+promise = "whole characters"
+what = "an old buffer's rows are paired as one"
+caught_by = ["tests/unit/test_ref_naming_aliases.py::test_an_old_pickle_loads_whole_characters"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+        for i in range(0, len(cells), w or 1):
+            row, lane = paired(cells[i : i + w], refs and refs[i : i + w])'''
+new = '''
+        for i in range(0, 1):
+            row, lane = paired(cells, refs)'''
+
+[[fault]]
+id = "G20"
+promise = "cost"
+what = "every style ever used is kept"
+caught_by = ["tests/property/test_buffer.py::test_styles_that_never_come_back_are_not_kept"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+            _style_cell_maps.clear()'''
+new = '''
+            pass'''
+
+[[fault]]
+id = "G21"
+promise = "exact width"
+what = "border checks its sides and not its corners"
+caught_by = ["tests/property/test_compose.py::test_a_border_two_columns_wide_is_refused"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+if part != "crossing" and'''
+new = '''
+if part in ("horizontal", "vertical") and'''
+
+[[fault]]
+id = "G22"
+promise = "exact width"
+what = "border refuses a glyph it does not draw"
+caught_by = ["tests/property/test_compose.py::test_a_border_two_columns_wide_is_refused"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+if part != "crossing" and display_width'''
+new = '''
+if display_width'''
+
+[[fault]]
+id = "G23"
+promise = "composition"
+what = "a list marker is drawn in another style"
+caught_by = ["tests/property/test_documents.py::test_how_each_node_is_laid_out"]
+[[fault.edits]]
+file = "core/doc.py"
+old = '''
+    style = row[0].style if row else Style()'''
+new = '''
+    style = Style(bold=True)'''
+
+[[fault]]
+id = "G24"
+promise = "exact width"
+what = "a text field with no columns draws a cursor"
+caught_by = ["tests/property/test_text_input.py::test_a_field_with_no_columns_shows_nothing_and_no_cursor"]
+[[fault.edits]]
+file = "views/components/_text_input.py"
+old = '''
+i == cursor and len(cells) < width:'''
+new = '''
+i == cursor:'''
+
+[[fault]]
+id = "CL1"
+promise = "characters"
+what = "the writer trusts the cursor after a character of several code points"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+plain = len(char) == 1 and stands_alone(char)'''
+new = '''
+plain = True'''
+
+[[fault]]
+id = "CL2"
+promise = "characters"
+what = "the writer draws a character right after one it can join"
+caught_by = ["tests/property/test_screen.py::test_what_joins_its_neighbors_is_placed_by_itself"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+ or not (plain or stands_alone(char[0])):'''
+new = '''
+:'''
+
+[[fault]]
+id = "CL3"
+promise = "characters"
+what = "a character wider than two columns is kept whole"
+caught_by = ["tests/property/test_clusters.py::test_characters_are_the_text_without_what_is_never_shown"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+(cluster,) if _columns(cluster) <= 2 else _apart(cluster)'''
+new = '''
+(cluster,)'''
+
+[[fault]]
+id = "CL4"
+promise = "characters"
+what = "a cluster with no column is lost, not joined to the one before"
+caught_by = ["tests/property/test_clusters.py::test_characters_are_the_text_without_what_is_never_shown"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+        if out and not _columns(grapheme):'''
+new = '''
+        if False:'''
+
+[[fault]]
+id = "CL5"
+promise = "characters"
+what = "a skin tone is shown"
+caught_by = ["tests/property/test_clusters.py::test_what_text_is_divided_into"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+ or 0x1F3FB <= code <= 0x1F3FF:'''
+new = '''
+:'''
+
+[[fault]]
+id = "CL6"
+promise = "characters"
+what = "a variation selector is shown"
+caught_by = ["tests/property/test_clusters.py::test_characters_are_the_text_without_what_is_never_shown"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+0xFE00 <= code <= 0xFE0F or '''
+new = '''
+'''
+
+[[fault]]
+id = "CL7"
+promise = "characters"
+what = "an order to reverse the text is shown"
+caught_by = ["tests/property/test_clusters.py::test_what_text_is_divided_into"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+category(ch) in ("Cf", "Zl", "Zp")'''
+new = '''
+category(ch) in ("Zl", "Zp")'''
+
+[[fault]]
+id = "K8"
+promise = "characters"
+what = "format characters that take a column are left out"
+caught_by = ["tests/property/test_clusters.py::test_characters_are_the_text_without_what_is_never_shown"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+"Zp") and wcwidth(ch) <= 0'''
+new = '''
+"Zp")'''
+
+[[fault]]
+id = "K9"
+promise = "characters"
+what = "an accent that starts a span is dropped"
+caught_by = ["tests/property/test_text.py::test_a_cut_line_is_its_longest_start_that_fits"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+    if len(runs) < 2 or all([text.isascii() for text, _, _ in runs]):
+        return runs
+'''
+new = '''
+    return runs
+'''
+
+[[fault]]
+id = "K10"
+promise = "characters"
+what = "a space with a mark on it is taken for a place to break"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+key=" ".__eq__'''
+new = '''
+key=lambda char: char[0] == " "'''
+
+[[fault]]
+id = "K11"
+promise = "characters"
+what = "a mark is not composed into its letter"
+caught_by = ["tests/property/test_clusters.py::test_what_text_is_divided_into"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+len(composed := normalize("NFC", part)) < len(part)'''
+new = '''
+len(composed := normalize("NFD", part)) < len(part)'''
+
+[[fault]]
+id = "K12"
+promise = "characters"
+what = "what a character is made of is split over two spans"
+caught_by = ["tests/property/test_clusters.py::test_a_character_is_whole_in_the_text_it_starts_in"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+        while start >= ends[at]:'''
+new = '''
+        while start > ends[at]:'''
+
+[[fault]]
+id = "K13"
+promise = "cost"
+what = "every cluster ever drawn is kept"
+caught_by = ["tests/property/test_buffer.py::test_characters_made_of_marks_are_not_all_kept"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+        if len(cells) < _CHARS_KEPT:
+            cells[char] = cell'''
+new = '''
+        cells[char] = cell'''
+
+[[fault]]
+id = "K14"
+promise = "control characters"
+what = "a prompt prints an order to reverse the text"
+caught_by = ["tests/integration/test_prompt_answers.py::test_a_prompt_prints_what_cells_would_show"]
+[[fault.edits]]
+file = "cli/_prompt_line.py"
+old = '''
+    texts = shown([span.text for span in spans])'''
+new = '''
+    texts = [span.text for span in spans]'''
+
+[[fault]]
+id = "CU1"
+promise = "omission evidence"
+what = "the marker has the style of the text before it"
+caught_by = ["tests/integration/test_vectors.py::test_vector"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+row[room].style'''
+new = '''
+row[max(room - 1, 0)].style'''
+
+[[fault]]
+id = "CU2"
+promise = "omission evidence"
+what = "the marker does not carry the link of what it hides"
+caught_by = ["tests/integration/test_vectors.py::test_vector"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+*[refs[room]] * rest]'''
+new = '''
+*[None] * rest]'''
+
+[[fault]]
+id = "CU3"
+promise = "omission evidence"
+what = "text with room for one column shows a letter and no marker"
+caught_by = ["tests/property/test_text.py::test_measuring_finds_the_longest_start_that_fits"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+    if fits(text, max_width):
+        return text
+    marker'''
+new = '''
+    if fits(text, max_width) or max_width == 1:
+        return truncate(text, max_width)
+    marker'''
+
+[[fault]]
+id = "CU4"
+promise = "omission evidence"
+what = "a marker that does not fit sticks out"
+caught_by = ["tests/property/test_compose.py::test_truncating_keeps_the_start_and_marks_the_cut"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+cells_from_text(marker, hidden, max_width=rest)'''
+new = '''
+cells_from_text(marker, hidden)'''
+
+[[fault]]
+id = "CU5"
+promise = "exact width"
+what = "the column a cut character leaves is padding"
+caught_by = ["tests/property/test_text.py::test_a_cut_line_is_its_longest_start_that_fits"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+            cells, refs = list(cut_row(cells, 0, width)), refs and refs[:width]
+'''
+new = '''
+            cells, refs = _cells_from_runs(runs, max_width=width)
+'''
+
+[[fault]]
+id = "CU6"
+promise = "omission evidence"
+what = "the number in a marker is cut to another number"
+caught_by = ["tests/property/test_text.py::test_a_marker_is_cut_after_a_whole_word"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+while display_width(text) > max_width and " " in text:'''
+new = '''
+while False:'''
+
+[[fault]]
+id = "CU7"
+promise = "omission evidence"
+what = "the footer of a long list counts too few"
+caught_by = ["tests/property/test_lenses.py::test_a_count_of_what_is_left_out_is_never_cut"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+text = marker if width is None else fit_marker(marker, width)'''
+new = '''
+text = marker'''
+
+[[fault]]
+id = "CU8"
+promise = "omission evidence"
+what = "a row of pairs ends in half a count"
+caught_by = ["tests/property/test_lenses.py::test_a_count_of_what_is_left_out_is_never_cut"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+    if not more:
+        return truncate_ellipsis(text, width)
+'''
+new = '''
+    if more:
+        return truncate(text + more, width)
+'''
+
+[[fault]]
+id = "M9"
+promise = "omission evidence"
+what = "a table cell cut at its start marks the wrong end"
+caught_by = ["tests/property/test_text.py::test_either_end_of_a_line_can_be_kept"]
+[[fault.edits]]
+file = "views/components/_line_ellipsis.py"
+old = '''
+if side is EllipsisSide.END else (*marked, *kept.spans)'''
+new = '''
+if True else (*marked, *kept.spans)'''
+
+[[fault]]
+id = "M10"
+promise = "omission evidence"
+what = "what a line budget leaves out leaves no mark in a narrow row"
+caught_by = ["tests/property/test_lenses.py::test_what_a_budget_leaves_out_leaves_a_mark_at_any_width"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+truncate_ellipsis(f"{text} {current_icons().ellipsis}", width)'''
+new = '''
+truncate_ellipsis(text, width)'''
+
+[[fault]]
+id = "M11"
+promise = "omission evidence"
+what = "the count of a set is cut to a smaller one"
+caught_by = ["tests/property/test_lenses.py::test_what_a_budget_leaves_out_leaves_a_mark_at_any_width"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+counted_items(tags, " ", width) or truncate_count(f"set[{len(s)}]", width)'''
+new = '''
+counted_items(tags, " ", width) or f"set[{len(s)}]"'''
+
+[[fault]]
+id = "M12"
+promise = "omission evidence"
+what = "the count of labels is cut to a smaller one"
+caught_by = ["tests/property/test_lenses.py::test_labels_that_do_not_fit_are_counted_and_the_count_is_whole_or_marked"]
+[[fault.edits]]
+file = "views/lens/chart.py"
+old = '''
+truncate_count(count, width)'''
+new = '''
+count'''
+
+[[fault]]
+id = "M13"
+promise = "values as given"
+what = "a text budget cuts a number"
+caught_by = ["tests/property/test_lenses.py::test_a_text_budget_is_for_text"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+min(width, max_str) if isinstance(value, str) else width'''
+new = '''
+min(width, max_str)'''
+
+[[fault]]
+id = "M14"
+promise = "omission evidence"
+what = "a line that fits is marked as cut"
+caught_by = ["tests/property/test_text.py::test_either_end_of_a_line_can_be_kept"]
+[[fault.edits]]
+file = "views/components/_line_ellipsis.py"
+old = '''
+    if fits(text, max_width):
+        return line
+'''
+new = '''
+    if fits(text, max_width) and marker:
+        return line
+'''
+
+[[fault]]
+id = "G26"
+promise = "whole characters"
+what = "an old pickle keeps a right half with nothing before it"
+caught_by = ["tests/unit/test_ref_naming_aliases.py::test_an_old_pickle_loads_whole_characters"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+            if not owed:'''
+new = '''
+            if False:'''
+
+[[fault]]
+id = "CL15"
+promise = "characters"
+what = "what a flag was drawn over is not sent again"
+caught_by = ["tests/property/test_screen.py::test_what_a_character_could_be_drawn_over_is_sent_again"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+                covered = max(covered, min(i + reach(cell.char), i - i % width + width))'''
+new = '''
+                pass'''
+
+[[fault]]
+id = "CL16"
+promise = "characters"
+what = "a flag in the corner can scroll the screen"
+caught_by = ["tests/property/test_screen.py::test_what_a_character_could_be_drawn_over_is_sent_again"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+            parts.append("\x1b[?7l")'''
+new = '''
+            pass'''
+
+[[fault]]
+id = "CL17"
+promise = "characters"
+what = "half of a flag is counted as one column"
+caught_by = ["tests/property/test_screen.py::test_what_a_character_could_be_drawn_over_is_sent_again"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+            columns += 2
+        elif'''
+new = '''
+            columns += 1
+        elif'''
+
+[[fault]]
+id = "CL18"
+promise = "terminal restore"
+what = "a full row no longer wraps after a frame with a flag"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+            parts.append("\x1b[?7h")'''
+new = '''
+            pass'''
+
+[[fault]]
+id = "CL8"
+promise = "characters"
+what = "the darkest skin tone is shown"
+caught_by = ["tests/property/test_clusters.py::test_nothing_that_is_never_shown_gets_a_cell"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+code <= 0x1F3FF'''
+new = '''
+code <= 0x1F3FE'''
+
+[[fault]]
+id = "CL9"
+promise = "characters"
+what = "a paragraph separator gets into a cell"
+caught_by = ["tests/property/test_clusters.py::test_nothing_that_is_never_shown_gets_a_cell"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+"Zl", "Zp")'''
+new = '''
+"Zl")'''
+
+[[fault]]
+id = "CL10"
+promise = "characters"
+what = "half of a surrogate pair gets into a cell"
+caught_by = ["tests/property/test_clusters.py::test_nothing_that_is_never_shown_gets_a_cell"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+                ch = "\ufffd"
+'''
+new = '''
+                pass
+'''
+
+[[fault]]
+id = "CL11"
+promise = "characters"
+what = "a piece of a wide cluster is two characters by itself"
+caught_by = ["tests/property/test_clusters.py::test_text_divided_again_is_the_same"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+ or len(_joined(piece + letter)) > 1'''
+new = '''
+'''
+
+[[fault]]
+id = "CL12"
+promise = "cost"
+what = "cutting a long line reads all of it"
+caught_by = ["tests/property/test_cost.py::test_a_cut_costs_what_is_shown"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+size = len(text) if max_width is None else 4 * max(max_width, 0) + 16'''
+new = '''
+size = len(text)'''
+
+[[fault]]
+id = "CL13"
+promise = "characters"
+what = "the last character before a cut loses its marks"
+caught_by = ["tests/property/test_clusters.py::test_a_part_of_the_list_is_its_start"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+            return found[:whole]
+'''
+new = '''
+            return found
+'''
+
+[[fault]]
+id = "CL14"
+promise = "characters"
+what = "the writer trusts the cursor after a character that joins the next"
+caught_by = ["tests/property/test_screen.py::test_what_joins_its_neighbors_is_placed_by_itself"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+plain = len(char) == 1 and stands_alone(char)'''
+new = '''
+plain = len(char) == 1'''
+
+[[fault]]
+id = "CU9"
+promise = "exact width"
+what = "the marker is measured in code points"
+caught_by = ["tests/property/test_text.py::test_measuring_finds_the_longest_start_that_fits"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+truncate(text, max_width - display_width(marker)) + marker'''
+new = '''
+truncate(text, max_width - len(marker)) + marker'''
+
+[[fault]]
+id = "CU10"
+promise = "exact width"
+what = "a cut line is a column short beside a wide character"
+caught_by = ["tests/property/test_text.py::test_either_end_of_a_line_can_be_kept"]
+[[fault.edits]]
+file = "views/components/_line_ellipsis.py"
+old = '''
+spare = " " * (max_width - display_width(marker) - kept.width)'''
+new = '''
+spare = ""'''
+
+[[fault]]
+id = "CU11"
+promise = "omission evidence"
+what = "the count of a set is cut to a smaller one with a mark after it"
+caught_by = ["tests/property/test_lenses.py::test_what_a_budget_leaves_out_leaves_a_mark_at_any_width"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+    if text[len(kept) : len(kept) + 1].isdigit():'''
+new = '''
+    if False:'''
+
+[[fault]]
+id = "CU12"
+promise = "omission evidence"
+what = "the mark after the items of a list gives way to them"
+caught_by = ["tests/property/test_lenses.py::test_the_items_of_a_list_are_whole_or_marked"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+    for n in range(len(items) - 1, 0, -1):'''
+new = '''
+    for n in range(len(items), 0, -1):
+        width += 1'''
+
+[[fault]]
+id = "CU13"
+promise = "omission evidence"
+what = "a group's count is cut to a smaller one"
+caught_by = ["tests/property/test_lenses.py::test_a_count_is_whole_or_left_out"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+truncate_count(f"{name} ({count})", width)'''
+new = '''
+truncate_ellipsis(f"{name} ({count})", width)'''
+
+[[fault]]
+id = "CU14"
+promise = "omission evidence"
+what = "a tree node's count is cut to a smaller one"
+caught_by = ["tests/property/test_lenses.py::test_a_count_is_whole_or_left_out"]
+[[fault.edits]]
+file = "views/lens/tree.py"
+old = '''
+truncate_count(f"{text} [{len(grandchildren)}]", content_width)'''
+new = '''
+f"{text} [{len(grandchildren)}]"'''
+
+[[fault]]
+id = "CU15"
+promise = "omission evidence"
+what = "the count of folded frames is cut to a smaller one"
+caught_by = ["tests/property/test_lenses.py::test_a_count_is_whole_or_left_out"]
+[[fault.edits]]
+file = "views/_traceback.py"
+old = '''
+label = truncate_count(label, inner)'''
+new = '''
+pass'''
+
+[[fault]]
+id = "CU16"
+promise = "omission evidence"
+what = "a list says it has fewer items than it does"
+caught_by = ["tests/property/test_lenses.py::test_a_count_is_whole_or_left_out"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+truncate_count(f"{label}[{len(lst)}]", width)'''
+new = '''
+f"{label}[{len(lst)}]"'''
+
+[[fault]]
+id = "CU17"
+promise = "omission evidence"
+what = "a table says it has fewer rows than it does"
+caught_by = ["tests/property/test_lenses.py::test_a_count_is_whole_or_left_out"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+Block.text(truncate_count(text, width), Style(), width=width)'''
+new = '''
+Block.text(text, Style(), width=width)'''

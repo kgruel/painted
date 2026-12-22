@@ -50,7 +50,7 @@ class Fill:
 
 # A column's width is a track-sizing function over the available budget:
 #   int   — a fixed number of display columns
-#   AUTO  — the column's natural content width
+#   AUTO  — the column's natural content width, read from every row on every frame
 #   Fill  — a flex share of whatever budget remains after fixed/AUTO columns
 ColumnWidth = int | _Auto | Fill
 
@@ -185,14 +185,13 @@ def _pad_line(
     When ``ellipsis`` is set, an over-wide line is truncated with a ``…`` marker
     on ``ellipsis_side``; otherwise it is cut on the right with no marker.
     """
-    current = line.width
-    if current > target_width:
+    if line.width > target_width:
         if ellipsis:
-            return ellipsize_line(line, target_width, ellipsis_side, style)
-        return line.truncate(target_width)
-    if current == target_width:
+            return ellipsize_line(line, target_width, ellipsis_side)
+        return ellipsize_line(line, target_width, EllipsisSide.END, marker="")
+    padding = target_width - line.width
+    if padding == 0:
         return line
-    padding = target_width - current
     if align == Align.START:
         return Line(spans=line.spans + (Span(" " * padding, style),), style=line.style)
     elif align == Align.END:
@@ -241,13 +240,20 @@ def resolve_column_widths(
     if n == 0:
         return []
 
-    # 1. Natural content width per column: widest of header and any cell.
+    # 1. Natural content width: widest of header and any cell, for the columns that use
+    # it. It reads every row, so a table of columns that don't costs only its window.
+    stretches = available is not None and overflow is Overflow.CLIP
+    sized = [
+        i
+        for i, col in enumerate(columns)
+        if isinstance(col.width, _Auto) or (isinstance(col.width, Fill) and not stretches)
+    ]
     natural = [col.header.width for col in columns]
-    for row in rows:
-        for i in range(min(len(row), n)):
-            w = row[i].width
-            if w > natural[i]:
-                natural[i] = w
+    if sized:
+        for row in rows:
+            for i in sized:
+                if i < len(row) and (w := row[i].width) > natural[i]:
+                    natural[i] = w
 
     def clamp(value: int, col: Column) -> int:
         if col.min_width is not None and value < col.min_width:
@@ -278,41 +284,14 @@ def resolve_column_widths(
     sep_total = sep_width * (n - 1)
 
     if overflow == Overflow.FIT:
-        # Fit-to-content: Fill columns sit at natural width and only *shrink*
-        # (never stretch) when the table is over budget. If they can't shrink
-        # enough, the table overflows rather than clipping — table() honors that.
+        # Fill columns sit at their content and shrink only when the table is over
+        # budget: then they share it as below, none wider than its content. If even
+        # their floors don't fit, table() lets the table overflow and drops nothing.
         for i in fill_idx:
             widths[i] = clamp(natural[i], columns[i])
         natural_total = sum(widths) + sep_total
         if natural_total <= available or not fill_idx:
             return widths
-
-        nonfill_total = sum(widths[i] for i in range(n) if i not in fills) + sep_total
-        leftover = available - nonfill_total  # combined width for all Fill columns
-        # Floor at the explicit min_width (0 when unset), matching the CLIP path
-        # below — an explicit ``min_width=0`` must mean 0 in both modes, not get
-        # silently clamped up to 1 under FIT.
-        floors = {i: (columns[i].min_width or 0) for i in fill_idx}
-        total_weight = sum(f.weight for f in fills.values())
-        if leftover <= sum(floors.values()) or total_weight <= 0:
-            # Non-Fill columns already overflow: hold Fills at their floors and
-            # let the table exceed the budget (lossless — table() won't clip).
-            for i in fill_idx:
-                widths[i] = floors[i]
-            return widths
-
-        # Share the leftover across Fill columns by weight (largest-remainder),
-        # clamped to [floor, natural] — shrink only, never stretch past content.
-        exact = {i: leftover * fills[i].weight / total_weight for i in fill_idx}
-        share = {i: int(exact[i]) for i in fill_idx}
-        remainder = leftover - sum(share.values())
-        by_frac = sorted(fill_idx, key=lambda i: (exact[i] - share[i], -i), reverse=True)
-        for i in by_frac[:remainder]:
-            share[i] += 1
-        for i in fill_idx:
-            w = max(floors[i], share[i])
-            widths[i] = min(w, clamp(natural[i], columns[i]))
-        return widths
 
     if not fill_idx:
         # No flex columns: fixed/AUTO widths stand. If they exceed the budget,
@@ -341,7 +320,8 @@ def resolve_column_widths(
     for i in by_frac[:remainder]:
         share[i] += 1
     for i in fill_idx:
-        widths[i] = clamp(floor[i] + share[i], columns[i])
+        w = floor[i] + share[i]
+        widths[i] = clamp(min(w, natural[i]) if overflow == Overflow.FIT else w, columns[i])
     return widths
 
 

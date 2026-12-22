@@ -1,0 +1,483 @@
+# Faults for `plant-faults`. In a claim, styles are numbers.
+
+# --- Text to cells -----------------------------------------------------------
+
+[[fault]]
+law = "cells_whole"
+what = "a wide character is given one column, with no right half"
+file = "Floor/Text.lean"
+old = "[.left p.glyph p.style, .right p.style]"
+new = "[.left p.glyph p.style]"
+claim = "Whole ((cells [⟨['日'], true, 0⟩])[·]?)"
+by_law = "cells_whole _"
+refuted = "fun h => absurd (h.1 0 ['日'] 0 rfl) (by decide)"
+
+[[fault]]
+law = "fit_whole"
+what = "text is clipped by column, through the middle of a wide character"
+file = "Floor/Text.lean"
+old = "padTo n ((cutStyle n gs).getD pad) (cells (take n gs))"
+new = "padTo n ((cutStyle n gs).getD pad) ((cells gs).take n)"
+claim = "Whole ((fit 1 0 [⟨['日'], true, 0⟩])[·]?)"
+by_law = "fit_whole _ _ _"
+refuted = "fun h => absurd (h.1 0 ['日'] 0 rfl) (by decide)"
+
+[[fault]]
+law = "fit_width"
+what = "a short row is left one column short"
+file = "Floor/Text.lean"
+old = "List.replicate (n - row.length)"
+new = "List.replicate (n - row.length - 1)"
+claim = "(fit 2 0 []).length = 2"
+by_law = "fit_width _ _ _"
+
+[[fault]]
+law = "cut_column"
+what = "the marker looks one column past the cut"
+file = "Floor/Text.lean"
+old = "rest else some g.style"
+new = "rest else some ((rest.head?.map (·.style)).getD g.style)"
+claim = "cutStyle 1 [⟨['日'], true, 1⟩, ⟨['a'], false, 2⟩] = some 1"
+by_law = "(cut_column 1 _ (by decide)).symm"
+
+[[fault]]
+law = "fit_keeps"
+what = "a narrow character spills past a wide one that did not fit"
+file = "Floor/Text.lean"
+old = "g :: take (n - g.cells.length) rest else []"
+new = "g :: take (n - g.cells.length) rest else take n rest"
+claim = "fit 1 0 [⟨['日'], true, 1⟩, ⟨['a'], false, 0⟩] = [blank 1]"
+by_law = """by
+  obtain ⟨kept, rest, h2, ⟨h1, _⟩, e⟩ := fit_keeps 1 0 [⟨['日'], true, 1⟩, ⟨['a'], false, 0⟩]
+  cases kept with
+  | nil => simp at h2; subst h2; exact e
+  | cons g more => simp at h2; obtain ⟨rfl, _⟩ := h2; simp [cells, Placed.cells] at h1"""
+
+[[fault]]
+law = "fit_keeps"
+what = "what is left of a wide character is padding, in the line's style"
+file = "Floor/Text.lean"
+old = "padTo n ((cutStyle n gs).getD pad)"
+new = "padTo n pad"
+claim = "fit 1 0 [⟨['日'], true, 1⟩] = [blank 1]"
+by_law = """by
+  obtain ⟨kept, rest, h2, ⟨h1, _⟩, e⟩ := fit_keeps 1 0 [⟨['日'], true, 1⟩]
+  cases kept with
+  | nil => simp at h2; subst h2; exact e
+  | cons g more => simp at h2; obtain ⟨rfl, _⟩ := h2; simp [cells, Placed.cells] at h1"""
+
+[[fault]]
+law = "ellipsize_whole"
+what = "a marker that does not fit is cut by column"
+file = "Floor/Text.lean"
+old = "fit n s (take room gs ++ restyle s marker)"
+new = "padTo n s ((cells (take room gs ++ restyle s marker)).take n)"
+claim = "Whole ((ellipsize 1 0 [⟨['日'], true, 0⟩] [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩])[·]?)"
+by_law = "ellipsize_whole _ _ _ _"
+refuted = "fun h => absurd (h.1 0 ['日'] 0 rfl) (by decide)"
+
+[[fault]]
+law = "ellipsize_width"
+what = "a marker that does not fit sticks out"
+file = "Floor/Text.lean"
+old = "fit n s (take room gs ++ restyle s marker)"
+new = "padTo n s (cells (take room gs ++ restyle s marker))"
+claim = "(ellipsize 1 0 [⟨['.'], false, 0⟩, ⟨['.'], false, 0⟩] [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩]).length = 1"
+by_law = "ellipsize_width _ _ _ _"
+
+[[fault]]
+law = "ellipsize_fits"
+what = "text that exactly fills the row is marked as cut"
+file = "Floor/Text.lean"
+old = "if (cells gs).length ≤ n then fit n pad gs"
+new = "if (cells gs).length < n then fit n pad gs"
+claim = "ellipsize 2 0 [⟨['…'], false, 9⟩] [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩] = cells [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩]"
+by_law = "ellipsize_fits _ _ _ _ (by decide)"
+
+[[fault]]
+law = "ellipsize_cuts"
+what = "one more character is cut than has to be"
+file = "Floor/Text.lean"
+old = "let room := n - (cells marker).length"
+new = "let room := n - (cells marker).length - 1"
+claim = "ellipsize 2 0 [⟨['…'], false, 9⟩] [⟨['a'], false, 0⟩, ⟨['b'], false, 1⟩, ⟨['c'], false, 2⟩] = cells [⟨['a'], false, 0⟩, ⟨['…'], false, 1⟩]"
+by_law = """by
+  obtain ⟨kept, g, more, h, ⟨h1, rest, h2, h3⟩, e⟩ := ellipsize_cuts 2 0 [⟨['…'], false, 9⟩]
+    [⟨['a'], false, 0⟩, ⟨['b'], false, 1⟩, ⟨['c'], false, 2⟩] (by decide) (by decide)
+  obtain rfl := List.append_cancel_left (h2.symm.trans h)
+  match kept with
+  | [] => exact absurd (h3 _ _ rfl) (by simp at h; obtain ⟨rfl, _⟩ := h; decide)
+  | [k] => simp at h; obtain ⟨rfl, rfl, rfl⟩ := h; exact e
+  | k :: k' :: more => simp at h; obtain ⟨rfl, rfl, _⟩ := h; simp [cells, Placed.cells] at h1"""
+
+[[fault]]
+law = "ellipsize_cuts"
+what = "the marker is in the style of the text before it"
+file = "Floor/Text.lean"
+old = "restyle s marker"
+new = "restyle pad marker"
+claim = "ellipsize 1 0 [⟨['…'], false, 9⟩] [⟨['a'], false, 1⟩, ⟨['b'], false, 1⟩] = [.one ['…'] 1]"
+by_law = """by
+  obtain ⟨kept, g, more, h, ⟨h1, _⟩, e⟩ := ellipsize_cuts 1 0 [⟨['…'], false, 9⟩]
+    [⟨['a'], false, 1⟩, ⟨['b'], false, 1⟩] (by decide) (by decide)
+  match kept with
+  | [] => simp at h; obtain ⟨rfl, _⟩ := h; exact e
+  | k :: more => simp at h; obtain ⟨rfl, _⟩ := h; simp [cells, Placed.cells] at h1"""
+
+[[fault]]
+law = "ellipsize_no_room"
+what = "with no room for the marker, the text is clipped and the cut is hidden"
+file = "Floor/Text.lean"
+old = """  else
+    let room"""
+new = """  else if n ≤ (cells marker).length then fit n pad gs
+  else
+    let room"""
+claim = "ellipsize 1 0 [⟨['…'], false, 9⟩] [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩] = [.one ['…'] 0]"
+by_law = "by rw [ellipsize_no_room _ _ _ _ _ (by decide) (by decide)]; rfl"
+
+[[fault]]
+law = "place_width"
+what = "a control character keeps the two columns it came with"
+file = "Floor/Text.lean"
+old = "⟨[' '], false, p.style⟩"
+new = "⟨[' '], p.wide, p.style⟩"
+claim = "(cells (place [⟨['日'], true, 0⟩, ⟨['\\t'], true, 0⟩])).length = 3"
+by_law = "place_width _"
+
+[[fault]]
+law = "place_reads"
+what = "glyphs come out in reverse"
+file = "Floor/Text.lean"
+old = "text.map Placed.shown"
+new = "(text.map Placed.shown).reverse"
+claim = "reads (cells (place [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩])) = [(['a'], 0), (['b'], 0)]"
+by_law = "place_reads _"
+
+[[fault]]
+law = "control_is_blank"
+what = "U+007F is not counted as a control character"
+file = "Floor/Text.lean"
+old = "0x7f ≤ c.toNat"
+new = "0x80 ≤ c.toNat"
+claim = "cells (place [⟨['\\x7f'], false, 0⟩]) = [blank 0]"
+by_law = "control_is_blank _ _ _ (by simp only [InControlRange]; decide)"
+
+[[fault]]
+law = "others_shown"
+what = "a printable character is taken for a control character"
+file = "Floor/Text.lean"
+old = "c.toNat < 0x20"
+new = "c.toNat < 0x7f"
+claim = "(⟨['a'], false, 0⟩ : Placed Nat).shown = ⟨['a'], false, 0⟩"
+by_law = "others_shown _ (by intro c h; cases h; simp only [InControlRange]; decide)"
+
+[[fault]]
+law = "control_is_space"
+what = "a control character is shown as it came"
+file = "Floor/Text.lean"
+old = "if control c then ⟨[' '], false, p.style⟩ else p"
+new = "p"
+claim = "place [⟨['\\t'], false, 0⟩, ⟨['b'], false, 0⟩] = place [⟨[' '], false, 0⟩, ⟨['b'], false, 0⟩]"
+by_law = "control_is_space [] _ _ _ _ (by simp only [InControlRange]; decide)"
+
+[[fault]]
+law = "fit_row"
+what = "a full row loses its last character"
+file = "Floor/Text.lean"
+old = "padTo n ((cutStyle n gs).getD pad) (cells (take n gs))"
+new = "padTo n ((cutStyle n gs).getD pad) (cells (take (n - 1) gs))"
+claim = "fit 2 0 [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩] = cells [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩]"
+by_law = "by rw [fit_row _ _ _ (by decide)]; rfl"
+
+# --- Wrapping ----------------------------------------------------------------
+
+[[fault]]
+law = "wrapChars_fits"
+what = "the character that starts a row is not counted"
+file = "Floor/Wrap.lean"
+old = "match fill n (n - g.cells.length) rest with"
+new = "match fill n n rest with"
+claim = "∀ row ∈ wrapChars 2 [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩, ⟨['c'], false, 0⟩, ⟨['d'], false, 0⟩, ⟨['e'], false, 0⟩], (cells row).length ≤ 2"
+by_law = "wrapChars_fits _ _"
+
+[[fault]]
+law = "wrapChars_keeps"
+what = "the character at each break is lost"
+file = "Floor/Wrap.lean"
+old = "| row :: rows => [] :: (g :: row) :: rows"
+new = "| row :: rows => [] :: row :: rows"
+claim = "(wrapChars 2 [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩, ⟨['c'], false, 0⟩]).flatten = [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩, ⟨['c'], false, 0⟩]"
+by_law = "wrapChars_keeps _ _"
+
+[[fault]]
+law = "wrapChars_greedy"
+what = "a row ends one column early"
+file = "Floor/Wrap.lean"
+old = "if g.cells.length ≤ room then"
+new = "if g.cells.length < room then"
+claim = "Greedy 2 2 (wrapChars 2 [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩])"
+by_law = "wrapChars_greedy _ _"
+refuted = "fun ⟨⟨_, _, e, h⟩, _⟩ => by cases e; exact absurd h (by decide)"
+
+[[fault]]
+law = "words_spec"
+what = "spaces at the end make an empty word"
+file = "Floor/Wrap.lean"
+old = "| true, [] => []"
+new = "| true, [] => [([g], [])]"
+claim = "∀ p ∈ words [⟨['a'], false, 0⟩, ⟨[' '], false, 0⟩], p.2 ≠ []"
+by_law = "fun p h => ((words_spec _).2.1 p h).2.1"
+
+[[fault]]
+law = "wrapWords_fits"
+what = "the spaces before a word are not counted"
+file = "Floor/Wrap.lean"
+old = "if (cells (row ++ gap ++ word)).length ≤ n then"
+new = "if (cells (row ++ word)).length ≤ n then"
+claim = "∀ row ∈ wrapWords 3 [⟨['a'], false, 0⟩, ⟨['a'], false, 0⟩, ⟨[' '], false, 0⟩, ⟨['b'], false, 0⟩], (cells row).length ≤ 3"
+by_law = "wrapWords_fits _ _"
+
+[[fault]]
+law = "wrapWords_no_blank"
+what = "an indent that the first word does not fit after leaves a blank row"
+file = "Floor/Wrap.lean"
+old = "(if row.isEmpty then [] else [row])"
+new = "(if (row ++ gap).isEmpty then [] else [row])"
+claim = "[] ∉ wrapWords 1 [⟨[' '], false, 0⟩, ⟨['a'], false, 0⟩]"
+by_law = "fun h => absurd (wrapWords_no_blank _ _ h).2 (by simp [Spaces, Placed.cells, Placed.isSpace])"
+
+[[fault]]
+law = "wrapWords_broken"
+what = "spaces that start the text are lost"
+file = "Floor/Wrap.lean"
+old = "then layWords n (row ++ gap ++ word) more"
+new = "then layWords n (if row.isEmpty then word else row ++ gap ++ word) more"
+claim = "Broken 4 (wrapWords 4 [⟨[' '], false, 0⟩, ⟨['a'], false, 0⟩]) [⟨[' '], false, 0⟩, ⟨['a'], false, 0⟩]"
+by_law = """by
+  obtain ⟨indent, rest, e, h, b⟩ := wrapWords_broken 4 [⟨[' '], false, 0⟩, ⟨['a'], false, 0⟩]
+  rcases h with rfl | ⟨_, word, more, rfl, _, _, over⟩
+  · rw [List.nil_append] at e; rw [← e] at b; simpa [Placed.cells] using b
+  · have := congrArg (fun gs => (cells gs).length) e
+    simp [cells, Placed.cells] at this over
+    omega"""
+refuted = """fun h => by
+  change Broken 4 [[⟨['a'], false, 0⟩]] _ at h
+  generalize e : ([⟨[' '], false, 0⟩, ⟨['a'], false, 0⟩] : List (Placed Nat)) = text at h
+  cases h with
+  | ends _ => simp at e
+  | between _ _ _ _ h => cases h
+  | inside _ h => cases h"""
+
+[[fault]]
+law = "wrapWords_unbroken"
+what = "a word that needs a new row is broken at every character"
+file = "Floor/Wrap.lean"
+old = "let broken := fill n n word"
+new = "let broken := fill 1 1 word"
+claim = "∃ row ∈ wrapWords 2 [⟨['a'], false, 0⟩, ⟨['a'], false, 0⟩, ⟨[' '], false, 0⟩, ⟨['b'], false, 0⟩, ⟨['b'], false, 0⟩], [⟨['b'], false, 0⟩, ⟨['b'], false, 0⟩] <:+: row"
+by_law = "wrapWords_unbroken _ _ ([⟨[' '], false, 0⟩], [⟨['b'], false, 0⟩, ⟨['b'], false, 0⟩]) (by decide) (by decide)"
+
+[[fault]]
+law = "wrapWords_too_wide"
+what = "a word wider than a row starts on the row before it"
+file = "Floor/Wrap.lean"
+old = """
+      (if row.isEmpty then [] else [row]) ++ broken.dropLast ++"""
+new = """
+      (broken.dropLast.modifyHead (row ++ gap ++ ·)) ++"""
+claim = "[[⟨['b'], false, 0⟩], [⟨['c'], false, 0⟩]] <:+: wrapWords 1 [⟨['a'], false, 0⟩, ⟨[' '], false, 0⟩, ⟨['b'], false, 0⟩, ⟨['c'], false, 0⟩, ⟨['d'], false, 0⟩]"
+by_law = "(wrapWords_too_wide 1 [⟨['a'], false, 0⟩, ⟨[' '], false, 0⟩, ⟨['b'], false, 0⟩, ⟨['c'], false, 0⟩, ⟨['d'], false, 0⟩] ([⟨[' '], false, 0⟩], [⟨['b'], false, 0⟩, ⟨['c'], false, 0⟩, ⟨['d'], false, 0⟩]) (by decide) (by decide)).2"
+
+# --- Paint -------------------------------------------------------------------
+
+[[fault]]
+law = "paint_size"
+what = "a block that overhangs the right edge makes the row longer"
+file = "Floor/Paint.lean"
+old = "dst.mapIdx fun i d"
+new = "(dst ++ dst).mapIdx fun i d"
+claim = "(paint [[blank 0]] ⟨0, 0, 1, 1⟩ [[blank 1]] 0 0).map List.length = [1]"
+by_law = "paint_size _ _ _ _ _"
+
+[[fault]]
+law = "seen_iff"
+what = "a block's first column is skipped"
+file = "Floor/Paint.lean"
+old = "src[(i - start).toNat]?"
+new = "src[(i - start).toNat + 1]?"
+claim = "seen [7, 8] 0 0 2 0 = some 7"
+by_law = "(seen_iff _ _ _ _ _ _).2 ⟨by decide, by decide, 0, by decide, rfl⟩"
+
+[[fault]]
+law = "paintRow_whole"
+what = "half of a wide character is left standing"
+file = "Floor/Paint.lean"
+old = "(mend laid i).getD d"
+new = "(laid i).getD d"
+claim = "Whole ((paintRow (cells [⟨['日'], true, 0⟩]) (cells [⟨['x'], false, 0⟩]) 1 0 2)[·]?)"
+by_law = "paintRow_whole _ _ _ _ _ (cells_whole _) (cells_whole _)"
+refuted = "fun h => absurd (h.1 0 ['日'] 0 rfl) (by decide)"
+
+[[fault]]
+law = "paint_whole"
+what = "a half cut by the area's edge pairs up with a half outside it"
+file = "Floor/Paint.lean"
+old = "lay dst (mend (seen src x lo (min hi dst.length)))"
+new = "lay dst (seen src x lo (min hi dst.length))"
+claim = "∀ row ∈ paint [cells [⟨['日'], true, 1⟩]] ⟨0, 1, 1, 1⟩ [cells [⟨['本'], true, 0⟩]] 0 0, Whole (row[·]?)"
+by_law = "paint_whole _ _ _ _ _ (by simp [cells_whole]) (by simp [cells_whole])"
+refuted = "fun h => absurd ((h [.left ['日'] 1, .right 0] (by decide)).1 0 ['日'] 1 rfl) (by decide)"
+
+[[fault]]
+law = "paintRow_under"
+what = "the block lands one column to the left"
+file = "Floor/Paint.lean"
+old = "(src i).getD d"
+new = "(src (i + 1)).getD d"
+claim = "(paintRow [blank 0, blank 0] (cells [⟨['x'], false, 0⟩]) 0 0 2)[0]? = some (.one ['x'] 0)"
+by_law = "paintRow_under [blank 0, blank 0] _ 0 0 2 0 (.one ['x'] 0) (cells_whole _) rfl"
+
+[[fault]]
+law = "paintRow_under"
+what = "a right half cut by the left edge is kept"
+file = "Floor/Paint.lean"
+old = "| .right s, 0 => blank s"
+new = "| .right _, 0 => c"
+claim = "(paintRow [blank 1] (cells [⟨['日'], true, 0⟩]) (-1) 0 1)[0]? = some (blank 0)"
+by_law = "paintRow_under [blank 1] _ (-1) 0 1 0 (.right 0) (cells_whole _) rfl"
+
+[[fault]]
+law = "paintRow_beside"
+what = "the blank left of a wide character takes the style painted beside it"
+file = "Floor/Paint.lean"
+old = """| .left _ s, i => match row (i + 1) with
+      | some (.right _) => c
+      | _ => blank s"""
+new = """| .left _ s, i => match row (i + 1) with
+      | some (.right _) => c
+      | beside => blank ((beside.map Cell.style).getD s)"""
+claim = "(paintRow (cells [⟨['日'], true, 1⟩]) (cells [⟨['x'], false, 0⟩]) 1 0 2)[0]? = some (blank 1)"
+by_law = "paintRow_beside _ _ _ _ _ 0 (.left ['日'] 1) (cells_whole _) (cells_whole _) rfl rfl"
+
+[[fault]]
+law = "mend_keeps"
+what = "a character with nothing beside it is taken for a half"
+file = "Floor/Paint.lean"
+old = "| .one _ _, _ => c"
+new = "| .one g s, i => if (row (i + 1)).isSome then .one g s else .right s"
+claim = "mend ([Cell.one ['x'] 0][·]?) 0 ≠ some (.right 0)"
+by_law = "by rcases mend_keeps ([Cell.one ['x'] 0][·]?) 0 _ rfl with e | e <;> rw [e] <;> simp [blank]"
+
+[[fault]]
+law = "paintRow_outside"
+what = "an area does not cut at its right edge"
+file = "Floor/Paint.lean"
+old = "lo ≤ i ∧ i < hi ∧ start ≤ i"
+new = "lo ≤ i ∧ start ≤ i"
+claim = "(paintRow [blank 0, blank 0] (cells [⟨['x'], false, 0⟩, ⟨['x'], false, 0⟩]) 0 0 1)[1]? = some (blank 0)"
+by_law = """Decidable.byContradiction fun h => by
+  have := paintRow_outside [blank 0, blank 0] _ 0 0 1 1 (blank 0) (cells_whole [⟨[' '], false, 0⟩, ⟨[' '], false, 0⟩]) (cells_whole _) rfl (by decide) h
+  simp [blank] at this"""
+
+[[fault]]
+law = "paint_rows"
+what = "the block lands one row down"
+file = "Floor/Paint.lean"
+old = "match seen block y area.y"
+new = "match seen block (y + 1) area.y"
+claim = "(paint [[blank 0]] ⟨0, 0, 1, 1⟩ [cells [⟨['x'], false, 0⟩]] 0 0)[0]? = some (cells [⟨['x'], false, 0⟩])"
+by_law = "by rw [paint_rows]; decide"
+
+# --- Diff and the terminal ---------------------------------------------------
+
+[[fault]]
+law = "diff_shows"
+what = "a cell whose style is unchanged is taken to be unchanged"
+file = "Floor/Diff.lean"
+old = "if old = new then []"
+new = "if old.style = new.style then []"
+claim = "run 1 (screen [cells [⟨[' '], false, 0⟩]]) (diff [cells [⟨[' '], false, 0⟩]] [cells [⟨['x'], false, 0⟩]]) 0 0 = screen [cells [⟨['x'], false, 0⟩]] 0 0"
+by_law = "by rw [diff_shows _ _ _ (by rfl) (by simp [cells_whole]; decide) (by simp [cells_whole]; decide)]"
+
+[[fault]]
+law = "diff_self"
+what = "every cell is written, changed or not"
+file = "Floor/Diff.lean"
+old = "if old = new then []"
+new = "if old = new ∧ False then []"
+claim = "diff [[blank 0]] [[blank 0]] = []"
+by_law = "diff_self _"
+
+[[fault]]
+law = "diff_touches"
+what = "a row with one change is written whole"
+file = "Floor/Diff.lean"
+old = "diffRow y 0 o n ++"
+new = "(if o = n then [] else n.zipIdx.flatMap fun (c, x) => (c.placed.map (⟨y, x, ·⟩)).toList) ++"
+claim = "(⟨0, 0, ⟨[' '], false, 0⟩⟩ : Write Nat) ∉ diff [[blank 0, blank 0]] [[blank 0, .one ['x'] 0]]"
+by_law = "fun h => absurd (diff_touches _ _ _ h).1 (by decide)"
+
+[[fault]]
+law = "diff_fits"
+what = "the right half of a wide character is sent as a wide blank"
+file = "Floor/Diff.lean"
+old = "| .right _ => none"
+new = "| .right s => some ⟨[' '], true, s⟩"
+claim = "∀ w ∈ diff [cells [⟨[' '], false, 0⟩, ⟨[' '], false, 0⟩]] [cells [⟨['日'], true, 0⟩]], w.x + w.what.cells.length ≤ 2"
+by_law = "diff_fits 2 _ _ (by simp; decide) (by simp [cells_whole])"
+
+[[fault]]
+law = "diff_once"
+what = "the diff is sent twice"
+file = "Floor/Diff.lean"
+old = "List (Write σ) := diffFrom 0 old new"
+new = "List (Write σ) := diffFrom 0 old new ++ diffFrom 0 old new"
+claim = "((diff [cells [⟨[' '], false, 0⟩]] [cells [⟨['x'], false, 0⟩]]).flatMap Write.places).Nodup"
+by_law = "diff_once _ _ (by simp [cells_whole])"
+
+[[fault]]
+law = "write_off_edge"
+what = "the terminal shows a wide character that starts in its last column"
+file = "Floor/Diff.lean"
+old = "if w.x + w.what.cells.length ≤ columns then"
+new = "if w.x < columns then"
+claim = "write 1 (fun _ _ => some (blank 0)) ⟨0, 0, ⟨['日'], true, 0⟩⟩ 0 0 = none"
+by_law = "by rw [write_off_edge _ _ _ (by decide)]"
+
+[[fault]]
+law = "write_other_rows"
+what = "a character written on one row also reaches the next"
+file = "Floor/Diff.lean"
+old = "if y = w.y then writeRow"
+new = "if w.y ≤ y then writeRow"
+claim = "write 1 (fun _ _ => some (blank 0)) ⟨0, 0, ⟨['x'], false, 0⟩⟩ 1 0 = some (blank 0)"
+by_law = "by rw [(write_other_rows _ _ _ (by decide)).2 1 (by decide)]"
+
+[[fault]]
+law = "writeRow_whole"
+what = "the terminal leaves half of a character it wrote over"
+file = "Floor/Diff.lean"
+old = "if x + 1 = start then none else some (.left g s)"
+new = "some (.left g s)"
+claim = "Whole (writeRow (fun x => (cells [⟨['日'], true, 0⟩])[x]?) 1 ⟨['x'], false, 0⟩)"
+by_law = "writeRow_whole _ _ _ (cells_whole _)"
+refuted = "fun h => absurd (h.1 0 ['日'] 0 rfl) (by decide)"
+
+[[fault]]
+law = "writeRow_shows"
+what = "both columns of a wide character show its left half"
+file = "Floor/Diff.lean"
+old = "p.cells[x - start]?"
+new = "p.cells[0]?"
+claim = "writeRow (fun _ => none) 0 ⟨['日'], true, 0⟩ (0 + 1) = some (.right 0)"
+by_law = "writeRow_shows _ _ _ _ (by decide)"
+
+[[fault]]
+law = "writeRow_beside"
+what = "a write makes the terminal forget everything else on the row"
+file = "Floor/Diff.lean"
+old = "      | c => c\n"
+new = "      | _ => none\n"
+claim = "writeRow (fun _ => some (blank 0)) 1 ⟨['x'], false, 0⟩ 0 = some (blank 0)"
+by_law = "writeRow_beside _ _ _ _ (by decide) (by simp [blank]) (by simp [blank])"

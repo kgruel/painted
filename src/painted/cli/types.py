@@ -20,12 +20,13 @@ import os
 import re
 import shutil
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
+from ..core._names import is_kebab_case
 from ..core.errors import DeclarationError
 from ..core.fidelity import Fidelity
 from ..core.zoom import Zoom
@@ -65,6 +66,10 @@ class OutputMode(Enum):
     STATIC = "static"  # print_block, scrolls away
     LIVE = "live"  # InPlaceRenderer, cursor control
     INTERACTIVE = "interactive"  # Surface, alt screen
+
+
+# What every run_cli command delivers, whatever it declares.
+BASE_MODES = frozenset({OutputMode.STATIC, OutputMode.INTERACTIVE})
 
 
 class Format(Enum):
@@ -306,10 +311,7 @@ def detect_context(
     stdin_is_tty = hasattr(stdin, "isatty") and stdin.isatty()
     stderr_is_tty = hasattr(stderr, "isatty") and stderr.isatty()
 
-    if mode == OutputMode.AUTO:
-        resolved_mode = default_mode if is_tty else OutputMode.STATIC
-    else:
-        resolved_mode = mode
+    resolved_mode = resolve_mode(mode, is_tty, not is_tty, default_mode)
     # ANSI capability is CONTEXT-derived, never mode-granted: explicit `-i` on a
     # pipe must not manufacture ANSI the destination can't render. The mode may
     # still degrade off-TTY (INTERACTIVE → LIVE fallback in dispatch), but the
@@ -397,35 +399,14 @@ _FRAMEWORK_FLAG_NAMES = frozenset(
     }
 )
 
-# Every flag *spelling* the framework itself may register — long forms plus the
-# short flags argparse would otherwise let a declared prompt shadow. The prompt
-# collision check (a fourth-reflection declaration, docs/PROMPTS_DESIGN.md §6)
-# compares generated ``--flag`` spellings against this set so ``Confirm("input")``
-# → ``--no-input`` is a DeclarationError at construction, not an argparse
-# conflict at runtime. Tag/alias collisions stay name-based (they generate a
-# single ``--{name}``); prompts generate spelling *pairs*, so they check
-# spellings.
-_RESERVED_FLAG_SPELLINGS = frozenset(
-    {
-        "-h",
-        "--help",
-        "-q",
-        "--quiet",
-        "-v",
-        "--verbose",
-        "-i",
-        "--interactive",
-        "--static",
-        "--live",
-        "--json",
-        "--plain",
-        "--no-input",
-        "--max-chars",
-        "--max-lines",
-    }
-)
-
-_DECLARED_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
+# Prompts generate spelling pairs (``Confirm("input")`` makes ``--no-input``), so
+# they are checked against spellings, short ones included (docs/PROMPTS_DESIGN.md §6).
+_RESERVED_FLAG_SPELLINGS = frozenset(f"--{name}" for name in _FRAMEWORK_FLAG_NAMES) | {
+    "-h",
+    "-q",
+    "-v",
+    "-i",
+}
 
 
 def _dest(name: str) -> str:
@@ -461,7 +442,7 @@ def check_declarations(
     seen: set[str] = set()
     declared = [t.name for t in tags or ()] + list(depth_aliases or ())
     for name in declared:
-        if not _DECLARED_NAME_RE.match(name):
+        if not is_kebab_case(name):
             raise DeclarationError(
                 f"Declared flag name {name!r} must be lowercase kebab-case "
                 "(it becomes both the --flag and the visible-set key)"
@@ -536,24 +517,8 @@ def depth_alias_help(depth: int) -> str:
 # =============================================================================
 
 
-# Namespace dests the framework itself owns. Everything else on a parsed
-# namespace came from the consumer's add_args, and that is what ctx.args
-# surfaces. Declared tag/alias dests are owned too — they compile into
-# fidelity, so re-exposing them as args would double-carry the same intent.
-_FRAMEWORK_DESTS = frozenset(
-    {
-        "quiet",
-        "verbose",
-        "interactive",
-        "static",
-        "live",
-        "json",
-        "plain",
-        "no_input",
-        "max_chars",
-        "max_lines",
-    }
-)
+# Namespace dests the framework itself owns, so ctx.args leaves them out.
+_FRAMEWORK_DESTS = frozenset(_dest(name) for name in _FRAMEWORK_FLAG_NAMES - {"help"})
 
 
 def _check_add_args_dests(
@@ -562,18 +527,20 @@ def _check_add_args_dests(
     depth_aliases: Mapping[str, int] | None,
     prompts: Sequence[Prompt[Any]] | None = None,
 ) -> None:
-    """Custom args must not land on a declared tag/alias/prompt dest.
+    """Custom args must not land on a framework, tag, alias or prompt dest.
 
-    argparse raises only on duplicate option strings, not duplicate dests — a
-    custom arg (or positional) whose dest matches a declared name would
-    silently turn the tag on, override depth, or shadow a prompt's parked answer
-    at compile time. Same promise as the name collision check, extended to the
-    escape hatch.
+    argparse raises only on duplicate option strings, not duplicate dests: a
+    positional named ``live`` would switch delivery and vanish from ``ctx.args``.
+    Framework dests are reserved whatever ``budgets=`` and ``modes=`` say, like
+    framework flag names.
     """
     declared = declared_dests(tags, depth_aliases, prompts)
-    if not declared:
-        return
     for action in added:
+        if action.dest in _FRAMEWORK_DESTS:
+            raise DeclarationError(
+                f"add_args registers dest {action.dest!r}, which collides with a "
+                "framework flag; pass a different name or dest="
+            )
         if action.dest in declared:
             raise DeclarationError(
                 f"add_args registers dest {action.dest!r}, which collides "
@@ -588,7 +555,7 @@ def build_parser(
     depth_aliases: Mapping[str, int] | None = None,
     budgets: bool = False,
     prompts: Sequence[Prompt[Any]] | None = None,
-    modes: set[OutputMode] | None = None,
+    modes: Collection[OutputMode] | None = None,
     prog: str | None = None,
     description: str | None = None,
 ) -> argparse.ArgumentParser:
@@ -598,9 +565,9 @@ def build_parser(
     ``argcomplete.autocomplete(build_parser(...))`` completes a single-command
     tool. For a ``run_app`` command list, see ``app_parser``.
 
-    ``modes`` selects which mode flags exist (``-i``/``--live``/``--static``);
-    that set depends on fetch_stream/handlers, which the runner computes and
-    passes in — the parser stays render/fetch-free.
+    ``modes`` selects which mode flags exist (``-i``/``--live``/``--static``).
+    ``CliRunner.modes`` is the set a ``run_cli`` command supports: ``BASE_MODES``,
+    plus LIVE when it declares a stream.
     """
     parser = argparse.ArgumentParser(description=description, prog=prog, add_help=False)
     populate_parser(
@@ -623,12 +590,9 @@ def populate_parser(
     depth_aliases: Mapping[str, int] | None = None,
     budgets: bool = False,
     prompts: Sequence[Prompt[Any]] | None = None,
-    modes: set[OutputMode] | None = None,
+    modes: Collection[OutputMode] | None = None,
 ) -> None:
     """Declare the framework's flags, then the consumer's, on ``parser``."""
-    # Re-add -h/--help so argparse still recognizes it for error messages.
-    parser.add_argument("-h", "--help", action="help", help=argparse.SUPPRESS)
-
     add_cli_args(
         parser,
         modes=modes,
@@ -637,16 +601,35 @@ def populate_parser(
         budgets=budgets,
         prompts=prompts,
     )
+    parser.add_argument_group("Help").add_argument(
+        "-h", "--help", action="help", help="Show this help"
+    )
     # Tag descriptions and prompt questions are plain text; argparse reads help as a
     # %-format string, and argcomplete expands it.
     for action in parser._actions:
-        if action.help and action.help is not argparse.SUPPRESS:
+        if action.help:
             action.help = action.help.replace("%", "%%")
 
     if add_args is not None:
         framework_actions = len(parser._actions)
-        add_args(parser)
+        try:
+            add_args(parser)
+        except argparse.ArgumentError as exc:
+            raise DeclarationError(
+                f"add_args collides with a flag already declared: {exc}"
+            ) from exc
         _check_add_args_dests(parser._actions[framework_actions:], tags, depth_aliases, prompts)
+
+
+def help_requested(args: Sequence[str]) -> bool:
+    """Whether argv asks for help: ``-h``, ``--help``, or ``-h`` clustered with
+    painted's other short flags (``-vh``), before any ``--``."""
+    for arg in args:
+        if arg == "--":
+            return False
+        if arg == "--help" or re.fullmatch(r"-[qvi]*h[hqvi]*", arg):
+            return True
+    return False
 
 
 def consumer_args(
@@ -670,7 +653,7 @@ def consumer_args(
 def add_cli_args(
     parser: argparse.ArgumentParser,
     *,
-    modes: set[OutputMode] | None = None,
+    modes: Collection[OutputMode] | None = None,
     tags: Sequence[Tag] | None = None,
     depth_aliases: Mapping[str, int] | None = None,
     budgets: bool = False,
@@ -698,21 +681,31 @@ def add_cli_args(
     """
     check_declarations(tags, depth_aliases, prompts)
 
-    # Zoom group — depth aliases join -q/-v, mutually exclusive spellings of
-    # the same axis
-    zoom_group = parser.add_mutually_exclusive_group()
+    # painted's -h renders these groups as they stand: titles, order and help text.
+    if tags:
+        layers = parser.add_argument_group("Layers")
+        for tag in tags:
+            layers.add_argument(f"--{tag.name}", action="store_true", help=tag.help)
+
+    if prompts:
+        prompt_group = parser.add_argument_group("Prompts")
+        for prompt in prompts:
+            prompt.add_to_parser(prompt_group)
+
+    # Depth aliases join -q/-v: mutually exclusive spellings of the same axis
+    zoom_group = parser.add_argument_group("Zoom").add_mutually_exclusive_group()
     zoom_group.add_argument(
         "-q",
         "--quiet",
         action="store_true",
-        help="Minimal output (zoom=0)",
+        help="Minimal output",
     )
     zoom_group.add_argument(
         "-v",
         "--verbose",
         action="count",
         default=0,
-        help="Increase detail level (-v=detailed, -vv=full)",
+        help="Detailed (-v) or full (-vv)",
     )
     for alias_name, alias_depth in (depth_aliases or {}).items():
         zoom_group.add_argument(
@@ -721,24 +714,11 @@ def add_cli_args(
             help=depth_alias_help(alias_depth),
         )
 
-    # Layers — declared tags. (argparse's own --help lists this group after
-    # the default options group; painted's rendered help places Layers right
-    # after Zoom. run_cli intercepts -h, so the rendered doc is the surface
-    # users see — the argparse ordering matters only to bare-argparse hosts.)
-    if tags:
-        layers = parser.add_argument_group("Layers")
-        for tag in tags:
-            layers.add_argument(
-                f"--{tag.name}",
-                action="store_true",
-                help=tag.help,
-            )
-
     # Mode group — only add flags for supported modes
     has_live = modes is None or OutputMode.LIVE in modes
     has_interactive = modes is None or OutputMode.INTERACTIVE in modes
     if has_live or has_interactive:
-        mode_group = parser.add_mutually_exclusive_group()
+        mode_group = parser.add_argument_group("Mode").add_mutually_exclusive_group()
         if has_interactive:
             mode_group.add_argument(
                 "-i",
@@ -759,13 +739,13 @@ def add_cli_args(
                 help="Live output with in-place updates",
             )
 
-    # Format
-    parser.add_argument(
+    format_group = parser.add_argument_group("Format")
+    format_group.add_argument(
         "--json",
         action="store_true",
-        help="JSON output (implies --static)",
+        help="JSON output",
     )
-    parser.add_argument(
+    format_group.add_argument(
         "--plain",
         action="store_true",
         help="Plain text, no ANSI codes",
@@ -775,36 +755,29 @@ def add_cli_args(
     # §6, Q4). Orthogonal to --plain's no *style*; this is no *interactivity*.
     # Wired like every other framework flag so a future framework-flag opt-out
     # suppresses it with the rest (thread/framework-flags-optout).
-    parser.add_argument(
+    parser.add_argument_group("Input").add_argument(
         "--no-input",
         action="store_true",
-        help="Never prompt; resolve inline prompts by flag/default or fail",
+        help="Never prompt; answer by flag or default, or fail",
     )
 
     # Density — only when the app declared it honors budgets
     if budgets:
-        parser.add_argument(
+        density = parser.add_argument_group("Density")
+        density.add_argument(
             "--max-chars",
             type=int,
             default=None,
             metavar="N",
-            help="Max display width for string values. Truncates mid-content — prefer --max-lines for surfaced contexts (e.g. SessionStart hooks) where truncation reads as completeness.",
+            help="Max display width for string values",
         )
-        parser.add_argument(
+        density.add_argument(
             "--max-lines",
             type=int,
             default=None,
             metavar="N",
             help="Max items to show for collections",
         )
-
-    # Prompts — declared inline prompts each register their own flag(s). Added
-    # last so the "Prompts" group trails the framework flags in bare-argparse
-    # help; run_cli intercepts -h, so the rendered doc is what users see.
-    if prompts:
-        prompt_group = parser.add_argument_group("Prompts")
-        for prompt in prompts:
-            prompt.add_to_parser(prompt_group)
 
 
 def parse_zoom(args: argparse.Namespace, default: Zoom = Zoom.SUMMARY) -> Zoom:

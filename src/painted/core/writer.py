@@ -10,14 +10,14 @@ from enum import Enum
 from typing import TYPE_CHECKING, TextIO
 from urllib.parse import quote
 
-from wcwidth import wcwidth
 
 from ..palette import current_palette
 from ..refs import resolve_ref
 from .buffer import CellWrite
 from .cell import NAMED_COLORS, Style
 from ._color import _nearest_basic, _rgb_to_256, _rgb_to_basic
-from ._row_ops import iter_trimmed_row_spans, row_visible_text
+from ._row_ops import row_text
+from ._text_width import display_width, stands_alone
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -37,6 +37,12 @@ class ColorDepth(Enum):
     TRUECOLOR = 16_777_216
 
 
+def _basic_code(idx: int, foreground: bool) -> str:
+    """SGR parameter for one of the 16 colors: 30-37 or 90-97, and 40-47 or 100-107."""
+    base = 30 if foreground else 40
+    return str(base + idx if idx < 8 else base + 60 + idx - 8)
+
+
 class Writer:
     """Converts cell writes to ANSI escape sequences and outputs to terminal.
 
@@ -47,13 +53,13 @@ class Writer:
 
     def __init__(
         self,
-        stream: TextIO = sys.stdout,
+        stream: TextIO | None = None,
         *,
         color_depth: ColorDepth | None = None,
         hyperlinks: bool = True,
         no_color: bool | None = None,
     ):
-        self._stream = stream
+        self._stream = sys.stdout if stream is None else stream
         # When provided, forces color capability resolution (useful for tests and
         # non-interactive environments where isatty() is false).
         self._color_depth: ColorDepth | None = color_depth
@@ -161,7 +167,7 @@ class Writer:
         color: str | int,
         foreground: bool,
         *,
-        depth: ColorDepth | None = None,
+        depth: ColorDepth,
     ) -> list[str]:
         """Convert a color value to SGR parameter strings.
 
@@ -169,19 +175,12 @@ class Writer:
         - Hex RGB -> truecolor / 256-color / 16-color, as needed
         - 256-color index -> 16-color, as needed
         - Named colors always emit as basic SGR (already safe)
-
-        ``depth`` is optional so direct callers can continue using the helper
-        without duplicating capability detection.
         """
-        if depth is None:
-            depth = self.detect_color_depth()
-        base = 30 if foreground else 40
-
         if isinstance(color, int):
             if depth.value >= ColorDepth.EIGHT_BIT.value:
                 prefix = "38" if foreground else "48"
                 return [prefix, "5", str(color)]
-            return [str(base + _nearest_basic(color))]
+            return [_basic_code(_nearest_basic(color), foreground)]
 
         if isinstance(color, str):
             if color.startswith("#") and len(color) == 7:
@@ -194,11 +193,11 @@ class Writer:
                 if depth == ColorDepth.EIGHT_BIT:
                     prefix = "38" if foreground else "48"
                     return [prefix, "5", str(_rgb_to_256(r, g, b))]
-                return [str(base + _rgb_to_basic(r, g, b))]
+                return [_basic_code(_rgb_to_basic(r, g, b), foreground)]
 
             idx = NAMED_COLORS.get(color.lower())
             if idx is not None:
-                return [str(base + idx)]
+                return [_basic_code(idx, foreground)]
 
         return []
 
@@ -273,6 +272,11 @@ class Writer:
 
         parts: list[str] = []
         parts.append("\x1b[?2026h")  # synchronized output begin
+        # A character of several code points that a terminal draws too wide would wrap at the
+        # edge, and in the last row scroll the screen. Without wrapping it stays in its place.
+        clip = any([isinstance(op, CellWrite) and len(op.cell.char) > 1 for op in ops])
+        if clip:
+            parts.append("\x1b[?7l")
         if clear_first:
             parts.append("\x1b[2J")  # erase display
 
@@ -282,7 +286,6 @@ class Writer:
         # is the ref of the currently open link (None ⇒ no link open).
         last_ref: str | None = None
         resolved: dict[str, str | None] = {}  # memo: resolve each distinct ref once
-        covered: set[tuple[int, int]] = set()  # trailing cells of wide chars written this frame
         cursor_x: int = -1
         cursor_y: int = -1
 
@@ -316,10 +319,14 @@ class Writer:
             # CellWrite
             w = op
 
-            if (w.x, w.y) in covered:
-                continue
+            if not w.cell.char:
+                continue  # a right half is drawn with its left
 
-            if w.x != cursor_x or w.y != cursor_y:
+            # Terminals differ on the width of a character of several code points, and on what
+            # joins the one before or after it, so the cursor is moved to such a one and on.
+            char = w.cell.char
+            plain = len(char) == 1 and stands_alone(char)
+            if w.x != cursor_x or w.y != cursor_y or not (plain or stands_alone(char[0])):
                 # A cursor jump breaks link adjacency: an open link must not
                 # bleed across cells the frame didn't write.
                 if last_ref is not None:
@@ -342,20 +349,16 @@ class Writer:
                     parts.append(self.open_hyperlink(uri))
                 last_ref = target_ref
 
-            parts.append(w.cell.char)
+            parts.append(char)
 
-            char_width = wcwidth(w.cell.char)
-            if char_width and char_width > 1:
-                for dx in range(1, char_width):
-                    covered.add((w.x + dx, w.y))
-                cursor_x = w.x + char_width
-            else:
-                cursor_x = w.x + 1
+            cursor_x = w.x + display_width(char) if plain else -1
             cursor_y = w.y
 
         if last_ref is not None:
             parts.append(self.close_hyperlink())
         parts.append(self.reset_style())
+        if clip:
+            parts.append("\x1b[?7h")
         parts.append("\x1b[?2026l")  # synchronized output end
 
         self._stream.write("".join(parts))
@@ -443,7 +446,7 @@ def print_block(
         # rstrip trailing spaces — join_vertical pads to widest block,
         # which creates noise when piped to files/other tools.
         for row_idx in range(block.height):
-            line = row_visible_text(block.row(row_idx))
+            line = row_text(block.row(row_idx))
             stream.write(line.rstrip())
             stream.write("\n")
 
@@ -455,9 +458,8 @@ def _block_ref_row(block: Block, row_idx: int) -> Sequence[str | None] | None:
 
     Mirrors compose.py's ref-row idiom — a per-cell ``_refs`` override wins, else
     the uniform whole-block ``ref``, else no refs — so the ANSI reader threads
-    denotation through ``iter_trimmed_row_spans`` without reaching into Block for
-    a bespoke accessor. Returns None on the common (ref-less) path so the span
-    walk stays on its fast branch.
+    denotation without reaching into Block for a bespoke accessor. Returns None on
+    the common (ref-less) path.
     """
     refs = block._refs
     if refs is not None:
@@ -472,15 +474,26 @@ def render_row_ansi(block: Block, row_idx: int, writer: Writer, *, clear_eol: bo
 
     With clear_eol, the row ends in erase-to-end-of-line (CSI 0K) so it
     cleanly overwrites a longer previous line — the in-place overwrite
-    discipline, where a region is never blanked ahead of its redraw.
+    discipline, where a region is never blanked ahead of its redraw. A row that
+    fills the terminal has nothing after it, and must not erase: the cursor is
+    still on the last column, so that character would go.
+
+    A frame moves the cursor after a character of several code points, because
+    terminals differ on how wide those are. A printed row can't: it may not start
+    in the first column. On a terminal that disagrees, the rest of the row shifts.
     """
+    row, refs = block.row(row_idx), _block_ref_row(block, row_idx)
+    # Blanks at the end are padding. Written, they could reach the last column and wrap.
+    end = len(row)
+    while end and row[end - 1].char == " ":
+        end -= 1
+
     out: list[str] = []
     last_style: Style | None = None
     last_ref: str | None = None  # ref of the open OSC 8 link (None ⇒ none open)
     resolved: dict[str, str | None] = {}  # memo: resolve each distinct ref once
 
-    for span in iter_trimmed_row_spans(block.row(row_idx), _block_ref_row(block, row_idx)):
-        cell = span.cells[0]
+    for x, cell in enumerate(row[:end]):
         if cell.style != last_style:
             out.append(writer.reset_style())
             sgr = writer.apply_style(current_palette().resolve_style(cell.style))
@@ -488,7 +501,7 @@ def render_row_ansi(block: Block, row_idx: int, writer: Writer, *, clear_eol: bo
                 out.append(sgr)
             last_style = cell.style
 
-        ref = span.refs[0] if span.refs is not None else None
+        ref = refs[x] if refs is not None else None
         target_ref, uri = writer._link_target(ref, resolved)
         if target_ref != last_ref:
             if last_ref is not None:
@@ -504,7 +517,7 @@ def render_row_ansi(block: Block, row_idx: int, writer: Writer, *, clear_eol: bo
     if last_ref is not None:
         out.append(writer.close_hyperlink())
     out.append(writer.reset_style())
-    if clear_eol:
+    if clear_eol and end < writer.size()[0]:
         out.append("\x1b[0K")
     return "".join(out)
 

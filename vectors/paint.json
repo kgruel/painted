@@ -1,0 +1,419 @@
+[
+  {
+    "name": "text in the middle of a row",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [[{"text": "ab", "widths": [1, 1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 2],
+    "expect": [
+      [[".", "plain"], [".", "plain"], ["a", "plain"], ["b", "plain"], [".", "plain"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a style is painted with its text",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "ab", "widths": [1, 1], "style": "bold"}]],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [[[".", "plain"], ["a", "bold"], ["b", "bold"], [".", "plain"]]]
+  },
+  {
+    "name": "empty text changes nothing",
+    "kind": "paint",
+    "law": "paintRow_beside",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "", "widths": [], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]]
+  },
+  {
+    "name": "text past the right edge is cut",
+    "kind": "paint",
+    "law": "paint_size",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "abcd", "widths": [1, 1, 1, 1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 2],
+    "expect": [[[".", "plain"], [".", "plain"], ["a", "plain"], ["b", "plain"]]]
+  },
+  {
+    "name": "text before the left edge is cut",
+    "kind": "paint",
+    "law": "paint_size",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "abcd", "widths": [1, 1, 1, 1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, -2],
+    "expect": [[["c", "plain"], ["d", "plain"], [".", "plain"], [".", "plain"]]]
+  },
+  {
+    "name": "a block that misses the buffer changes nothing",
+    "kind": "paint",
+    "law": "paint_rows",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [[{"text": "ab", "widths": [1, 1], "style": "plain"}]],
+    "line": "plain",
+    "at": [5, 9],
+    "expect": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a block covers its own rows only",
+    "kind": "paint",
+    "law": "paint_rows",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [
+      [{"text": "ab", "widths": [1, 1], "style": "plain"}],
+      [{"text": "cd", "widths": [1, 1], "style": "plain"}]
+    ],
+    "line": "plain",
+    "at": [1, 1],
+    "expect": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], ["a", "plain"], ["b", "plain"], [".", "plain"]],
+      [[".", "plain"], ["c", "plain"], ["d", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a block that starts above the buffer",
+    "kind": "paint",
+    "law": "paint_rows",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [
+      [{"text": "ab", "widths": [1, 1], "style": "plain"}],
+      [{"text": "cd", "widths": [1, 1], "style": "plain"}]
+    ],
+    "line": "plain",
+    "at": [-1, 1],
+    "expect": [
+      [[".", "plain"], ["c", "plain"], ["d", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a wide character on blanks",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [[[" ", "plain"], [" ", "plain"], [" ", "plain"], [" ", "plain"]]],
+    "block": [[{"text": "日", "widths": [2], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [[[" ", "plain"], ["日", "plain"], ["", "plain"], [" ", "plain"]]]
+  },
+  {
+    "name": "a wide character exactly over another",
+    "kind": "paint",
+    "law": "paintRow_beside",
+    "before": [[["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"]]],
+    "block": [[{"text": "語", "widths": [2], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 2],
+    "expect": [[["日", "plain"], ["", "plain"], ["語", "plain"], ["", "plain"]]]
+  },
+  {
+    "name": "over the left half of a wide character",
+    "kind": "paint",
+    "law": "paintRow_whole",
+    "before": [[["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"]]],
+    "block": [[{"text": "x", "widths": [1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 0],
+    "expect": [[["x", "plain"], [" ", "plain"], ["本", "plain"], ["", "plain"]]]
+  },
+  {
+    "name": "over the right half of a wide character",
+    "kind": "paint",
+    "law": "paintRow_whole",
+    "before": [[["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"]]],
+    "block": [[{"text": "x", "widths": [1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [[[" ", "plain"], ["x", "plain"], ["本", "plain"], ["", "plain"]]]
+  },
+  {
+    "name": "a wide character over halves of two others",
+    "kind": "paint",
+    "law": "paintRow_whole",
+    "before": [[["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"]]],
+    "block": [[{"text": "語", "widths": [2], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [[[" ", "plain"], ["語", "plain"], ["", "plain"], [" ", "plain"]]]
+  },
+  {
+    "name": "a blank over the right half of a wide character",
+    "kind": "paint",
+    "law": "paintRow_whole",
+    "before": [[["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"]]],
+    "block": [[{"text": " ", "widths": [1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [[[" ", "plain"], [" ", "plain"], ["本", "plain"], ["", "plain"]]]
+  },
+  {
+    "name": "a panel over wide text loses neither border",
+    "kind": "paint",
+    "law": "paintRow_whole",
+    "before": [[["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"], ["語", "plain"], ["", "plain"]]],
+    "block": [[{"text": "│ok│", "widths": [1, 1, 1, 1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [
+      [[" ", "plain"], ["│", "plain"], ["o", "plain"], ["k", "plain"], ["│", "plain"], [" ", "plain"]]
+    ]
+  },
+  {
+    "name": "a panel of several rows over wide text",
+    "kind": "paint",
+    "law": "paint_whole",
+    "before": [
+      [["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"], ["語", "plain"], ["", "plain"]],
+      [["a", "plain"], ["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"], ["b", "plain"]],
+      [["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"], ["語", "plain"], ["", "plain"]]
+    ],
+    "block": [
+      [{"text": "┌──┐", "widths": [1, 1, 1, 1], "style": "plain"}],
+      [{"text": "│ok│", "widths": [1, 1, 1, 1], "style": "plain"}],
+      [{"text": "└──┘", "widths": [1, 1, 1, 1], "style": "plain"}]
+    ],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [
+      [[" ", "plain"], ["┌", "plain"], ["─", "plain"], ["─", "plain"], ["┐", "plain"], [" ", "plain"]],
+      [["a", "plain"], ["│", "plain"], ["o", "plain"], ["k", "plain"], ["│", "plain"], ["b", "plain"]],
+      [[" ", "plain"], ["└", "plain"], ["─", "plain"], ["─", "plain"], ["┘", "plain"], [" ", "plain"]]
+    ]
+  },
+  {
+    "name": "a wide character cut by the right edge",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "日", "widths": [2], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 3],
+    "expect": [[[".", "plain"], [".", "plain"], [".", "plain"], [" ", "plain"]]]
+  },
+  {
+    "name": "a wide character cut by the left edge",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "日", "widths": [2], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, -1],
+    "expect": [[[" ", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]]
+  },
+  {
+    "name": "a cut half keeps the style it was painted in",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "日", "widths": [2], "style": "reverse"}]],
+    "line": "plain",
+    "at": [0, 3],
+    "expect": [[[".", "plain"], [".", "plain"], [".", "plain"], [" ", "reverse"]]]
+  },
+  {
+    "name": "the left half of a wide character is left, a blank in its own style",
+    "kind": "paint",
+    "law": "paintRow_beside",
+    "before": [[["日", "reverse"], ["", "reverse"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "x", "widths": [1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [[[" ", "reverse"], ["x", "plain"], [".", "plain"], [".", "plain"]]]
+  },
+  {
+    "name": "the right half of a wide character is left, a blank in its own style",
+    "kind": "paint",
+    "law": "paintRow_beside",
+    "before": [[["日", "reverse"], ["", "reverse"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "x", "widths": [1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 0],
+    "expect": [[["x", "plain"], [" ", "reverse"], [".", "plain"], [".", "plain"]]]
+  },
+  {
+    "name": "a linked wide character cut by the right edge",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "日", "widths": [2], "style": "link"}]],
+    "line": "plain",
+    "at": [0, 3],
+    "expect": [[[".", "plain"], [".", "plain"], [".", "plain"], [" ", "link"]]]
+  },
+  {
+    "name": "a linked wide character cut by the left edge",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "日", "widths": [2], "style": "link"}]],
+    "line": "plain",
+    "at": [0, -1],
+    "expect": [[[" ", "link"], [".", "plain"], [".", "plain"], [".", "plain"]]]
+  },
+  {
+    "name": "half of a linked wide character is left",
+    "kind": "paint",
+    "law": "paintRow_beside",
+    "before": [[["日", "link"], ["", "link"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "x", "widths": [1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [[[" ", "link"], ["x", "plain"], [".", "plain"], [".", "plain"]]]
+  },
+  {
+    "name": "over the vowel sign of a letter",
+    "kind": "paint",
+    "law": "paintRow_beside",
+    "before": [[["का", "plain"], ["", "plain"], ["a", "plain"]]],
+    "block": [[{"text": "x", "widths": [1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [[[" ", "plain"], ["x", "plain"], ["a", "plain"]]]
+  },
+  {
+    "name": "over a letter with marks",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [[["x\u0301", "plain"], ["a", "plain"]]],
+    "block": [[{"text": "b", "widths": [1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 0],
+    "expect": [[["b", "plain"], ["a", "plain"]]]
+  },
+  {
+    "name": "a wide row cut at both edges",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "日本語", "widths": [2, 2, 2], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, -1],
+    "expect": [[[" ", "plain"], ["本", "plain"], ["", "plain"], [" ", "plain"]]]
+  },
+  {
+    "name": "a tab covers what was under it",
+    "kind": "paint",
+    "law": "control_is_space",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "a\u0009b", "widths": [1, 1, 1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 0],
+    "expect": [[["a", "plain"], [" ", "plain"], ["b", "plain"], [".", "plain"], [".", "plain"]]]
+  },
+  {
+    "name": "a tab between two styles",
+    "kind": "paint",
+    "law": "control_is_space",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [
+      [
+        {"text": "a\u0009b", "widths": [1, 1, 1], "style": "plain"},
+        {"text": "Z", "widths": [1], "style": "bold"}
+      ]
+    ],
+    "line": "plain",
+    "at": [0, 0],
+    "expect": [
+      [["a", "plain"], [" ", "plain"], ["b", "plain"], ["Z", "bold"], [".", "plain"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a carriage return covers what was under it",
+    "kind": "paint",
+    "law": "control_is_space",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "a\u000db", "widths": [1, 1, 1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 0],
+    "expect": [[["a", "plain"], [" ", "plain"], ["b", "plain"], [".", "plain"], [".", "plain"]]]
+  },
+  {
+    "name": "a linked block",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [
+      [{"text": "ab", "widths": [1, 1], "style": "link"}],
+      [{"text": "日", "widths": [2], "style": "link"}]
+    ],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [
+      [[".", "plain"], ["a", "link"], ["b", "link"], [".", "plain"]],
+      [[".", "plain"], ["日", "link"], ["", "link"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a link in the middle of a line",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [
+      [
+        {"text": "a", "widths": [1], "style": "plain"},
+        {"text": "日", "widths": [2], "style": "link"},
+        {"text": "b", "widths": [1], "style": "blue"}
+      ]
+    ],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [[[".", "plain"], ["a", "plain"], ["日", "link"], ["", "link"], ["b", "blue"], [".", "plain"]]]
+  },
+  {
+    "name": "plain text over a link",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [[["a", "link"], ["b", "link"], ["c", "link"], ["d", "link"]]],
+    "block": [[{"text": "x", "widths": [1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [[["a", "link"], ["x", "plain"], ["c", "link"], ["d", "link"]]]
+  },
+  {
+    "name": "a line's own style, and a run that keeps its color",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "block": [
+      [
+        {"text": "a", "widths": [1], "style": "plain"},
+        {"text": "b", "widths": [1], "style": "blue"}
+      ]
+    ],
+    "line": "red",
+    "at": [0, 1],
+    "expect": [[[".", "plain"], ["a", "red"], ["b", "blue"], [".", "plain"]]]
+  }
+]

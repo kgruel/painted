@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager, ExitStack
 from typing import TYPE_CHECKING, Any
 
+from .._terminal import Hold, handling
 from ..mouse import MouseEvent
 from ..core.buffer import Buffer, CellWrite
 from ..host import HostViewport
@@ -82,6 +83,7 @@ class Surface:
         self._running = False
         self._dirty = True
         self._needs_clear = False
+        self._resized = False
         self._enable_mouse = enable_mouse
         self._mouse_all_motion = mouse_all_motion
         if scroll_optimization is None:
@@ -101,39 +103,41 @@ class Surface:
         import asyncio
 
         self._running = True
-        # Everything from enter_alt_screen on is inside the try: sizing, user
-        # layout(), and signal-handler setup can all raise, and the terminal
-        # must be restored even when setup fails.
-        sigwinch_installed = False
-        loop = None
+        loop = asyncio.get_running_loop()
+        screen = Hold(
+            self._enter_screen, self._leave_screen, writer=self._writer, resumed=self._mark_resized
+        )
+        apps_handler = signal.getsignal(signal.SIGWINCH)
+
+        def on_sigwinch(signum: int, frame: Any) -> None:
+            self._mark_resized()
+            if apps_handler is not None and not isinstance(apps_handler, int):
+                apps_handler(signum, frame)
+
         try:
-            self._writer.enter_alt_screen()
-            self._writer.hide_cursor()
-            if self._enable_mouse:
-                self._writer.enable_mouse(all_motion=self._mouse_all_motion)
+            screen.take()
+            with handling(signal.SIGWINCH, on_sigwinch), self._keyboard:
+                self._resized = False
+                width, height = self._writer.size()
+                self._buf = Buffer(width, height)
+                self._prev = Buffer(width, height)
+                self.layout(width, height)
 
-            # Initial sizing
-            width, height = self._writer.size()
-            self._buf = Buffer(width, height)
-            self._prev = Buffer(width, height)
-            self.layout(width, height)
-
-            # Handle terminal resize
-            loop = asyncio.get_running_loop()
-            loop.add_signal_handler(signal.SIGWINCH, self._on_resize)
-            sigwinch_installed = True
-
-            with self._keyboard:
                 if self._on_start is not None:
                     await self._on_start()
 
                 while self._running:
                     frame_start = loop.time()
+                    if self._resized:
+                        self._resized = False
+                        self._on_resize()
                     # Drain all available input before rendering
                     had_input = False
                     while True:
                         inp = self._keyboard.get_input()
                         if inp is None:
+                            if getattr(self._keyboard, "ended", False):
+                                self.quit()
                             break
                         if isinstance(inp, MouseEvent):
                             self.on_mouse(inp)
@@ -172,14 +176,28 @@ class Surface:
                         frame_sleep(elapsed, self._fps_cap, active=had_input or self._dirty)
                     )
         finally:
-            if self._on_stop is not None:
-                await self._on_stop()
-            if sigwinch_installed and loop is not None:
-                loop.remove_signal_handler(signal.SIGWINCH)
-            if self._enable_mouse:
-                self._writer.disable_mouse()
-            self._writer.show_cursor()
-            self._writer.exit_alt_screen()
+            try:
+                if self._on_stop is not None:
+                    await self._on_stop()
+            finally:
+                screen.give_back()
+
+    def _enter_screen(self, writer: Writer) -> None:
+        writer.enter_alt_screen()
+        writer.hide_cursor()
+        if self._enable_mouse:
+            writer.enable_mouse(all_motion=self._mouse_all_motion)
+
+    def _leave_screen(self, writer: Writer) -> None:
+        if self._enable_mouse:
+            writer.disable_mouse()
+        writer.show_cursor()
+        writer.exit_alt_screen()
+
+    def _mark_resized(self, *_: object) -> None:
+        """Have the loop lay out again, where an error in ``layout`` is raised. After
+        Ctrl-Z too: the terminal we come back to is blank, and may be another size."""
+        self._resized = True
 
     def layout(self, width: int, height: int) -> None:
         """Called on resize. Override to recalculate regions."""
@@ -289,7 +307,7 @@ class Surface:
         self._running = False
 
     def _on_resize(self) -> None:
-        """Handle SIGWINCH: resize buffers and recalculate layout."""
+        """Resize buffers to the terminal and recalculate layout."""
         width, height = self._writer.size()
         self._resize(width, height)
 

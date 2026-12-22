@@ -37,6 +37,23 @@ breaking changes.
   `complete_app`, `complete_line`, `Candidate`, `CompletionContext` and `Completer`.
   `Input(completer=)` now takes an argcomplete completer.
   ([4161e2d](https://github.com/kgruel/painted/commit/4161e2d))
+- **Breaking: the right half of a wide character is `Cell("", style)`.** It was a space,
+  which nothing could tell from a blank. Text and painting build it for you; code that makes
+  rows of cells by hand has to write it, because `Block` now refuses half of a wide
+  character with a `ContractError` that says so. `Block.row` and `Buffer.get` show it, so
+  the characters of a row, joined, are its text. `Buffer.put` refuses `""`: to copy cells
+  one by one, skip it, since `put` writes both halves. Older pickles still load.
+- **Breaking: `Cell.char` can be several code points**, such as `"🇺🇸"` or `"ที่"`, so
+  `ord(cell.char)` can fail. It is always one character as the reader sees it.
+- **Breaking: `border` refuses a glyph that is not one column wide**, and a `Cell` a
+  character that takes no column. Both drew boxes and rows that did not line up.
+- **Painting past an edge, filling and printing are faster.** A 100×40 block painted partly
+  out of view took 4 ms and takes 0.02 ms, filling a screen went from 1.4 ms to 0.02 ms,
+  and printing in color takes about a quarter of the time.
+- **Breaking: an `add_args` argument can't use one of painted's own names.** A positional
+  called `live` or an option `--max-lines` was read as painted's flag and missing from
+  `ctx.args`; it now raises `DeclarationError`, as adding `--json` again does (it raised
+  `argparse.ArgumentError`). Migrate: rename it, or give an option its own `dest=`.
 
 ### Fixed
 
@@ -59,6 +76,150 @@ breaking changes.
   frame tokens.** Each accepted `publish` now mints its own generation identity,
   so a stale click can't resolve through different content; `Plan` loses its
   `proposed` field. No shipped host published a plan twice. ([02d8f6b](https://github.com/kgruel/painted/commit/02d8f6b))
+- **`tree_lens` shows the contents of lists, tuples and sets.** They were reduced to
+  their key, so `shape_lens` lost every list in an ordinary nested dict; items are now
+  child nodes, and any other leaf shows its value. A set too wide for its row counts the
+  items it leaves out.
+- **`chart_lens` bars start at zero and carry no invented `%`.** The smallest value drew
+  an empty bar and any data between 0 and 100 was printed as percentages; negative values
+  now extend left of a shared zero. A dict keeps its labels at zoom 2, a lone spike
+  survives when a long series is sampled down, and wide numbers are no longer cut. If
+  your values are percentages, say so in the label.
+- **FULL record timestamps say Z only for UTC.** A time in another zone now shows its
+  offset and a naive one shows neither; both used to be labelled Z unconverted.
+- **Low-attention records go through your `payload_lens`.** They printed the raw payload
+  whatever the lens returned, and cut it without an ellipsis.
+- **`data_explorer` reaches every item and shows the data it is given.** Containers
+  stopped at 50 items with no way past; tuples, sets and dataclasses did not open; and
+  after `replace(state, data=...)` it kept showing the old data. Two states with equal
+  inputs now compare equal.
+- **`--json` writes dataclasses as objects wherever they sit.** A list of rows came out
+  as a list of repr strings, exit 0. Data JSON cannot encode, such as a tuple used as a
+  dict key, now gives the `{"error": …}` object on stderr and exit 1, not a traceback.
+- **Accents, vowel signs and flags are shown.** Thai, Hindi and Hebrew lost their vowels and
+  marks (`ที่นี่` printed `ทน`), a flag took four columns, and `é` as macOS writes it in file
+  names came out as `e`. A cell now holds one whole character, measured by wcwidth, which has
+  to be 0.8.4 or later. Skin tones and the variation selectors that pick an emoji's look
+  (U+FE00–U+FE0F) are never shown.
+- **One missing metric no longer takes down a live view.** NaN and infinity raised in
+  `chart_lens`, `sparkline` and `cost_meter`; they now show as a gap and leave the scale
+  to the other values, as does a dict entry that is not a number, which used to be left
+  out. `ProgressState` holds any value to 0.0–1.0 instead of overrunning the bar.
+- **`-h` lists every flag the command takes.** `-i`, `--static` and `--no-input` parsed
+  but were never shown; help now reads the parser. `-vh` and `--hel` show painted's help
+  instead of argparse's, `-h --verbose` deepens it, and `tool -- -h` passes `-h` through as
+  an argument. `app_parser` holds `-i` and `--static` too, so they complete.
+- **`painted docs <page> -h` and `painted demos <name> -h` show that page's or demo's own
+  help**, with its layers and arguments, not the parent command's. A demo that takes no
+  flags prints its description instead of starting.
+- **An unknown command's message is plain when stderr is redirected**, and an unknown demo
+  or doc name goes to stderr, not stdout. `app typo 2>log` wrote escape codes to the log.
+- **`--max-chars` and `--max-lines` limit the default renderer's output at every depth.**
+  With `budgets=True` and no renderer they parsed and did nothing below `-vv` for most
+  data. A nested value over its budget shows as its count, `dict[3]`.
+- **`default_mode=OutputMode.AUTO` raises `DeclarationError`.** At a terminal it ran
+  nothing and exited 0. Leave it out for the usual behavior.
+- **Every Python sample in the README and the guides runs.** The modal layer, focus and
+  search samples raised, and four components were shown without the size they require.
+- **A killed program gives the terminal back.** SIGTERM, SIGHUP and SIGQUIT used to leave
+  the alternate screen, a hidden cursor, mouse reporting or raw input behind. The process
+  still dies by the signal, and a handler your app installed runs instead.
+- **Ctrl-Z gives the shell a clean terminal, and `fg` brings the app back**, repainted and
+  with its keys working. Full-screen apps, live regions and prompts all do this.
+- **A failing `on_stop` no longer leaves the terminal broken.** The error is shown on the
+  normal screen, after the restore.
+- **An error while resizing ends a full-screen app.** One raised in `layout` or by an
+  `on_host_event` sink was logged into the screen and dropped, and `run_cli` returned 0.
+- **A full-screen app ends when its terminal closes**, even if SIGHUP is ignored. It used
+  to wait for ever for a key.
+- **Your app's own SIGWINCH handler keeps working while a `Surface` runs**, and is still
+  there afterwards. It used to be removed.
+- **A live region as tall as the terminal no longer tears.** Every redraw lost a row and
+  showed another twice. Such a frame is now clipped one row earlier, with its `… +N rows`.
+- **Ctrl-C in the middle of a frame leaves no colour or frozen screen behind.** The terminal
+  drops the end of that frame, so painted ends it again.
+- **`-i` without a keyboard prints instead of trapping you.** `echo x | tool -i` took the
+  screen and ignored every key.
+- **`tool | head -1` ends quietly with status 141**, not with a traceback.
+- **Ctrl-C on a piped or `--plain` live stream prints its last frame.** It used to print
+  nothing. The exit code is still 0.
+- **`table()` reads only the visible rows when no column is sized to its content.** With
+  fixed or `Fill` columns, 200,000 rows took over 200 ms a frame and now take about 2.
+- **Bright colors on a 16-color terminal.** They went out as the wrong escape code:
+  white text got a magenta background, and red fell back to the default color. This
+  covers hex colors and indexes above 7; named colors were right.
+- **Hex colors on a 256-color terminal get the nearest color.** `#5f0000`, which the
+  terminal has, came out as `#870000`. `render_html` now shows an index as xterm does.
+- **A live view as wide as the terminal keeps its last column.** Each row erased to the
+  end of the line after its last character. Some terminals, GNU screen among them, still
+  have the cursor on that character, so a full-width border lost its right side.
+- **A prompt keeps the colours it began with.** Its question, record line and refusal read
+  `NO_COLOR` again while the command ran, so an app that changed it recoloured them.
+- **`²` typed at a one-line choice is asked again.** It ended the command with a
+  `ValueError`.
+- **`default_mode=OutputMode.INTERACTIVE` without a keyboard prints instead of trapping
+  you**, as `-i` does. `tool < /dev/null` took the screen and never ended.
+- **A renderer that fails under `-i` exits 2 with its message**, as everywhere else, not
+  with a traceback. A prompt it asks and you abort no longer exits 0.
+- **Aborting a prompt in a full-screen stream prints no asyncio traceback.**
+- **A live region taller than the terminal is left whole when it ends.** Its last frame
+  stayed cut, with `… +N rows`, though nothing would redraw it.
+- **`ctx.mode` is `STATIC` under `--json` at a terminal**, as documented. It said `LIVE`.
+- **A declared name that ends in a newline is refused**, like any other that is not
+  kebab-case: tags, prompts, vocabularies, roles and ref schemes.
+- **Live output and `PaintedHandler` follow `redirect_stdout` and `redirect_stderr`.** They
+  wrote to the streams the program had when painted was imported.
+- **Word wrap keeps the spaces a line starts with.** `Wrap.WORD` stripped the indentation
+  of every line, even one that fit.
+- **An animation that computes its colors no longer uses more memory with every frame.**
+  Text kept each style it was ever drawn in.
+- **A tab ends a word.** It is shown as a space, but word wrap kept `ab⇥cd` together and
+  broke it in the middle.
+- **Word wrap leaves no blank row for a zero-width character standing alone.** A
+  zero-width space between two words as wide as the column took a row to itself.
+- **Where a cut is marked, it is marked in one way, down to one column.** `…` stands right
+  after the text, in the style and with the link of what it hides; it used to depend on which
+  function did the cutting. With one column a lens, a tree or a border title shows `…`, where
+  it showed a letter that looked like the whole value, or nothing. Long rows in help pages,
+  callouts and tracebacks are still clipped with no mark.
+- **A count is never cut to a smaller number.** `... +12 more` in six columns read
+  `... +1`, and a table of 32 rows in one column read `3`. A count that does not fit is now
+  left out whole.
+- **A flag no longer breaks the screen on a terminal that draws it wider.** Vim's terminal
+  gives one four columns, which wrapped at the edge, scrolled the whole screen from the
+  bottom corner, and left what followed the flag missing.
+- **A file name that is not UTF-8 can be printed.** It raised `UnicodeEncodeError`; the bytes
+  that are not text are now `�`.
+- **`truncate` takes a negative width as zero**, as `fit_to_width` and `Block.text` do,
+  instead of raising.
+- **Half a wide character no longer lands in the last column when a region hangs off the
+  buffer.** Terminals wrapped it onto the next row, or scrolled the whole screen when it
+  was on the last one. It is a blank now, as at any other edge.
+- **Nothing leaves half a wide character on the screen.** A panel over Chinese or emoji,
+  a progress bar of wide glyphs, or `Buffer.put` and `fill` with one could: each terminal
+  then showed something else, and some scrolled. The half left over is a blank that keeps
+  its style and its link.
+- **A tab or another control character written into a buffer covers what was there.**
+  `put_text` and `Line.paint` skipped it, so the old character showed through.
+- **A click after a resize names the row under it.** When the frame grew while the host
+  followed a selected row near the end, the window kept a position past the end.
+- **A `FIT` table with several `Fill` columns stays in its width.** One held at its
+  `min_width` pushed the table past it.
+- **`text_input` always shows its cursor.** It vanished after a wide character at the end
+  of a full field, and inside a letter typed as letter plus accent.
+- **`data_explorer` shows the selected row after new data, and marks what it cuts.** A row
+  that grew past the frame could sit behind the evidence row; long keys and numbers were
+  cut without an ellipsis; a line break in a value added rows; an empty explorer ignored
+  its height.
+- **A value whose `__str__` raises, or an integer too long to print, no longer stops a
+  lens, a record or `data_explorer`.** It shows as `<unrepresentable>`; a chart shows an
+  integer too large for a float as a gap.
+- **Records take payload values of any type.** A number as the topic of a `decision`, or a
+  list as the name of a `task`, raised.
+- **`record_timeline` and `record_map` mark their counts when cut**, as every other row.
+- **An object inside a list is marked when cut to its ten characters**, and an enum there
+  keeps its name instead of showing its number.
+- **`flame_lens(height=1)` is one row and `height=0` none.** They were two and one.
 
 ## [0.15.0] — 2026-09-28
 

@@ -3,7 +3,7 @@
 import math
 from pathlib import Path
 
-from hypothesis import given, strategies as st
+from hypothesis import given, settings, strategies as st
 
 from painted import Fidelity, Style
 from painted.capabilities import Capabilities, use_capabilities
@@ -99,6 +99,7 @@ def test_colorless_picture_preserves_sign_even_without_unicode(value, glyph):
     assert all(cell.style == Style() for cell in picture.row(0))
 
 
+@settings(max_examples=10)  # only the numbers change with the frame
 @given(
     frame=st.integers(-10000, 10000),
     phase=st.sampled_from(("together", "opposed")),

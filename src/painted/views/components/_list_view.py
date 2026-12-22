@@ -173,9 +173,7 @@ def list_view(
         # The component chose this row width, so it owes the mark: an item wider
         # than the allotted width is ellipsized (ambient glyph), not silently cut.
         if row_line.width > max_width:
-            row_line = ellipsize_line(
-                row_line, max_width, EllipsisSide.END, ss if is_selected else Style()
-            )
+            row_line = ellipsize_line(row_line, max_width, EllipsisSide.END)
         view = buf.region(0, row_idx, max_width, 1)
         row_line.paint(view, 0, 0)
 

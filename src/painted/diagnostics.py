@@ -25,7 +25,7 @@ from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import TYPE_CHECKING, TextIO
 
-from .core._row_ops import row_visible_text
+from .core._row_ops import row_text
 from .core.errors import DeclarationError
 from .core.span import Line, Span
 from .core.writer import ColorDepth, Writer, print_block, render_block_ansi
@@ -104,7 +104,7 @@ class PaintedHandler(logging.Handler):
 
     def __init__(
         self,
-        stream: TextIO = sys.stderr,
+        stream: TextIO | None = None,
         *,
         zoom: Zoom = Zoom.SUMMARY,
         width: int | None = None,
@@ -113,7 +113,7 @@ class PaintedHandler(logging.Handler):
         color_depth: ColorDepth | None = None,
     ) -> None:
         super().__init__()
-        self._stream = stream
+        self._stream = sys.stderr if stream is None else stream
         self._zoom = zoom
         self._width = width
         self._traceback_zoom = traceback_zoom
@@ -137,7 +137,7 @@ class PaintedHandler(logging.Handler):
             SEVERITY_VOCABULARY, {float(k): v.value for k, v in thresholds.items()}
         )
         self._color_depth = (
-            color_depth if color_depth is not None else Writer(stream).detect_color_depth()
+            color_depth if color_depth is not None else Writer(self._stream).detect_color_depth()
         )
         self._local = threading.local()
 
@@ -238,9 +238,7 @@ class PaintedHandler(logging.Handler):
     def _write(self, block: Block) -> None:
         """One atomic write of the rendered block under the handler lock."""
         if self._color_depth == ColorDepth.NONE:
-            text = "".join(
-                row_visible_text(block.row(i)).rstrip() + "\n" for i in range(block.height)
-            )
+            text = "".join(row_text(block.row(i)).rstrip() + "\n" for i in range(block.height))
         else:
             writer = Writer(self._stream, color_depth=self._color_depth)
             text = render_block_ansi(block, writer)

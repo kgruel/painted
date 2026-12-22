@@ -8,12 +8,13 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from ...core.fidelity import Fidelity
 
-from ...core._row_ops import take_row_prefix
-from ...core._text_width import display_width, truncate_ellipsis, truncate
+from ...core._row_ops import ellipsized, row_prefix
+from ...core._text_width import display_width, truncate_count, truncate_ellipsis
 from ...core.block import Block
 from ...core.cell import EMPTY_CELL, Cell, Style
 from ...core.compose import join_vertical
 from ...core.errors import ContractError
+from ._records import child_items, format_value, text_of
 
 if TYPE_CHECKING:
     from ...icon_set import IconSet
@@ -42,14 +43,17 @@ def tree_lens(
     """Render hierarchical data as an indented tree with branch characters.
 
     Supports:
-    - Nested dicts: keys as nodes, values as children
-    - Tuples (label, children): explicit tree structure
+    - Nested dicts, dataclasses and NamedTuples: keys as nodes, values as children
+    - Lists, tuples and sets: items as children, numbered from 0 (a set in sorted order)
+    - Tuples (label, children), children a list, dict or None: explicit tree structure
     - Objects with .children attribute: node protocol
+
+    Any other value is a leaf, shown as ``key: value``.
 
     Zoom levels:
     - 0: Root label + child count
     - 1: Root + immediate children (single line each)
-    - 2+: Full tree, depth expands with zoom
+    - 2+: Full tree, depth expands with zoom; a node left closed shows its child count
 
     Args:
         data: Tree data in supported format.
@@ -69,14 +73,16 @@ def tree_lens(
     if width <= 0:
         return Block.empty(0, 1)
 
-    label, children = _tree_extract(data)
+    own_label, children = _tree_extract(data)
+    label = "root" if own_label is None else own_label
     tree_branch, tree_last, tree_indent, tree_space = _get_tree_icons(icons)
 
     if zoom <= 0:
         # Root label + count only
         count = len(children) if children else 0
-        text = f"{label} [{count}]" if count else label
-        return _tree_truncate(text, width)
+        if count:
+            return Block.text(truncate_count(f"{label} [{count}]", width), Style(), width=width)
+        return _tree_truncate(label, width)
 
     # Build tree rows
     rows: list[Block] = []
@@ -107,35 +113,24 @@ def tree_lens(
     return join_vertical(*rows) if rows else Block.empty(width, 1)
 
 
-def _tree_extract(data: Any) -> tuple[str, list[tuple[str, Any]] | None]:
-    """Extract (label, children) from various tree representations."""
+def _tree_extract(data: Any) -> tuple[str | None, list[tuple[str, Any]] | None]:
+    """Extract (label, children); a container that names no label of its own has None."""
     # Tuple form: (label, children)
     if isinstance(data, tuple) and len(data) == 2:
         label, children = data
         if isinstance(label, str) and (children is None or isinstance(children, (list, dict))):
-            if children is None:
-                return label, None
-            if isinstance(children, dict):
-                return label, [(str(k), v) for k, v in children.items()]
-            return label, [(str(i), c) for i, c in enumerate(children)]
-
-    # Dict: keys as children
-    if isinstance(data, dict):
-        if not data:
-            return "{}", None
-        # Root is implicit, children are key-value pairs
-        return "root", [(str(k), v) for k, v in data.items()]
+            return label, None if children is None else child_items(children)
 
     # Node protocol: has .children attribute
-    if hasattr(data, "children") and hasattr(data, "__str__"):
-        children_attr = data.children
-        if isinstance(children_attr, (list, tuple)):
-            child_list = [(str(i), c) for i, c in enumerate(children_attr)]
-            return str(data), child_list if child_list else None
-        return str(data), None
+    if hasattr(data, "children") and not isinstance(data, dict):
+        if isinstance(data.children, (list, tuple)):
+            return text_of(data), child_items(data.children) or None
+        return text_of(data), None
 
-    # Leaf node
-    return str(data), None
+    children = child_items(data)
+    if children:
+        return None, children
+    return " ".join(format_value(data).splitlines()), None
 
 
 def _tree_render_children_themed(
@@ -171,7 +166,8 @@ def _tree_render_children_themed(
         branch = tree_last if is_last else tree_branch
         continuation = tree_space if is_last else tree_indent
 
-        _, grandchildren = _tree_extract(value)
+        own_label, grandchildren = _tree_extract(value)
+        text = key if own_label is None else f"{key}: {own_label}"
 
         # Calculate available width for content
         branch_prefix = prefix + branch
@@ -196,14 +192,8 @@ def _tree_render_children_themed(
             else:
                 # Default formatting
                 if grandchildren:
-                    text = f"{key} [{len(grandchildren)}]"
-                else:
-                    # Show value for leaf nodes
-                    if value is None or isinstance(value, (str, int, float, bool)):
-                        text = f"{key}: {value}"
-                    else:
-                        text = key
-                row_text = branch_prefix + _truncate_ellipsis(text, content_width)
+                    text = truncate_count(f"{text} [{len(grandchildren)}]", content_width)
+                row_text = branch_prefix + truncate_ellipsis(text, content_width)
                 rows.append(Block.text(row_text, Style(), width=width))
         else:
             # Expand this branch
@@ -212,7 +202,7 @@ def _tree_render_children_themed(
                     _node_row(node_renderer, key, value, depth, branch_prefix, content_width, width)
                 )
             else:
-                row_text = branch_prefix + _truncate_ellipsis(key, content_width)
+                row_text = branch_prefix + truncate_ellipsis(text, content_width)
                 rows.append(Block.text(row_text, Style(), width=width))
 
             _tree_render_children_themed(
@@ -266,8 +256,7 @@ def _fit_callback_row(content: Block, budget: int) -> tuple[list[Cell], list[str
     underline / reverse styling on a blank is visible on the HTML and buffer
     surfaces (even where the ANSI writer trims trailing spaces), and a ref on a
     blank is a denotation — both are content, and cutting them owes the ambient
-    ellipsis, with the physical-space waiver when content + marker cannot both
-    fit (``budget`` no wider than the marker).
+    ellipsis.
     """
     row = content.row(0)
     # The parallel ref lane, one entry per cell — cell_ref folds a uniform
@@ -277,24 +266,16 @@ def _fit_callback_row(content: Block, budget: int) -> tuple[list[Cell], list[str
     if content.width <= budget:
         return list(row), refs  # fits — nothing discarded
 
-    kept, _, _ = take_row_prefix(row, budget)
+    kept = row_prefix(row, budget)
     if all(cell == EMPTY_CELL for cell in row[len(kept) :]) and all(
         r is None for r in refs[len(kept) :]
     ):
-        return kept, refs[: len(kept)]  # only neutral padding discarded — a mark would be false
+        return list(kept), refs[: len(kept)]  # only neutral padding — a mark would be false
 
     from ...icon_set import current_icons
 
-    ellipsis = current_icons().ellipsis
-    ell_w = display_width(ellipsis)
-    if budget <= ell_w:
-        return kept, refs[: len(kept)]  # no room for content + marker — the plain cut stands
-    marked, _, _ = take_row_prefix(row, budget - ell_w)
-    marked_refs = list(refs[: len(marked)])
-    ellipsis_cells = list(Block.text(ellipsis, Style()).row(0))
-    marked.extend(ellipsis_cells)
-    marked_refs.extend([None] * len(ellipsis_cells))  # the mark denotes nothing
-    return marked, marked_refs
+    cells, marked_refs = ellipsized(row, refs, budget, current_icons().ellipsis)
+    return cells, marked_refs or []
 
 
 def _node_row(
@@ -309,8 +290,8 @@ def _node_row(
     """Assemble one node row: branch prefix + fitted callback content, padded to
     ``width``. Shared by the root (empty prefix, full width) and every child, so
     the one-row contract and content-aware fitting apply through one path. The
-    fitted content's refs are carried into the row; branch glyphs, the ellipsis
-    mark, and padding carry none (the ref lane stays ``None`` when nothing does).
+    fitted content's refs are carried into the row; branch glyphs, and
+    padding carry none (the ref lane stays ``None`` when nothing does).
     """
     content = _render_node(node_renderer, key, value, depth)
     branch_cells = list(
@@ -384,12 +365,5 @@ def _subtree_drop_evidence(count: int, width: int) -> Block:
 
 
 def _tree_truncate(text: str, width: int) -> Block:
-    """Create a single-row block, truncating if needed."""
-    if display_width(text) > width:
-        text = truncate_ellipsis(text, width) if width > 1 else truncate(text, width)
-    return Block.text(text, Style(), width=width)
-
-
-def _truncate_ellipsis(text: str, width: int) -> str:
-    """Truncate text with ellipsis if it exceeds width."""
-    return truncate_ellipsis(text, width) if width > 1 else truncate(text, width)
+    """A one-row block, marked if the text is cut."""
+    return Block.text(truncate_ellipsis(text, width), Style(), width=width)

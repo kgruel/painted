@@ -12,6 +12,7 @@ from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import fit_to_width, join_horizontal, join_vertical
 from ...palette import series_index
+from ._records import text_of
 
 
 def _flame_color_for_label(label: str, prev_idx: int, palette: tuple[Style, ...]) -> int:
@@ -88,8 +89,7 @@ def flame_lens(
 
     if zoom <= 0:
         text = f"flame: {total:.4g}"
-        if display_width(text) > width:
-            text = truncate_ellipsis(text, width) if width > 1 else truncate(text, width)
+        text = truncate_ellipsis(text, width)
         return Block.text(text, Style(), width=width)
 
     if height is not None:
@@ -122,7 +122,7 @@ def _flame_extract(data: Any) -> list[tuple[str, Any]]:
         return []
     result: list[tuple[str, Any]] = []
     for k, v in data.items():
-        result.append((str(k), v))
+        result.append((text_of(k), v))
     return sorted(result, key=lambda x: x[0])
 
 
@@ -133,7 +133,7 @@ def _flame_total(segments: list[tuple[str, Any]]) -> float:
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             total += float(v)
         elif isinstance(v, dict):
-            total += _flame_total([(str(ck), cv) for ck, cv in v.items()])
+            total += _flame_total([(text_of(ck), cv) for ck, cv in v.items()])
     return total
 
 
@@ -263,27 +263,12 @@ def _flame_row_layout(
         return widths, remainder
 
 
-def _flame_fit_label(label: str, width: int) -> str:
-    """Fit a segment label to ``width`` cells, marking the cut with the ambient
-    ellipsis where the segment is wider than one cell (RENDER_MODEL law 6); at
-    one cell the physical-space waiver stands (no room for content + mark)."""
-    if display_width(label) <= width:
-        return label
-    return truncate_ellipsis(label, width) if width > 1 else truncate(label, width)
-
-
 def _flame_remainder_text(count: int, width: int) -> str:
-    """The remainder marker: ``+N`` where the cells can spell it, else the ambient
-    ellipsis as the minimal resolution-loss mark (physical-space waiver)."""
+    """The remainder marker: ``+N`` where the cells can spell it, else the ambient ellipsis."""
     from ...icon_set import current_icons
 
     label = f"+{count}"
-    if display_width(label) <= width:
-        return label
-    ellipsis = current_icons().ellipsis
-    if display_width(ellipsis) <= width:
-        return ellipsis
-    return truncate(ellipsis, width)
+    return label if len(label) <= width else truncate(current_icons().ellipsis, width)
 
 
 def _flame_remainder_block(count: int, width: int) -> Block:
@@ -312,7 +297,7 @@ def _flame_build_row(
         color_idx = _flame_color_for_label(label, prev_color_idx, palette)
         prev_color_idx = color_idx
         style = palette[color_idx].merge(Style(reverse=True))
-        text = _flame_fit_label(label, seg_w)
+        text = truncate_ellipsis(label, seg_w)
         text = text + " " * max(0, seg_w - display_width(text))
         blocks.append(Block.text(text, style))
 
@@ -371,7 +356,7 @@ def _flame_render_levels(
             continue
 
         if isinstance(v, dict) and v:
-            child_segments = sorted([(str(ck), cv) for ck, cv in v.items()], key=lambda x: x[0])
+            child_segments = sorted([(text_of(ck), cv) for ck, cv in v.items()], key=lambda x: x[0])
             child_total = _flame_total(child_segments)
             # Fit to the parent's exact footprint: a child row can floor narrower
             # than seg_w (e.g. a trailing zero-valued child), and an unfitted band
@@ -386,7 +371,7 @@ def _flame_render_levels(
             color_idx = _flame_color_for_label(label, prev_color_idx, palette)
             prev_color_idx = color_idx
             child_style = palette[color_idx].merge(Style(reverse=True))
-            text = _flame_fit_label(label, seg_w)
+            text = truncate_ellipsis(label, seg_w)
             text = text + " " * max(0, seg_w - display_width(text))
             child_blocks.append(Block.text(text, child_style))
 
@@ -433,7 +418,7 @@ def _flame_expand_deeper(
 
         deeper: list[Block] = []
         if isinstance(v, dict) and v:
-            child_segments = sorted([(str(ck), cv) for ck, cv in v.items()], key=lambda x: x[0])
+            child_segments = sorted([(text_of(ck), cv) for ck, cv in v.items()], key=lambda x: x[0])
             child_total = _flame_total(child_segments)
             # Check if any children have dict grandchildren
             has_grandchildren = any(isinstance(cv, dict) and cv for _, cv in child_segments)
@@ -491,7 +476,7 @@ def _flame_render_vertical(
     """
     n = len(segments)
     if n == 0 or height <= 0:
-        return Block.empty(width, 1)
+        return Block.empty(width, max(0, height))
 
     # Column specs: (label, value, is_remainder, count). A tail remainder appears
     # only when the segments cannot all be seated (n > width, so col_width == 1
@@ -514,7 +499,7 @@ def _flame_render_vertical(
 
     m = len(specs)
     col_width = max(1, width // m)
-    chart_height = max(1, height - 1)  # reserve 1 row for labels
+    chart_height = height - 1  # the last row is for labels
     max_value = max((val for _, val, _, _ in specs), default=0.0)
     if max_value <= 0:
         max_value = 1.0
@@ -528,7 +513,7 @@ def _flame_render_vertical(
         if cw <= 0:
             continue
 
-        bar_height = max(1, round(val / max_value * chart_height))
+        bar_height = min(chart_height, max(1, round(val / max_value * chart_height)))
         empty_height = chart_height - bar_height
 
         if is_rem:
@@ -543,7 +528,7 @@ def _flame_render_vertical(
             prev_color_idx = color_idx
             bar_style = palette[color_idx].merge(Style(reverse=True))
             label_style = Style(dim=True)
-            label_text = _flame_fit_label(label, cw)
+            label_text = truncate_ellipsis(label, cw)
 
         # Label row (bottom)
         if display_width(label_text) == len(label_text):
@@ -558,7 +543,8 @@ def _flame_render_vertical(
         parts: list[Block] = []
         if empty_height > 0:
             parts.append(Block.empty(cw, empty_height))
-        parts.append(Block.empty(cw, bar_height, bar_style))
+        if bar_height > 0:
+            parts.append(Block.empty(cw, bar_height, bar_style))
         parts.append(label_block)
 
         columns.append(join_vertical(*parts))
@@ -575,5 +561,5 @@ def _seg_value(v: Any) -> float:
     if isinstance(v, (int, float)):
         return float(v)
     if isinstance(v, dict):
-        return _flame_total([(str(k), val) for k, val in v.items()])
+        return _flame_total([(text_of(k), val) for k, val in v.items()])
     return 0.0

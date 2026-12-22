@@ -1,0 +1,243 @@
+// The order in which painted changes a terminal and gives it back: Hold and the signal
+// handlers in src/painted/_terminal.py, and the teardown at the end of Surface.run.
+//
+// It says what happens in what order, not how. Execution may stop between any two steps:
+// an exception, Ctrl-C, a signal that kills, Ctrl-Z, or an error in the app's own teardown.
+//
+// Left out: SIGKILL and a second kill during the restore, which nothing can catch, and a
+// program started in the background, which has no terminal to give back.
+
+type Mode = | Screen | Cursor | Mouse | Raw
+
+type Phase =
+    | Going       // taking its modes one at a time, then running
+    | Unwinding   // giving them back: an exception, Ctrl-C, or a normal finish
+    | Returned    // painted's call is over and the app has control again
+    | Exiting     // the interpreter's exit hooks
+    | Dying       // a kill signal, caught
+    | Suspending  // Ctrl-Z, caught
+    | Stopped     // the shell has the terminal
+    | Resuming    // fg or bg
+    | Ended
+
+// All true in the code; each bug_ model turns one off.
+const NOTE_FIRST: Bool;        // the way back is noted before the change is made
+const CATCH_KILL: Bool;        // SIGTERM, SIGHUP and SIGQUIT restore before they kill
+const TEARDOWN_CAN_FAIL: Bool; // an error in the app's teardown doesn't skip the rest
+const EXIT_HOOK: Bool;         // what an interrupted restore left is given back at exit
+const CATCH_STOP: Bool;        // Ctrl-Z restores before it stops
+const TAKE_AGAIN: Bool;        // and the modes are taken again afterwards
+const FOREGROUND_ONLY: Bool;   // but only by a job that has the terminal
+
+struct State {
+    modes: Seq<Mode>,   // what this program changes, in order
+    taken: Int,
+    halfway: Bool,      // between noting a change and making it
+    noted: Set<Mode>,   // what painted knows it must give back
+    changed: Set<Mode>, // how the terminal differs from how it was found
+    phase: Phase,
+    back: Phase,        // what Ctrl-Z interrupted
+    torn_down: Bool,
+    foreground: Bool,
+}
+
+impl State {
+    action init() -> State {
+        // Surface, InPlaceRenderer, KeyboardInput, and the raw-mode prompt.
+        let modes = one_of({[Screen, Cursor, Mouse, Raw], [Cursor], [Raw], [Cursor, Raw]});
+        State {
+            modes,
+            taken: 0,
+            halfway: false,
+            noted: {},
+            changed: {},
+            phase: Going,
+            back: Going,
+            torn_down: false,
+            foreground: true,
+        }
+    }
+
+    fn running(self) -> Bool { self.phase == Going && self.taken == self.modes.len() }
+    fn interruptible(self) -> Bool { self.phase == Going || self.phase == Unwinding }
+
+    action take(self) -> State {
+        require self.phase == Going && self.taken < self.modes.len();
+        let m = self.modes[self.taken];
+        let s = if NOTE_FIRST != self.halfway {
+            Self { ..self, noted: self.noted | {m} }
+        } else {
+            Self { ..self, changed: self.changed | {m} }
+        };
+        Self { ..s, halfway: !self.halfway, taken: if self.halfway { self.taken + 1 } else { self.taken } }
+    }
+
+    action finish_or_raise(self) -> State {
+        require self.phase == Going;
+        Self { ..self, phase: Unwinding }
+    }
+
+    // Keys first, then the app's teardown, then the screen.
+    action give_back(self) -> State {
+        require self.phase == Unwinding;
+        require self.torn_down || Raw in self.noted;
+        let m = one_of(self.noted);
+        require self.torn_down || m == Raw;
+        Self { ..self, noted: self.noted - {m}, changed: self.changed - {m} }
+    }
+
+    action app_teardown(self) -> State {
+        require self.phase == Unwinding && !self.torn_down && !(Raw in self.noted);
+        let fails = one_of({true, false});
+        let skips = fails && !TEARDOWN_CAN_FAIL;
+        Self { ..self, torn_down: true, phase: if skips { Returned } else { Unwinding } }
+    }
+
+    action returned(self) -> State {
+        require self.phase == Unwinding && self.torn_down && self.noted == {};
+        Self { ..self, phase: Returned }
+    }
+
+    action ctrl_c_during_restore(self) -> State {
+        require self.phase == Unwinding;
+        Self { ..self, phase: Exiting }
+    }
+
+    action exit(self) -> State {
+        require self.phase == Returned || self.phase == Exiting;
+        Self { ..self, phase: Ended, changed: if EXIT_HOOK { self.changed - self.noted } else { self.changed } }
+    }
+
+    action killed(self) -> State {
+        require !(self.phase in {Dying, Ended});
+        Self { ..self, phase: if CATCH_KILL { Dying } else { Ended } }
+    }
+
+    action die(self) -> State {
+        require self.phase == Dying;
+        let left = self.changed & self.noted;
+        any {
+            { require left == {}; Self { ..self, phase: Ended } },
+            { let m = one_of(left); Self { ..self, changed: self.changed - {m} } },
+        }
+    }
+
+    action ctrl_z(self) -> State {
+        require self.interruptible();
+        Self { ..self, back: self.phase, phase: if CATCH_STOP { Suspending } else { Stopped } }
+    }
+
+    action suspend(self) -> State {
+        require self.phase == Suspending;
+        let left = self.changed & self.noted;
+        any {
+            { require left == {}; Self { ..self, phase: Stopped } },
+            { let m = one_of(left); Self { ..self, changed: self.changed - {m} } },
+        }
+    }
+
+    // The shell sets the terminal for itself, so raw input is lost whatever painted did.
+    action fg(self) -> State {
+        require self.phase == Stopped || (self.phase == Resuming && !self.foreground);
+        Self { ..self, phase: Resuming, foreground: true, changed: self.changed - {Raw} }
+    }
+
+    action bg(self) -> State {
+        require self.phase == Stopped && self.back == Going && self.taken == self.modes.len();
+        Self { ..self, phase: Resuming, foreground: false }
+    }
+
+    // Keys first: the system holds a background job there until fg, before it draws.
+    action resume(self) -> State {
+        require self.phase == Resuming;
+        let left = if TAKE_AGAIN { self.noted - self.changed } else { {} };
+        any {
+            { require left == {}; Self { ..self, phase: self.back } },
+            {
+                let m = one_of(left);
+                require !FOREGROUND_ONLY || m == Raw || !(Raw in left);
+                require !FOREGROUND_ONLY || m != Raw || self.foreground;
+                if FOREGROUND_ONLY && !self.foreground {
+                    Self { ..self, noted: self.noted - {m} }
+                } else {
+                    Self { ..self, changed: self.changed | {m} }
+                }
+            },
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            self.take(), self.finish_or_raise(), self.give_back(), self.app_teardown(),
+            self.returned(), self.ctrl_c_during_restore(), self.exit(), self.killed(), self.die(),
+            self.ctrl_z(), self.suspend(), self.fg(), self.bg(), self.resume(),
+        }
+    }
+
+    // Whoever has the terminal next, the app, the shell or nobody, finds it as it was.
+    // Broken, the user is left with no echo, no cursor, or a mouse that types.
+    fn as_it_was_found(self) -> Bool {
+        (self.phase in {Returned, Stopped, Ended} || !self.foreground) ==> self.changed == {}
+    }
+
+    // Broken, the app is on the screen after fg but its keys don't work.
+    fn runs_with_its_modes(self) -> Bool {
+        self.running() && self.foreground ==> self.noted == self.changed
+    }
+}
+
+model any_program {
+    const NOTE_FIRST = true;
+    const CATCH_KILL = true;
+    const TEARDOWN_CAN_FAIL = true;
+    const EXIT_HOOK = true;
+    const CATCH_STOP = true;
+    const TAKE_AGAIN = true;
+    const FOREGROUND_ONLY = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::as_it_was_found, State::runs_with_its_modes];
+    deadlock = false;
+}
+
+model bug_kill_leaves_the_terminal_changed {
+    ..any_program;
+    const CATCH_KILL = false;
+    expect = invariant(State::as_it_was_found);
+}
+
+model bug_failing_teardown_skips_the_restore {
+    ..any_program;
+    const TEARDOWN_CAN_FAIL = false;
+    expect = invariant(State::as_it_was_found);
+}
+
+model bug_change_is_made_before_it_is_noted {
+    ..any_program;
+    const NOTE_FIRST = false;
+    expect = invariant(State::as_it_was_found);
+}
+
+model bug_interrupted_restore_is_not_finished {
+    ..any_program;
+    const EXIT_HOOK = false;
+    expect = invariant(State::as_it_was_found);
+}
+
+model bug_ctrl_z_leaves_the_terminal_changed {
+    ..any_program;
+    const CATCH_STOP = false;
+    expect = invariant(State::as_it_was_found);
+}
+
+model bug_fg_does_not_take_the_modes_again {
+    ..any_program;
+    const TAKE_AGAIN = false;
+    expect = invariant(State::runs_with_its_modes);
+}
+
+model bug_bg_changes_the_shells_terminal {
+    ..any_program;
+    const FOREGROUND_ONLY = false;
+    expect = invariant(State::as_it_was_found);
+}

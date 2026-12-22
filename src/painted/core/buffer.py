@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import warnings
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import cast
 
-from wcwidth import wcwidth
-
-from ._row_ops import blank_cell
+from ._row_ops import blank_cell, cells_from_text, char_cells, check_row, cut_row, paired, tiled
+from ._text_width import reach
 from .cell import EMPTY_CELL, Cell, Style
 
 
@@ -20,6 +20,10 @@ class CellWrite:
     y: int
     cell: Cell
     ref: str | None = None
+
+
+_Clip = tuple[int, int, int, int]
+"""Left, top, right and bottom of what may be written; right and bottom are outside it."""
 
 
 class Buffer:
@@ -42,6 +46,13 @@ class Buffer:
             slots["_refs"] = slots.pop("_ids")
         for name, value in slots.items():
             object.__setattr__(self, name, value)
+        cells, refs, w = self._cells, self._refs, self.width
+        self._cells, self._refs = [], None if refs is None else []
+        for i in range(0, len(cells), w or 1):
+            row, lane = paired(cells[i : i + w], refs and refs[i : i + w])
+            self._cells.extend(row)
+            if self._refs is not None:
+                self._refs.extend(lane or ())
 
     def _ensure_refs(self) -> list[str | None]:
         if self._refs is None:
@@ -60,21 +71,13 @@ class Buffer:
         return self._cells[idx]
 
     def put(self, x: int, y: int, char: str, style: Style) -> None:
-        """Set a single cell. Out-of-bounds writes are silently ignored."""
-        idx = self._index(x, y)
-        if idx is None:
-            return
-        self._cells[idx] = Cell(char, style)
-        if self._refs is not None:
-            self._refs[idx] = None
+        """Set one character. What falls outside the buffer is silently ignored; a wide
+        character that is cut there is a blank."""
+        self._put_row(x, y, char_cells(char, style), None, None, self._bounds)
 
     def put_ref(self, x: int, y: int, char: str, style: Style, ref: str) -> None:
-        """Set a single cell and record a semantic ref for hit-testing."""
-        idx = self._index(x, y)
-        if idx is None:
-            return
-        self._cells[idx] = Cell(char, style)
-        self._ensure_refs()[idx] = ref
+        """Set one character and record a semantic ref for hit-testing."""
+        self._put_row(x, y, char_cells(char, style), ref, None, self._bounds)
 
     def put_id(self, x: int, y: int, char: str, style: Style, id: str) -> None:
         """Deprecated alias for :meth:`put_ref` (removed at 1.0)."""
@@ -88,67 +91,73 @@ class Buffer:
     def put_text(self, x: int, y: int, text: str, style: Style, ref: str | None = None) -> None:
         """Write a string horizontally, respecting wide characters.
 
-        ``ref`` stamps the denotation channel on every cell the text covers
-        (a wide glyph's placeholder included); ``None`` clears it — a write
-        always wins, so a ref-less write over a linked cell un-links it.
+        ``ref`` stamps the denotation channel on every cell the text covers; ``None``
+        clears it — a write always wins, so a ref-less write over a linked cell un-links it.
         """
-        col = x
-        blank = blank_cell(style)
-        # A None ref only needs clearing where a grid already exists; a real
-        # ref must allocate one.
-        refs = self._ensure_refs() if ref is not None else self._refs
-        for ch in text:
-            w = wcwidth(ch)
-            if w < 0:
-                # Non-printable — skip
-                continue
-            if w == 0:
-                # Zero-width (combining) — skip
-                continue
-            if w == 1:
-                idx = self._index(col, y)
-                if idx is not None:
-                    self._cells[idx] = Cell(ch, style)
-                    if refs is not None:
-                        refs[idx] = ref
-                col += w
-                continue
-
-            # Only write a wide glyph when it fully fits; otherwise blank the
-            # visible overlap so the row stays column-valid.
-            if 0 <= col and col + w <= self.width and 0 <= y < self.height:
-                idx = self._index(col, y)
-                if idx is not None:
-                    self._cells[idx] = Cell(ch, style)
-                    if refs is not None:
-                        refs[idx] = ref
-                for dx in range(1, w):
-                    next_idx = self._index(col + dx, y)
-                    if next_idx is not None:
-                        self._cells[next_idx] = blank
-                        if refs is not None:
-                            refs[next_idx] = ref
-            else:
-                for dx in range(w):
-                    idx = self._index(col + dx, y)
-                    if idx is not None:
-                        self._cells[idx] = blank
-                        if refs is not None:
-                            # A blanked overlap is not the glyph — it denotes
-                            # nothing, whatever ref the write carried.
-                            refs[idx] = None
-            col += w
+        self._put_text(x, y, text, style, ref, self._bounds)
 
     def fill(self, x: int, y: int, w: int, h: int, char: str, style: Style) -> None:
         """Fill a rectangular region with a character+style."""
-        cell = Cell(char, style)
-        for row in range(y, y + h):
-            for col in range(x, x + w):
-                idx = self._index(col, row)
-                if idx is not None:
-                    self._cells[idx] = cell
-                    if self._refs is not None:
-                        self._refs[idx] = None
+        self._fill(x, y, w, h, char, style, self._bounds)
+
+    # Everything that writes comes through `_put_row`, so it is the one place that keeps the
+    # two halves of a wide character together, and the one place that clips.
+
+    @property
+    def _bounds(self) -> _Clip:
+        return (0, 0, self.width, self.height)
+
+    def _put_text(
+        self, x: int, y: int, text: str, style: Style, ref: str | None, clip: _Clip
+    ) -> None:
+        if not clip[1] <= y < clip[3]:
+            return
+        # One column over, so that a wide character the edge cuts is there to be cut.
+        room = clip[2] - x + 1
+        self._put_row(x, y, cells_from_text(text, style, max_width=room), ref, None, clip)
+
+    def _fill(self, x: int, y: int, w: int, h: int, char: str, style: Style, clip: _Clip) -> None:
+        row = tiled(char, w, style)
+        for by in range(max(y, clip[1]), min(y + h, clip[3])):
+            self._put_row(x, by, row, None, None, clip)
+
+    def _put_row(
+        self,
+        x: int,
+        y: int,
+        row: Sequence[Cell],
+        ref: str | None,
+        refs: Sequence[str | None] | None,
+        clip: _Clip,
+    ) -> None:
+        """Lay whole characters on one row, inside ``clip``, which must lie on the buffer.
+
+        ``refs`` has one for each cell; without it, all have ``ref``. Half of a wide
+        character left by a cut, or by what is laid over the other half, becomes a blank
+        that keeps its style and its ref.
+        """
+        left, top, right, bottom = clip
+        start, stop = max(left - x, 0), min(right - x, len(row))
+        if start >= stop or not top <= y < bottom:
+            return
+        if start or stop < len(row):
+            row, refs = cut_row(row, start, stop), refs and refs[start:stop]
+        first = y * self.width + x + start
+        end = first + len(row)
+
+        cells = self._cells
+        if cells[first].char == "":
+            cells[first - 1] = blank_cell(cells[first - 1].style)
+        if end < len(cells) and cells[end].char == "":
+            cells[end] = blank_cell(cells[end].style)
+        cells[first:end] = row
+
+        if refs is not None:
+            self._ensure_refs()[first:end] = refs
+        elif ref is not None:
+            self._ensure_refs()[first:end] = [ref] * len(row)
+        elif self._refs is not None:
+            self._refs[first:end] = [None] * len(row)
 
     def region(self, x: int, y: int, w: int, h: int) -> BufferView:
         """Return a view that translates coordinates to a sub-region."""
@@ -170,6 +179,9 @@ class Buffer:
         ref still emits a write — the stale-hyperlink blind spot (design §5).
         When neither side has a ref grid — the common case — the fast
         list-equality short-circuit stays.
+
+        A terminal may draw a character of several code points wider than it is,
+        over the cells after it. Those are written again even if they are unchanged.
         """
         width = self.width
         cells = self._cells
@@ -197,17 +209,19 @@ class Buffer:
 
         writes: list[CellWrite] = []
         append = writes.append
+        covered = 0
         for i, cell in enumerate(cells):
             other_cell = other_cells[i]
-            cell_same = cell is other_cell or cell == other_cell
-            if has_refs:
-                self_ref = self_refs[i] if self_refs is not None else None
-                other_ref = other_refs[i] if other_refs is not None else None
-                if cell_same and self_ref == other_ref:
-                    continue
-                append(CellWrite(i % width, i // width, cell, self_ref))
-            elif not cell_same:
-                append(CellWrite(i % width, i // width, cell))
+            ref = self_refs[i] if self_refs is not None else None
+            if (
+                i >= covered
+                and (cell is other_cell or cell == other_cell)
+                and (not has_refs or ref == (other_refs[i] if other_refs is not None else None))
+            ):
+                continue
+            append(CellWrite(i % width, i // width, cell, ref))
+            if len(cell.char) > 1:
+                covered = max(covered, min(i + reach(cell.char), i - i % width + width))
         return writes
 
     def line_hashes(self, *, include_style: bool = True) -> list[int]:
@@ -258,6 +272,7 @@ class Buffer:
         top/bottom are 0-based inclusive. Positive n scrolls up (content moves up),
         negative n scrolls down. Newly uncovered lines are filled with `fill`.
         """
+        check_row((fill,))
         if n == 0:
             return
 
@@ -319,7 +334,7 @@ class Buffer:
 class BufferView:
     """A clipped view into a Buffer with coordinate translation."""
 
-    __slots__ = ("_buffer", "_ox", "_oy", "_w", "_h")
+    __slots__ = ("_buffer", "_ox", "_oy", "_w", "_h", "_bounds")
 
     def __init__(self, buffer: Buffer, ox: int, oy: int, w: int, h: int):
         self._buffer = buffer
@@ -327,6 +342,13 @@ class BufferView:
         self._oy = oy
         self._w = w
         self._h = h
+        # The one place that says where a view may write: a view can hang off its buffer.
+        self._bounds: _Clip = (
+            max(ox, 0),
+            max(oy, 0),
+            min(ox + w, buffer.width),
+            min(oy + h, buffer.height),
+        )
 
     @property
     def width(self) -> int:
@@ -336,21 +358,13 @@ class BufferView:
     def height(self) -> int:
         return self._h
 
-    def _clip(self, x: int, y: int) -> tuple[int, int] | None:
-        """Translate and clip. Returns absolute coords or None if out of bounds."""
-        if 0 <= x < self._w and 0 <= y < self._h:
-            return (self._ox + x, self._oy + y)
-        return None
-
     def put(self, x: int, y: int, char: str, style: Style) -> None:
-        pos = self._clip(x, y)
-        if pos:
-            self._buffer.put(pos[0], pos[1], char, style)
+        row = char_cells(char, style)
+        self._buffer._put_row(self._ox + x, self._oy + y, row, None, None, self._bounds)
 
     def put_ref(self, x: int, y: int, char: str, style: Style, ref: str) -> None:
-        pos = self._clip(x, y)
-        if pos:
-            self._buffer.put_ref(pos[0], pos[1], char, style, ref)
+        row = char_cells(char, style)
+        self._buffer._put_row(self._ox + x, self._oy + y, row, ref, None, self._bounds)
 
     def put_id(self, x: int, y: int, char: str, style: Style, id: str) -> None:
         """Deprecated alias for :meth:`put_ref` (removed at 1.0)."""
@@ -366,49 +380,14 @@ class BufferView:
 
         ``ref`` mirrors ``Buffer.put_text``: stamped on every covered cell,
         cleared by a ref-less write."""
-
-        def _put(px: int, py: int, ch: str, st: Style) -> None:
-            if ref is not None:
-                self._buffer.put_ref(px, py, ch, st, ref)
-            else:
-                self._buffer.put(px, py, ch, st)
-
-        col = x
-        blank = blank_cell(style)
-        for ch in text:
-            w = wcwidth(ch)
-            if w <= 0:
-                continue
-
-            if w == 1:
-                if 0 <= col < self._w and 0 <= y < self._h:
-                    _put(self._ox + col, self._oy + y, ch, style)
-                col += w
-                continue
-
-            if 0 <= col and col + w <= self._w and 0 <= y < self._h:
-                _put(self._ox + col, self._oy + y, ch, style)
-                for dx in range(1, w):
-                    _put(self._ox + col + dx, self._oy + y, " ", style)
-            else:
-                for dx in range(w):
-                    px = col + dx
-                    if 0 <= px < self._w and 0 <= y < self._h:
-                        # A blanked overlap denotes nothing — always ref-less.
-                        self._buffer.put(self._ox + px, self._oy + y, blank.char, blank.style)
-            col += w
+        self._buffer._put_text(self._ox + x, self._oy + y, text, style, ref, self._bounds)
 
     def fill(self, x: int, y: int, w: int, h: int, char: str, style: Style) -> None:
         """Fill a region, clipping to view bounds."""
-        for row in range(y, y + h):
-            for col in range(x, x + w):
-                pos = self._clip(col, row)
-                if pos:
-                    self._buffer.put(pos[0], pos[1], char, style)
+        self._buffer._fill(self._ox + x, self._oy + y, w, h, char, style, self._bounds)
 
     def hit(self, x: int, y: int) -> str | None:
         """Return the semantic ref at a local coordinate (or None)."""
-        pos = self._clip(x, y)
-        if not pos:
-            return None
-        return self._buffer.hit(pos[0], pos[1])
+        left, top, right, bottom = self._bounds
+        x, y = self._ox + x, self._oy + y
+        return self._buffer.hit(x, y) if left <= x < right and top <= y < bottom else None

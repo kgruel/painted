@@ -1,99 +1,27 @@
-"""Tests for optional hit-testing (mouse picking) support."""
+"""A ref follows its block through layout, so a click finds what was drawn there."""
 
-from painted import Block, Style, border, join_horizontal, join_vertical, pad, truncate, vslice
+import pytest
+
+from painted import Block, border, join_horizontal, join_vertical, pad, truncate, vslice
 from painted.tui import Buffer
 
-
-def test_buffer_hit_none_when_unused():
-    buf = Buffer(3, 1)
-    buf.put(0, 0, "x", Style())
-    assert buf.hit(0, 0) is None
+A, B = Block.text("AA", ref="a"), Block.text("BB", ref="b")
 
 
-def test_block_paint_records_ref():
-    buf = Buffer(5, 3)
-    b = Block.text("hi", Style(), ref="greet")
-    b.paint(buf, 1, 1)
-    assert buf.hit(1, 1) == "greet"
-    assert buf.hit(2, 1) == "greet"
-    assert buf.hit(0, 0) is None
-
-
-def test_bufferview_translates_hit():
-    buf = Buffer(6, 4)
-    view = buf.region(2, 1, 3, 2)
-    Block.text("X", Style(), ref="x").paint(view, 1, 0)
-    assert buf.hit(3, 1) == "x"
-    assert view.hit(1, 0) == "x"
-    assert view.hit(2, 1) is None
-
-
-def test_join_horizontal_preserves_refs_and_gap_is_none():
-    a = Block.text("AA", Style(), ref="a")
-    b = Block.text("BB", Style(), ref="b")
-    joined = join_horizontal(a, b, gap=1)
-
-    buf = Buffer(joined.width, joined.height)
-    joined.paint(buf, 0, 0)
-
-    assert buf.hit(0, 0) == "a"
-    assert buf.hit(1, 0) == "a"
-    assert buf.hit(2, 0) is None  # gap
-    assert buf.hit(3, 0) == "b"
-    assert buf.hit(4, 0) == "b"
-
-
-def test_pad_propagates_uniform_ref():
-    b = Block.text("X", Style(), ref="padded")
-    padded = pad(b, left=1, right=1, top=1, bottom=1)
-
-    buf = Buffer(padded.width, padded.height)
-    padded.paint(buf, 0, 0)
-
-    assert buf.hit(0, 0) == "padded"  # padding
-    assert buf.hit(1, 1) == "padded"  # content
-
-
-def test_border_default_inherits_uniform_ref():
-    b = Block.text("X", Style(), ref="inner")
-    framed = border(b)
-
-    buf = Buffer(framed.width, framed.height)
-    framed.paint(buf, 0, 0)
-
-    assert buf.hit(0, 0) == "inner"  # border
-    assert buf.hit(1, 1) == "inner"  # content
-
-
-def test_border_ref_overrides_border_cells_only():
-    b = Block.text("X", Style(), ref="inner")
-    framed = border(b, ref="border")
-
-    buf = Buffer(framed.width, framed.height)
-    framed.paint(buf, 0, 0)
-
-    assert buf.hit(0, 0) == "border"  # border
-    assert buf.hit(1, 1) == "inner"  # content
-
-
-def test_truncate_preserves_uniform_ref():
-    b = Block.text("hello", Style(), ref="t")
-    t = truncate(b, 3)
-
-    buf = Buffer(t.width, t.height)
-    t.paint(buf, 0, 0)
-
-    assert buf.hit(0, 0) == "t"
-    assert buf.hit(1, 0) == "t"
-    assert buf.hit(2, 0) == "t"
-
-
-def test_vslice_preserves_composed_refs():
-    top = Block.text("A", Style(), ref="a")
-    bot = Block.text("B", Style(), ref="b")
-    joined = join_vertical(top, bot)
-    sliced = vslice(joined, 1, 1)
-
-    buf = Buffer(sliced.width, sliced.height)
-    sliced.paint(buf, 0, 0)
-    assert buf.hit(0, 0) == "b"
+@pytest.mark.parametrize(
+    ("block", "refs"),
+    [
+        (join_horizontal(A, B, gap=1), ["aa bb"]),
+        (pad(A, left=1, right=1, top=1), ["aaaa", "aaaa"]),
+        (border(A), ["aaaa", "aaaa", "aaaa"]),
+        (border(A, ref="b"), ["bbbb", "baab", "bbbb"]),
+        (truncate(A, 1), ["a"]),
+        (vslice(join_vertical(A, B), 1, 1), ["bb"]),
+    ],
+    ids=["join", "pad", "border", "border with its own ref", "truncate", "vslice"],
+)
+def test_each_place_answers_with_the_ref_drawn_there(block: Block, refs: list[str]) -> None:
+    buffer = Buffer(block.width + 1, block.height + 1)
+    block.paint(buffer.region(1, 1, block.width, block.height), 0, 0)
+    hits = [[buffer.hit(x, y) or " " for x in range(buffer.width)] for y in range(buffer.height)]
+    assert ["".join(row) for row in hits] == [" " * buffer.width, *(" " + row for row in refs)]

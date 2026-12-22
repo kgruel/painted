@@ -233,14 +233,17 @@ starts paying. Not on the roadmap.
 
 The render-model audit's tearing finding (RENDER_MODEL §7 Q2b): relative
 cursor addressing cannot repaint rows already released to scrollback, so a
-live frame taller than the viewport tears on the next redraw — and tearing
+live frame that scrolls the viewport tears on the next redraw — and tearing
 *silently* is the one answer the model forbids. The declaration, ratified
 2026-07-11 (Kyle, rode roadmap Milestone 2):
 
 **`InPlaceRenderer` clips with evidence.** On a TTY, `render()` fits each
-frame to the viewport: the top `rows − 1` frame rows survive and a dim
-evidence row — `… +N rows` (ambient icon set, so it degrades to ASCII) —
-takes the last line. The loss is marked, never silent, and a mid-run resize
+frame to `rows − 1` lines, because the cursor rests on the row below the frame:
+a taller frame scrolls the terminal by one, and the next redraw starts a row too
+low. The top `rows − 2` frame rows survive and a dim evidence row — `… +N rows`
+(ambient icon set, so it degrades to ASCII) — takes the frame's last line.
+(Corrected 2026-12-22: this said the frame may fill all `rows`, and the code did
+that, so every clipped frame lost a row and showed another twice.) The loss is marked, never silent, and a mid-run resize
 degrades gracefully instead of tearing or crashing. Law-6 ownership holds:
 the delivery is viewporting natural-height content, so the delivery owns the
 evidence (primitives stay silent by contract).
@@ -271,3 +274,46 @@ would be a separate `run_cli` behavior and would swap delivery worlds
 mid-run); *refuse* turns a terminal resize into a crash in exactly the
 progress/spinner domain this tier exists for; *frame-must-fit as documented
 contract* is the forbidden silence wearing prose.
+
+## 11. Giving the terminal back (2026-12-22)
+
+Both tiers borrow the terminal: `InPlaceRenderer` hides the cursor, `Surface` also takes
+the alt screen, mouse reporting and raw input, and a prompt takes the cursor and raw
+input. Whoever has the terminal next finds it as painted found it, wherever the program
+stops. `specs/terminal.spock` is the model of the order; `_terminal.py` is the one
+implementation, and `Surface`, `InPlaceRenderer` and `KeyboardInput` all use it.
+
+- **The way back is noted before the change is made**, so no stop falls between them. What
+  an interrupted restore leaves is given back as the interpreter exits.
+- **A frame that was cut short is ended first**: synchronized output off, style reset. On
+  Ctrl-C the terminal itself drops output it hasn't shown yet.
+- **SIGTERM, SIGHUP and SIGQUIT restore, then kill.** The process still dies by the
+  signal, at once: no `finally` runs, as before. painted handles a signal only while it
+  holds the terminal and only if the disposition is the default. A handler the app
+  installed runs instead, and one it installs meanwhile is left in place.
+- **Ctrl-Z restores, then stops.** After `fg` the modes are taken again; a `Surface` lays
+  out and repaints as after a resize, and an in-place region draws its last frame again
+  below what the shell wrote. A full-screen job resumed by `bg` is stopped by the system
+  before it draws; an in-place one goes on without hiding the shell's cursor.
+- **The app's teardown runs before the restore and can't prevent it.** Its error is raised
+  afterwards, on the normal screen.
+- **A resize is applied inside the loop**, so an error in `layout` or a host-event sink
+  ends the delivery like any other. asyncio only logs one raised in a signal callback.
+- **A terminal that has closed ends the loop.** Without that, an app that ignores SIGHUP
+  waits for ever for a key.
+- **Off the main thread no signal is touched**, because Python allows it nowhere else. The
+  restore on exit and on exceptions still holds there.
+
+Out of reach: SIGKILL and SIGSTOP; a kill while the main thread is inside a long call into
+C, which waits for the call to return; one that lands in the instant before the app itself
+starts to wait, which Python handles when the wait ends (painted's own waits are short, and
+a second kill always works); and a terminal paused by Ctrl-S, whose screen can't
+be written to, so a kill gives up on it after a second.
+
+**An interrupted stream delivers its last frame on every route.** The surface tier deposits
+it (§4) and the in-place region keeps it. Piped or `--plain`, where only the last frame is
+ever printed, Ctrl-C prints it instead of losing it. The exit code stays 0.
+
+**A closed pipe ends quietly.** In `tool | head -1` the run returns 141, what a shell
+reports for a program that SIGPIPE killed, and prints no traceback. After Ctrl-C, which
+ends the reader as well, it is still 0.

@@ -64,6 +64,7 @@ from painted import (
 )
 from painted.capabilities import Capabilities, current_capabilities, use_capabilities
 from painted.cli import Tag
+from painted.core import display_width
 from painted.palette import PAINTED_PALETTE, current_palette, use_palette
 
 from _harness import ShowcaseArg, plate, showcase_main
@@ -644,8 +645,8 @@ def view(visit: Visit, columns: int, rows: int) -> Block:
             y = math.floor((_EYE + (2 * r + 1 - rows) * scale) / 2) - _EYE // 2 + source.height // 2
             if 0 <= y < source.height:
                 refs[r][i] = source.cell_ref(x, y) or name
-                if exact:
-                    cell = source.row(y)[x]
+                cell = source.row(y)[x]
+                if exact and display_width(cell.char) == 1:  # half a wide character can't go up
                     cells[r][i] = on_canvas(cell) if caps.color else cell
     return Block(cells, columns, refs=refs)
 

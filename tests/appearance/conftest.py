@@ -12,8 +12,7 @@ up as a precise one-line diff instead of sailing through a stripped text match.
 Why structured JSON and not raw ANSI: the legacy golden normalizer right-strips
 every line, which would silently corrupt a trailing SGR reset. Structured runs
 are normalizer-safe, diff-stable, and human-readable. The writer's ANSI *bytes*
-are a separate concern, covered by the totality properties in
-`tests/property/test_writer_output.py`.
+are a separate concern: `tests/property/test_screen.py` plays them on a terminal.
 
 Snapshots live under `tests/appearance/snapshots/<module>/<test>/<name>.json`.
 Regenerate with `--update-appearance`; the git diff is the review.
@@ -28,7 +27,6 @@ from pathlib import Path
 
 import pytest
 
-from painted.core._row_ops import iter_row_spans
 from painted.core.block import Block
 from painted.core.cell import Style
 
@@ -57,10 +55,8 @@ def _style_fields(style: Style) -> dict:
 def _row_runs(row_cells, row_refs=None) -> list[dict]:
     """Coalesce a row into runs of identical style *and* ref.
 
-    `iter_row_spans` yields one span per visible glyph (wide chars as a lead +
-    placeholder pair); we merge consecutive spans that share a style and a ref. A
-    run's text is the visible glyphs (placeholders dropped), matching
-    `row_visible_text`. A run carries a `ref` key only when its denotation is
+    A run's text is what the row reads as: the right half of a wide character adds
+    nothing to it. A run carries a `ref` key only when its denotation is
     non-None — so a ref-less block serializes byte-identically to before the ref
     dimension existed, and refs surface as a precise diff exactly as Style does.
     """
@@ -76,10 +72,9 @@ def _row_runs(row_cells, row_refs=None) -> list[dict]:
                 run["ref"] = cur_ref
             runs.append(run)
 
-    for span in iter_row_spans(row_cells, row_refs):
-        glyph = span.cells[0].char
-        style = span.cells[0].style
-        ref = span.refs[0] if span.refs is not None else None
+    for x, cell in enumerate(row_cells):
+        glyph, style = cell.char, cell.style
+        ref = row_refs[x] if row_refs is not None else None
         if cur_style is not None and style == cur_style and ref == cur_ref:
             cur_text.append(glyph)
         else:

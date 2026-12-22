@@ -25,7 +25,7 @@ assumptions:
    each with an id-free fast path and a grid-building path. `Block.paint`
    moves it into `Buffer._ids` (flat, lazily allocated); `Buffer.hit` /
    `Surface.hit` read it. Test coverage is real
-   (`test_hit_testing.py`, `test_compose_extended.py` exercise per-cell
+   (`test_hit_testing.py`, `property/test_compose.py` exercise per-cell
    grids through every op).
 2. **Only one of five deliveries reads it.** TUI hit-testing consumes the
    channel; ANSI, HTML, PLAIN, JSON ignore it. PLAIN and JSON are correct
@@ -66,7 +66,10 @@ Per delivery:
 every Block operation that moves cells — construction, join, pad, border,
 truncate, vslice, paint. Overwriting a cell without a ref clears the ref
 (`Buffer.put`/`put_text` null the slot): an annotation is only as fresh as
-the last paint.
+the last paint. When half of a wide character is cut off, or written over, the
+blank left in its place keeps its ref as it keeps its style. Padding that no
+character stood in has only a ref given to the whole block. An ellipsis has the ref
+of the first character it hides, so a link that is cut can still be followed there.
 
 ## 3. The naming pass — `id` becomes `ref`
 
@@ -132,7 +135,7 @@ from painted import RefScheme, use_refs
 use_refs(RefScheme("fact", lambda value: f"https://loops.dev/f/{value}"))
 ```
 
-- Frozen dataclass: `name: str` (kebab-case, same `_NAME_RE` discipline as
+- Frozen dataclass: `name: str` (kebab-case, the same rule as
   `Role`), `resolve: Callable[[str], str | None]`. The resolver receives
   the ref's value part (after the colon) and returns a URI or `None` —
   `None` is a legal "no URI for this one," which a bare template string
@@ -222,9 +225,7 @@ even when style is unchanged (the `writer.py:219` gotcha):
   final reset. Non-adjacent cell writes (cursor jumps) close the link —
   a hyperlink region must not bleed across cells the frame didn't write.
 - `render_row_ansi` (print_block/InPlaceRenderer path): the row-span walk
-  passes the ref row into `iter_trimmed_row_spans(row, refs)` — the
-  iterator has taken an ids argument since the mouse work; the ANSI reader
-  simply starts supplying it. Any open link closes at row end, before
+  reads the refs beside the cells. Any open link closes at row end, before
   `reset_style` — an OSC 8 must never leak across a newline.
 
 **The change stream becomes ref-aware.** `CellWrite` gains
@@ -243,7 +244,7 @@ can't skip a row whose only change is denotation.
 
 ## 6. HTML delivery — anchors
 
-`render_html` starts passing the ref grid into `iter_row_spans` and gains
+`render_html` reads the ref grid beside the cells and gains
 an anchor state machine alongside the existing `last_css`/`span_open`
 one. Rules:
 
@@ -265,8 +266,7 @@ one. Rules:
   the ANSI writer's `last_ref` — so a ref change re-anchors even when two
   refs resolve to the same URI.
 - The anchor balance and href-escaping property laws live in
-  `tests/property/test_html_refs.py` (their own file, so the ANSI writer
-  laws and the HTML anchor laws evolve without collision); the
+  `tests/property/test_html.py`; the
   appearance-tier serializer gains the ref dimension (see §8).
 
 ## 7. Design general, ship refs — the general annotation channel
@@ -278,13 +278,11 @@ concretely — three seams are shaped now so the mark channel
 
 1. **The movement contract is annotation-generic.** The complete set of
    sites that co-move "a row of cells" and "a row of annotations" is
-   enumerated (construction/freeze, the six compose ops, `Block.paint`
-   fast + span paths, `Buffer.put*`/`scroll_region_in_place`/`clone`, the
-   three `_row_ops` iterators). These helpers are already parameterized
-   over an annotation row (`iter_row_spans(row, ids)`) rather than
-   hardcoded to refs — that parameterization *is* the general channel's
-   mechanics, and this release keeps it that way. A future channel reuses
-   the same helpers; it does not add parallel branch logic per op.
+   enumerated (construction/freeze, the six compose ops, `Buffer._put_row`,
+   `scroll_region_in_place` and `clone`). A wide character is two cells, and
+   both halves carry the same annotation, so an annotation row is cut and
+   joined with the same slices as its cells. A future channel does the same;
+   it does not add parallel branch logic per op.
 2. **Emission loops follow a tracker-per-channel discipline.** Each
    run-coalescing loop (`write_ops`, `render_row_ansi`, `render_html`)
    holds one `last_<channel>` tracker per channel it reads, transitions

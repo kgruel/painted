@@ -12,7 +12,6 @@ import html as _html
 from .block import Block
 from .cell import NAMED_COLORS, Style
 from ._color import _idx_to_rgb
-from ._row_ops import iter_row_spans
 from ..refs import resolve_ref
 
 _BASE_FG = "var(--painted-fg, var(--text))"
@@ -115,9 +114,8 @@ def render_html(block: Block) -> str:
         open_ref: str | None = None
         refs_row = _refs_row(block, row_idx)
 
-        for row_span in iter_row_spans(block.row(row_idx), refs_row):
-            cell = row_span.cells[0]
-            ref = row_span.refs[0] if row_span.refs is not None else None
+        for x, cell in enumerate(block.row(row_idx)):
+            ref = refs_row[x] if refs_row is not None else None
             href = _href(ref)
 
             target_ref = ref if href is not None else None

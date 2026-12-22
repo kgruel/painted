@@ -48,6 +48,7 @@ _LAYERS = {
         "painted",  # the root facade: renderer names only
         "painted.views.*",
         "painted._sparkline_core",
+        "painted._terminal",
         "painted._timer",
         "painted.capabilities",
         "painted.cursor",
@@ -81,14 +82,17 @@ _MAY_IMPORT = {
     "app": ["core", "library", "tui", "cli"],
 }
 _FACADE = Exempt("lazy facade: resolves names from its own table of painted modules")
+_RENDERER_FACADES = {
+    "painted.core::<module>[import_module]": _FACADE,
+    "painted.views::__getattr__[import_module]": _FACADE,
+    "painted.views.lens::__getattr__[import_module]": _FACADE,
+}
 _COMPUTED_IMPORTS = Allow(
     pin=7,
     entries={
         "painted::<module>[import_module]": _FACADE,
         "painted.cli::<module>[import_module]": _FACADE,
-        "painted.core::<module>[import_module]": _FACADE,
-        "painted.views::__getattr__[import_module]": _FACADE,
-        "painted.views.lens::__getattr__[import_module]": _FACADE,
+        **_RENDERER_FACADES,
         "painted.__main__::_tour_dispatch[spec_from_file_location]": Exempt(
             "loads the demo tour by path"
         ),
@@ -169,6 +173,58 @@ def block_rows(tree: Tree) -> Report:
         rule="Block._rows is read only in core/block.py",
         exclude=["painted.core.block"],
         fix="use Block's public API",
+    )
+
+
+# --- One way into a buffer ----------------------------------------------------------
+#
+# A wide character is two cells, and writing over one has to blank the other. `_put_row` is
+# where that is done, so nothing else may put a cell in a buffer. The rule finds assignments
+# to `cells` or `_cells`; it can't see one made through another name.
+_READS_CELLS = {
+    "painted.tui.surface::Surface._try_flush_scroll_optimized[._cells]": Exempt(
+        "reads rows to send"
+    ),
+    "painted.tui.testing::buffer_to_lines[._cells]": Exempt("reads rows to compare"),
+}
+_WRITES_CELLS = {
+    "painted.core.buffer::Buffer._put_row[cells[...] =]": Exempt("the one way in", count=3),
+    "painted.core.buffer::Buffer.scroll_region_in_place[cells[...] =]": Exempt(
+        "moves whole rows", count=5
+    ),
+}
+
+
+def buffer_cells(tree: Tree) -> Report:
+    return sites(
+        tree,
+        lambda node, _scope: (
+            "._cells" if isinstance(node, ast.Attribute) and node.attr == "_cells" else None
+        ),
+        rule="a buffer's cells are reached only in core/buffer.py",
+        exclude=["painted.core.buffer"],
+        allow=Allow(pin=2, entries=_READS_CELLS),
+        fix="use Buffer.get, or paint a Block",
+    )
+
+
+def _cell_write(node: ast.AST, _scope: Scope) -> str | None:
+    targets = node.targets if isinstance(node, ast.Assign | ast.Delete) else []
+    for target in targets:
+        held = target.value if isinstance(target, ast.Subscript) else None
+        if getattr(held, "id", getattr(held, "attr", None)) in {"cells", "_cells"}:
+            return "cells[...] ="
+    return None
+
+
+def one_write(tree: Tree) -> Report:
+    return sites(
+        tree,
+        _cell_write,
+        rule="cells go into a buffer through _put_row",
+        within=["painted.core.buffer"],
+        allow=Allow(pin=8, entries=_WRITES_CELLS),
+        fix="call _put_row, which keeps the two halves of a wide character together",
     )
 
 
@@ -265,19 +321,80 @@ def len_guardrail(tree: Tree) -> Report:
             "painted.views.components._data_explorer",
         ],
         allow=Allow(
-            pin=11,
+            pin=5,
             entries={
-                "painted.core.block::_take_runs_prefix[len(text)]": Exempt(_CURSOR, count=2),
-                "painted.core.block::_rest_runs[len(text)]": Exempt(_CURSOR),
                 f"{_TEXT_INPUT}.insert[len(ch)]": Exempt(_CURSOR),
                 f"{_TEXT_INPUT}.delete_forward[len(self.text)]": Exempt(_CURSOR),
                 f"{_TEXT_INPUT}.move_right[len(self.text)]": Exempt(_CURSOR),
                 f"{_TEXT_INPUT}.move_end[len(self.text)]": Exempt(_CURSOR),
                 f"{_TEXT_INPUT}.set_text[len(text)]": Exempt(_CURSOR),
-                f"{_TEXT_INPUT}._ensure_visible[len(text)]": Exempt(_CURSOR, count=3),
             },
         ),
         fix="measure with painted.core._text_width",
+    )
+
+
+# --- Rendering is a function of what it is given ------------------------------------
+_RENDERS = [
+    "painted.core.*",
+    "painted.views.*",
+    "painted._sparkline_core",
+    "painted.cursor",
+    "painted.host",
+    "painted.icon_set",
+    "painted.palette",
+    "painted.publish",
+    "painted.refs",
+    "painted.theme",
+    "painted.viewport",
+    "painted.vocabulary",
+]
+_WRITER = "painted.core.writer"  # the one module of the renderer that meets the terminal
+_PURE = """
+    __future__ bisect collections contextlib contextvars dataclasses enum functools hashlib html
+    importlib itertools math os.path.basename re sys.maxsize types typing unicodedata urllib.parse warnings wcwidth
+    painted.mouse
+""".split()
+_LOOKS_INTO_PYTHON = Allow(
+    pin=4,
+    entries={
+        "painted.views._traceback -> linecache": Exempt("shows the source of a frame"),
+        "painted.views._traceback -> traceback": Exempt("reads the exception it is given"),
+        "painted.views._profile -> cProfile": Exempt("runs the profile it then draws"),
+        "painted.views._profile -> pstats": Exempt("reads the profile it is given"),
+    },
+)
+
+
+def pure_render(tree: Tree) -> Report:
+    return imports(
+        tree,
+        rule="rendering reaches no environment, clock, file or terminal",
+        within=_RENDERS,
+        exclude=[_WRITER],
+        only=[name.removesuffix(".*") for name in _RENDERS] + _PURE,
+        forbid=[_WRITER],
+        stdlib=False,
+        allow=_LOOKS_INTO_PYTHON,
+        allow_computed=Allow(pin=3, entries=_RENDERER_FACADES),
+        fix="take the value as an argument, and read it in the writer or the host",
+    )
+
+
+def silent_render(tree: Tree) -> Report:
+    return sites(
+        tree,
+        lambda node, _scope: (
+            node.func.id
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in {"print", "input", "open", "breakpoint"}
+            else None
+        ),
+        rule="rendering returns a Block and prints nothing",
+        within=_RENDERS,
+        exclude=[_WRITER],
+        fix="return a Block",
     )
 
 
@@ -306,6 +423,14 @@ def test_block_rows_private_not_accessed_outside_block(tree: Tree) -> None:
     block_rows(tree).check()
 
 
+def test_only_a_buffer_reaches_its_cells(tree: Tree) -> None:
+    buffer_cells(tree).check()
+
+
+def test_cells_go_into_a_buffer_one_way(tree: Tree) -> None:
+    one_write(tree).check()
+
+
 def test_dataclasses_frozen_unless_allowlisted(tree: Tree) -> None:
     frozen_dataclasses(tree).check()
 
@@ -316,6 +441,14 @@ def test_raise_sites_use_painted_exception_classes(tree: Tree) -> None:
 
 def test_no_len_on_text_in_display_modules(tree: Tree) -> None:
     len_guardrail(tree).check()
+
+
+def test_rendering_reaches_nothing_outside_its_arguments(tree: Tree) -> None:
+    pure_render(tree).check()
+
+
+def test_rendering_prints_nothing(tree: Tree) -> None:
+    silent_render(tree).check()
 
 
 # --- The rules, tested --------------------------------------------------------------
@@ -329,9 +462,13 @@ _RULES: tuple[Callable[[Tree], Report], ...] = (
     runtime_deps,
     private_symbols,
     block_rows,
+    buffer_cells,
+    one_write,
     frozen_dataclasses,
     raise_sites,
     len_guardrail,
+    pure_render,
+    silent_render,
 )
 
 # (rule, file, code appended to it, key the rule must report)
@@ -386,6 +523,18 @@ _PLANTS: tuple[tuple[Callable[[Tree], Report], str, str, str], ...] = (
         "painted.views.lens.shape::peek[._rows]",
     ),
     (
+        buffer_cells,
+        "painted/tui/region.py",
+        "def poke(buffer, cell):\n    buffer._cells[0] = cell",
+        "painted.tui.region::poke[._cells]",
+    ),
+    (
+        one_write,
+        "painted/core/buffer.py",
+        "def poke(buffer, cell):\n    buffer._cells[0] = cell",
+        "painted.core.buffer::poke[cells[...] =]",
+    ),
+    (
         frozen_dataclasses,
         "painted/tui/region.py",
         "@dataclass(frozen=False)\nclass Loose:\n    n: int = 0",
@@ -402,6 +551,33 @@ _PLANTS: tuple[tuple[Callable[[Tree], Report], str, str, str], ...] = (
         "painted/core/compose.py",
         "def width(title):\n    return len(title)",
         "painted.core.compose::width[len(title)]",
+    ),
+    (
+        pure_render,
+        "painted/views/big_text.py",
+        "def now():\n    import time",
+        "painted.views.big_text -> time",
+    ),
+    (
+        pure_render,
+        "painted/core/borders.py",
+        "from os import environ",
+        "painted.core.borders -> os.environ",
+    ),
+    (
+        pure_render,
+        "painted/theme.py",
+        "from .core.writer import Writer",
+        "painted.theme -> painted.core.writer",
+    ),
+    # Two plants above break this rule too.
+    (pure_render, "painted/refs.py", "", "painted.refs -> argparse"),
+    (pure_render, "painted/host.py", "", "painted.host -> painted.tui"),
+    (
+        silent_render,
+        "painted/core/span.py",
+        "def debug(line):\n    print(line)",
+        "painted.core.span::debug[print]",
     ),
 )
 

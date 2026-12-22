@@ -369,7 +369,8 @@ accepting host input is application/session behavior, and the semantic
 renderer stays unchanged across the four rungs. Delivery is synchronous
 and exactly once, after the pure adapter transition installs; a handler
 failure fails the active host delivery (never swallowed, never translated
-to `emit`). On rungs where painted owns no viewport (STATIC, pipe,
+to `emit`), one on a `ResizeChange` included: a resize is applied inside the
+loop (since 2026-12-22; asyncio logged and dropped it before). On rungs where painted owns no viewport (STATIC, pipe,
 in-place LIVE, the offered arm) a declared sink receives zero calls —
 honest event-source behavior; painted never manufactures a tokenless
 event or a `view=` snapshot. The rejected alternative — viewing state as

@@ -4,11 +4,12 @@ Research on zoom management in multi-lens applications.
 
 ## Context
 
-The painted lens system provides four lens functions (in `views/lens/`):
+The painted lens system provides five lens functions (in `views/lens/`):
 - `shape_lens`: convention-based rendering of Python data structures
 - `tree_lens`: hierarchical tree visualization
 - `chart_lens`: sparklines and bar charts
 - `flame_lens`: proportional flame graph visualization
+- `table_lens`: a sequence of records as aligned columns
 
 All share the signature `(data, zoom, width) -> Block`, where:
 - `zoom`: integer detail level (0=minimal, 1=summary, 2+=full)
@@ -190,12 +191,11 @@ doesn't have space. Options:
 `views/lens/` functions truncate with ellipsis via `core/_text_width.py`:
 
 ```python
-def truncate_ellipsis(text: str, width: int) -> str:
-    if display_width(text) <= width:
+def truncate_ellipsis(text: str, max_width: int, ellipsis: str = "…") -> str:
+    if fits(text, max_width):
         return text
-    if width <= 1:
-        return text[:width]
-    return take_prefix(text, width - 1) + "…"
+    marker = truncate(ellipsis, max_width)
+    return truncate(text, max_width - display_width(marker)) + marker
 ```
 
 **This is the right default.** Truncation preserves user intent (they asked for
@@ -226,7 +226,7 @@ block = shape_lens(data, effective_zoom, width)
 
 ## Question 4: Lens Default Zoom
 
-**Should `Lens` carry a default zoom? Current: `Lens(render, max_zoom=2)`**
+**Should a lens carry a default zoom?**
 
 ### Current Design
 
@@ -235,11 +235,12 @@ provide zoom explicitly. The caller always controls zoom; lenses express no
 preference.
 
 ```python
-# All four lenses have the same signature
+# Every lens has the same signature
 block = shape_lens(data, zoom, width)
 block = tree_lens(data, zoom, width)
 block = chart_lens(data, zoom, width)
 block = flame_lens(data, zoom, width)
+block = table_lens(data, zoom, width)
 ```
 
 For richer rendering control, `Fidelity` is the preferred alternative to flat zoom:

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from dataclasses import dataclass, replace
 
-from ...core._text_width import char_width, display_width, index_for_col, take_prefix
+from ...core._row_ops import blank_cell, cells_from_text, char_cells, pad_row
+from ...core._text_width import clusters
 from ...core.block import Block
 from ...core.cell import Cell, Style
 
@@ -60,29 +62,6 @@ class TextInputState:
         """Replace text and move cursor to end."""
         return replace(self, text=text, cursor=len(text))
 
-    def _ensure_visible(self, width: int) -> TextInputState:
-        """Adjust scroll_offset so cursor is visible within width."""
-        if width <= 0:
-            return replace(self, scroll_offset=0)
-
-        text = self.text
-        cursor_idx = max(0, min(self.cursor, len(text)))
-        offset_idx = max(0, min(self.scroll_offset, len(text)))
-
-        cursor_col = display_width(text[:cursor_idx])
-        offset_col = display_width(text[:offset_idx])
-
-        if cursor_col < offset_col:
-            desired_offset_col = cursor_col
-        elif cursor_col >= offset_col + width:
-            desired_offset_col = max(0, cursor_col - width + 1)
-        else:
-            desired_offset_col = offset_col
-
-        new_offset_idx = index_for_col(text, desired_offset_col)
-        new_offset_idx = max(0, min(new_offset_idx, len(text)))
-        return replace(self, cursor=cursor_idx, scroll_offset=new_offset_idx)
-
 
 def text_input(
     state: TextInputState,
@@ -94,58 +73,29 @@ def text_input(
     placeholder: str = "",
 ) -> Block:
     """Render a single-line text input field."""
-    # Ensure cursor is visible
-    state = state._ensure_visible(width)
-
     if not state.text and not focused and placeholder:
-        # Show placeholder
-        display, _ = take_prefix(placeholder, width)
-        placeholder_style = Style(dim=True)
-        cells: list[Cell] = []
-        used = 0
-        for ch in display:
-            w = char_width(ch)
-            if w == 0:
-                continue
-            if used + w > width:
-                break
-            cells.append(Cell(ch, placeholder_style))
-            if w == 2 and used + 2 <= width:
-                cells.append(Cell(" ", placeholder_style))
-            used += w
-        while len(cells) < width:
-            cells.append(Cell(" ", style))
-        return Block([cells], width)
+        dim = cells_from_text(placeholder, Style(dim=True), max_width=width)
+        return Block([pad_row(dim, width, style)], width)
 
-    # Extract visible portion of text
-    tail = state.text[state.scroll_offset :]
-    visible_text, _ = take_prefix(tail, width)
+    shown = clusters(state.text)
+    # The cursor marks a cell, so inside a character it is on the next one.
+    starts = [start for _, _, start in shown]
+    cursor = bisect_left(starts, state.cursor)
+    # Scroll as little as keeps the cursor in the field, which takes a column.
+    first, room = cursor, width - 1
+    while first and (room := room - shown[first - 1][1]) >= 0:
+        first -= 1
+    first = max(first, min(bisect_left(starts, state.scroll_offset), cursor))
 
     cells: list[Cell] = []
-    used_cols = 0
-    for i, ch in enumerate(visible_text):
-        actual_pos = state.scroll_offset + i
-        w = char_width(ch)
-        if w == 0:
-            continue
-        if used_cols + w > width:
+    for i, (char, columns, _) in enumerate(shown[first:], first):
+        if len(cells) + columns > width:
             break
-        st = cursor_style if (focused and actual_pos == state.cursor) else style
-        cells.append(Cell(ch, st))
-        if w == 2 and used_cols + 2 <= width:
-            cells.append(Cell(" ", st))
-        used_cols += w
+        cells += char_cells(char, cursor_style if focused and i == cursor else style)
+    else:
+        i = len(shown)
+    # At the end of the text, or on a wide character with one column left, it is a blank.
+    if focused and i == cursor and len(cells) < width:
+        cells.append(blank_cell(cursor_style))
 
-    # Cursor at end of visible text: render cursor as a space cell
-    if focused:
-        cursor_col = display_width(state.text[: state.cursor])
-        offset_col = display_width(state.text[: state.scroll_offset])
-        cursor_vis_col = cursor_col - offset_col
-        if 0 <= cursor_vis_col < width and cursor_vis_col == used_cols:
-            cells.append(Cell(" ", cursor_style))
-
-    # Pad to width
-    while len(cells) < width:
-        cells.append(Cell(" ", style))
-
-    return Block([cells[:width]], width)
+    return Block([pad_row(cells, width, style)], width)

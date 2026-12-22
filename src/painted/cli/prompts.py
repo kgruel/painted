@@ -32,16 +32,17 @@ function that draws it, matching ``cli/runner.py``'s framework→renderer bounda
 from __future__ import annotations
 
 import argparse
-import re
 import signal
 import sys
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from enum import Enum
 from functools import total_ordering
 from typing import Any, Generic, TextIO, TypeVar
 
+from .._terminal import handling
+from ..core._names import is_kebab_case
 from ..core.errors import ContractError, DeclarationError
 from ..vocabulary import Vocabulary, vocab_style
 
@@ -137,14 +138,6 @@ class Danger(Enum):
         return self.value < other.value
 
 
-# A prompt name becomes both a ``--flag`` spelling and a record-line label, so
-# it obeys the same kebab discipline as ``Tag``/``Vocabulary``. Deliberate local
-# duplicate of ``cli.types._DECLARED_NAME_RE`` (kept in sync by review): this
-# module is duck-typed *into* ``cli.types`` — types calls a prompt's methods,
-# never the reverse — so importing types' private regex would invert that.
-_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
-
-
 class PromptContractError(ContractError):
     """A prompt refusal, routed to stderr by the runner (design §8).
 
@@ -182,22 +175,14 @@ def _ctrl_c_aborts() -> Iterator[None]:
     ignored SIGINT stays ignored. Off the main thread this changes nothing: signals
     never interrupt a read there.
     """
-    previous = signal.getsignal(signal.SIGINT)
-    replaced = previous is not None and previous is not signal.SIG_IGN
-    if replaced:
-        try:
-            signal.signal(signal.SIGINT, signal.default_int_handler)
-        except ValueError:  # not the main thread
-            replaced = False
+    ignored = signal.getsignal(signal.SIGINT) is signal.SIG_IGN
     try:
-        yield
+        with nullcontext() if ignored else handling(signal.SIGINT, signal.default_int_handler):
+            yield
     except PromptAbort:
         raise
     except KeyboardInterrupt:
         raise PromptAbort from None
-    finally:
-        if replaced:
-            signal.signal(signal.SIGINT, previous)
 
 
 # =============================================================================
@@ -230,7 +215,7 @@ class Prompt(Generic[T]):
     danger: Danger = Danger.NONE
 
     def __post_init__(self) -> None:
-        if not _NAME_RE.match(self.name):
+        if not is_kebab_case(self.name):
             raise DeclarationError(
                 f"Prompt name {self.name!r} must be lowercase kebab-case "
                 "(it becomes both the --flag and the record-line label)"
@@ -628,6 +613,11 @@ class PromptSession:
         # `sys.stdin` reference would drift if something reassigned it mid-run.
         self._stdin: TextIO = stdin if stdin is not None else sys.stdin
         self._answers: dict[str, Any] = {}
+        from ..capabilities import resolve_no_color
+
+        # Read as the run begins, like the rest of the delivery: an app that changes
+        # NO_COLOR while it runs recolours nothing (RENDERER_CONTRACT_DESIGN §9.1).
+        self.no_color = resolve_no_color()
 
     @property
     def _use_ansi(self) -> bool:
@@ -737,11 +727,17 @@ class PromptSession:
             if cbreak_supported(self._stdin):
                 from ._prompt_cell import resolve_cell
 
-                return resolve_cell(p, stdin=self._stdin, stderr=sys.stderr)
+                return resolve_cell(p, stdin=self._stdin, stderr=sys.stderr, no_color=self.no_color)
 
         from ._prompt_line import resolve_line
 
-        return resolve_line(p, stdin=self._stdin, stderr=sys.stderr, use_ansi=self._use_ansi)
+        return resolve_line(
+            p,
+            stdin=self._stdin,
+            stderr=sys.stderr,
+            use_ansi=self._use_ansi,
+            no_color=self.no_color,
+        )
 
     def _refusal(self, p: Prompt[Any]) -> PromptContractError:
         """The terraform-shaped rule-3 refusal (design §3, §8), stderr-routed."""
@@ -800,4 +796,4 @@ class PromptSession:
             )
         )
         block = line.to_block(max(1, line.width))
-        print_block(block, sys.stderr, use_ansi=self._use_ansi)
+        print_block(block, sys.stderr, use_ansi=self._use_ansi, no_color=self.no_color)

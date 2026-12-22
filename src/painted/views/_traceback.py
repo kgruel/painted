@@ -25,14 +25,14 @@ wide/zero-width source characters never misalign them.
 from __future__ import annotations
 
 import linecache
-import os
+from os.path import basename
 import re
 import traceback
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from traceback import TracebackException
 
-from ..core._text_width import display_width, truncate_ellipsis
+from ..core._text_width import display_width, truncate_count, truncate_ellipsis
 from ..core.block import Block
 from ..core.cell import Style
 from ..core.compose import fit_to_width, join_horizontal, join_vertical
@@ -372,7 +372,7 @@ def _locals_block(
 
 def _render_frame(frame: _Frame, zoom: Zoom, width: int | None, redact) -> Block:
     """One frame: a ``file:line in func`` row + (per zoom) source and locals."""
-    base = os.path.basename(frame.filename) or frame.filename
+    base = basename(frame.filename) or frame.filename
     loc = f"{base}:{frame.lineno}" if frame.lineno is not None else base
     rows: list[Block] = [_text(f"{loc} in {frame.name}", Style(), width)]
 
@@ -405,6 +405,8 @@ def _frames_block(node: _Node, zoom: Zoom, width: int | None, suppress, redact) 
                 j += 1
             n = j - i
             label = f"… {n} frame{'s' if n > 1 else ''} in {sub} …"
+            if inner is not None:
+                label = truncate_count(label, inner)
             rows.append(_rail(_text(label, muted, inner), muted))
             i = j
             continue
@@ -441,7 +443,7 @@ def _minimal_line(node: _Node, width: int | None, suppress) -> Block:
     frame = _innermost_app_frame(node, suppress)
     at = ""
     if frame is not None and frame.lineno is not None:
-        base = os.path.basename(frame.filename) or frame.filename
+        base = basename(frame.filename) or frame.filename
         at = f" at {base}:{frame.lineno}"
     line = Line(
         (

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
-from ._text_width import char_width, display_width
+from ._text_width import display_width, fits_to, shown
 from ._normalize import freeze_fields
 from .buffer import BufferView
 from .cell import Style
@@ -67,43 +67,38 @@ class Line:
     @property
     def width(self) -> int:
         """Total display width across all spans."""
-        return sum(s.width for s in self.spans)
+        return display_width(self._text)
 
     def paint(self, view: BufferView, x: int, y: int) -> None:
         """Render spans into a BufferView, merging base style onto each span.
 
         A span's ``ref`` is stamped on every cell it writes (and cleared where
         a ref-less span overwrites). Single-row by contract: a ``\\n`` in a
-        span is not honored on this delivery path (``put_text`` drops it) —
+        span is a space on this delivery path —
         build multi-line content through ``to_block``/``wrap`` instead."""
-        col = x
-        for span in self.spans:
-            merged = self.style.merge(span.style)
-            view.put_text(col, y, span.text, merged, ref=span.ref)
-            col += span.width
+        texts = shown([span.text for span in self.spans])
+        for text, span in zip(texts, self.spans, strict=True):
+            view.put_text(x, y, text, self.style.merge(span.style), ref=span.ref)
+            x += display_width(text)
 
     def truncate(self, max_width: int) -> Line:
         """Return a new Line truncated to max_width display columns."""
-        remaining = max_width
+        return self._between(0, fits_to(self._text, max_width))
+
+    @property
+    def _text(self) -> str:
+        return "".join([span.text for span in self.spans])
+
+    def _between(self, start: int, stop: int) -> Line:
+        """The part of the line from one place in its text to another."""
         kept: list[Span] = []
         for span in self.spans:
-            sw = span.width
-            if sw <= remaining:
-                kept.append(span)
-                remaining -= sw
-            else:
-                # Cut this span character by character
-                chars: list[str] = []
-                used = 0
-                for ch in span.text:
-                    cw = char_width(ch)
-                    if used + cw > remaining:
-                        break
-                    chars.append(ch)
-                    used += cw
-                if chars:
-                    kept.append(Span("".join(chars), span.style, span.ref))
-                break
+            end = len(span.text)
+            if start < end and stop > 0:
+                whole = start <= 0 and stop >= end
+                text = span.text[max(start, 0) : stop]
+                kept.append(span if whole else replace(span, text=text))
+            start, stop = start - end, stop - end
         return Line(spans=tuple(kept), style=self.style)
 
     def wrap(self, width: int, *, wrap: Wrap | None = None) -> Block:
@@ -114,8 +109,8 @@ class Line:
         with its characters across line breaks. `wrap` mirrors `Block.text`'s
         modes exactly — the same operation `Block.text(..., wrap=...)` gives a
         single-style `str`, one rung up in style richness. Defaults to
-        `Wrap.WORD`. Pad cells and the ELLIPSIS marker inherit the Line's base
-        style.
+        `Wrap.WORD`. Pad cells are in the Line's base style. The ELLIPSIS marker is
+        in the style of what it hides, and has its ref.
         """
         from .block import Wrap, _wrap_runs
 

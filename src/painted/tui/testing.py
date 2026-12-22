@@ -15,7 +15,7 @@ from typing import TextIO
 from ..mouse import MouseEvent
 from .surface import Surface
 from ..core.buffer import Buffer, CellWrite
-from ..core.writer import ColorDepth, Writer
+from ..core.writer import ColorDepth, RenderOp, Writer
 
 InputItem = str | MouseEvent
 
@@ -58,6 +58,22 @@ class CapturedFrame:
             cached = "\n".join(self.lines)
             object.__setattr__(self, "_text_cache", cached)
         return cached
+
+
+class _CapturingWriter(Writer):
+    """Keeps the cells that are written, and passes the bytes on only when told to."""
+
+    def __init__(self, stream: TextIO, *, color_depth: ColorDepth):
+        # no_color=False keeps the harness hermetic: a Writer resolves NO_COLOR from the
+        # environment, and the frames must be a function of the harness's inputs alone.
+        super().__init__(stream, color_depth=color_depth, no_color=False)
+        self.write_ansi = False
+        self.cells: list[CellWrite] = []
+
+    def write_ops(self, ops: list[RenderOp], *, clear_first: bool = False) -> None:
+        self.cells += [op for op in ops if isinstance(op, CellWrite)]
+        if self.write_ansi:
+            super().write_ops(ops, clear_first=clear_first)
 
 
 class TestSurface:
@@ -104,11 +120,8 @@ class TestSurface:
         self.surface._on_emit = _capture_emit
 
         # Ensure the Surface has deterministic dimensions and no TTY dependency.
-        # no_color=False keeps the harness hermetic: the writer resolves NO_COLOR
-        # ambiently at construction, so without this a run under NO_COLOR=1 would
-        # strip fg/bg from every write_ansi=True frame and the harness would stop
-        # being a function of its inputs alone.
-        self.surface._writer = Writer(self.stream, color_depth=color_depth, no_color=False)
+        self._writer = _CapturingWriter(self.stream, color_depth=color_depth)
+        self.surface._writer = self._writer
         self.surface._buf = Buffer(width, height)
         self.surface._prev = Buffer(width, height)
         self.surface.layout(width, height)
@@ -169,26 +182,13 @@ class TestSurface:
         with self.surface._frame_scope():
             self.surface.render()
 
-            surface = self.surface
-            buf = surface._buf
-            prev = surface._prev
-            if buf is None or prev is None:
+            buf = self.surface._buf
+            if buf is None or self.surface._prev is None:
                 return
 
-            needs_clear = surface._needs_clear
-            surface._needs_clear = False
+            self._writer.write_ansi = self.write_ansi
+            self._writer.cells.clear()
+            self.surface._flush()
 
-            writes: list[CellWrite]
-            if self.capture_writes or self.write_ansi:
-                writes = buf.diff(prev)
-            else:
-                writes = []
-
-            if self.write_ansi and (writes or needs_clear):
-                surface._writer.write_frame(writes, clear_first=needs_clear)
-
-            # Snapshot once: previous frame state for next diff + captured frame payload.
-            snapshot = buf.clone()
-            surface._prev = snapshot
-
-            frames.append(CapturedFrame(buffer=snapshot, writes=tuple(writes)))
+        kept = self._writer.cells if self.capture_writes or self.write_ansi else ()
+        frames.append(CapturedFrame(buffer=buf.clone(), writes=tuple(kept)))

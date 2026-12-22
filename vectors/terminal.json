@@ -1,0 +1,83 @@
+[
+  {
+    "name": "a letter over a letter",
+    "kind": "terminal",
+    "law": "writeRow_beside",
+    "before": [[["a", "plain"], ["b", "plain"], ["c", "plain"]]],
+    "writes": [{"at": [0, 1], "cells": [["x", "bold"]]}],
+    "expect": [[["a", "plain"], ["x", "bold"], ["c", "plain"]]]
+  },
+  {
+    "name": "a wide character over letters",
+    "kind": "terminal",
+    "law": "writeRow_shows",
+    "before": [[["a", "plain"], ["b", "plain"], ["c", "plain"], ["d", "plain"]]],
+    "writes": [{"at": [0, 1], "cells": [["日", "plain"], ["", "plain"]]}],
+    "expect": [[["a", "plain"], ["日", "plain"], ["", "plain"], ["d", "plain"]]]
+  },
+  {
+    "name": "over the left half",
+    "kind": "terminal",
+    "law": "writeRow_whole",
+    "before": [[["日", "plain"], ["", "plain"], ["a", "plain"]]],
+    "writes": [{"at": [0, 0], "cells": [["x", "plain"]]}],
+    "expect": [[["x", "plain"], null, ["a", "plain"]]]
+  },
+  {
+    "name": "over the right half",
+    "kind": "terminal",
+    "law": "writeRow_whole",
+    "before": [[["a", "plain"], ["日", "plain"], ["", "plain"]]],
+    "writes": [{"at": [0, 2], "cells": [["x", "plain"]]}],
+    "expect": [[["a", "plain"], null, ["x", "plain"]]]
+  },
+  {
+    "name": "a wide character over two halves",
+    "kind": "terminal",
+    "law": "writeRow_whole",
+    "before": [[["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"]]],
+    "writes": [{"at": [0, 1], "cells": [["語", "plain"], ["", "plain"]]}],
+    "expect": [[null, ["語", "plain"], ["", "plain"], null]]
+  },
+  {
+    "name": "a later write makes a column known again",
+    "kind": "terminal",
+    "law": "writeRow_shows",
+    "before": [[["日", "plain"], ["", "plain"]]],
+    "writes": [{"at": [0, 0], "cells": [["x", "plain"]]}, {"at": [0, 1], "cells": [["y", "plain"]]}],
+    "expect": [[["x", "plain"], ["y", "plain"]]]
+  },
+  {
+    "name": "other rows stay as they were",
+    "kind": "terminal",
+    "law": "write_other_rows",
+    "before": [[["a", "plain"], ["b", "plain"]], [["c", "plain"], ["d", "plain"]]],
+    "writes": [{"at": [1, 0], "cells": [["x", "plain"]]}],
+    "expect": [[["a", "plain"], ["b", "plain"]], [["x", "plain"], ["d", "plain"]]]
+  },
+  {
+    "name": "a wide character that ends in the last column",
+    "kind": "terminal",
+    "law": "writeRow_shows",
+    "before": [
+      [["a", "plain"], ["b", "plain"], ["c", "plain"]],
+      [["d", "plain"], ["e", "plain"], ["f", "plain"]]
+    ],
+    "writes": [{"at": [0, 1], "cells": [["日", "plain"], ["", "plain"]]}],
+    "expect": [
+      [["a", "plain"], ["日", "plain"], ["", "plain"]],
+      [["d", "plain"], ["e", "plain"], ["f", "plain"]]
+    ]
+  },
+  {
+    "name": "a wide character that starts in the last column",
+    "kind": "terminal",
+    "law": "write_off_edge",
+    "before": [
+      [["a", "plain"], ["b", "plain"], ["c", "plain"]],
+      [["d", "plain"], ["e", "plain"], ["f", "plain"]]
+    ],
+    "writes": [{"at": [0, 2], "cells": [["日", "plain"], ["", "plain"]]}],
+    "expect": [[null, null, null], [null, null, null]]
+  }
+]

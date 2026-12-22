@@ -18,18 +18,22 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Mapping
-from datetime import datetime
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from ..core.block import Block, Wrap
 from ..core.cell import Style
 from ..core.errors import DeclarationError
+from ..core.span import Line, Span
 from ..core.compose import fit_to_width, join_horizontal, join_vertical, pad, truncate
 from ..core.zoom import Zoom
 from ..icon_set import current_icons
 from ..palette import CORE_ROLE_NAMES, current_palette
-from ..core._text_width import display_width, truncate_ellipsis
+from ..core._text_width import display_width, truncate_count, truncate_ellipsis
 from ..vocabulary import Thresholds, Vocabulary, vocab_style
+from .lens._records import text_of
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 
 # ---------------------------------------------------------------------------
@@ -108,23 +112,18 @@ def _kind_style(kind: str) -> Style:
 # ---------------------------------------------------------------------------
 
 
-def _fmt_ts(ts: datetime, zoom: Zoom) -> str:
-    """Format timestamp based on zoom level."""
-    if zoom <= Zoom.MINIMAL:
-        return ""
-    if zoom <= Zoom.DETAILED:
-        return ts.strftime("%H:%M")
-    # FULL
-    return ts.strftime("%Y-%m-%dT%H:%M:%SZ")
+def _ts_column(ts: datetime, zoom: Zoom) -> str:
+    """The timestamp and its trailing gap: HH:MM, or ISO 8601 at FULL.
 
-
-def _ts_width(zoom: Zoom) -> int:
-    """Fixed width allocated to timestamp column."""
-    if zoom <= Zoom.MINIMAL:
-        return 0
+    FULL keeps the clock the caller gave: Z only at UTC, the offset for any other
+    zone, neither for a naive time.
+    """
     if zoom <= Zoom.DETAILED:
-        return 6  # "14:23 "
-    return 21  # "2025-01-15T14:23:00Z "
+        return f"{ts:%H:%M} "
+    stamp = ts.isoformat(timespec="seconds")
+    if stamp.endswith("+00:00"):
+        stamp = stamp.removesuffix("+00:00") + "Z"
+    return f"{stamp:<20} "
 
 
 # ---------------------------------------------------------------------------
@@ -158,42 +157,40 @@ def _payload_summary_raw(kind: str, payload: dict) -> str:
     if kind == "decision":
         topic = payload.get("topic", "")
         msg = payload.get("message", "")
-        if topic and msg:
-            return f"{topic}: {msg}"
-        return topic or msg
+        return ": ".join(text_of(part) for part in (topic, msg) if part)
 
     if kind in ("thread", "task"):
         name = payload.get("name", "")
         status = payload.get("status", "")
         summary = payload.get("summary", "")
         if name:
-            parts.append(name)
+            parts.append(text_of(name))
         if status:
-            parts.append(f"[{status}]")
+            parts.append(f"[{text_of(status)}]")
         if summary:
-            parts.append(summary)
+            parts.append(text_of(summary))
         return " ".join(parts)
 
     if kind == "exchange":
         prompt = payload.get("prompt", "")
         response = payload.get("response", "")
         if prompt:
-            return f"→ {prompt}" + (f" ← {response}" if response else "")
+            return f"→ {text_of(prompt)}" + (f" ← {text_of(response)}" if response else "")
 
     if kind == "tick":
         name = payload.get("name", "")
         status = payload.get("status", "")
         fold = payload.get("fold", "")
-        parts = [p for p in [name, status, fold] if p]
+        parts = [text_of(p) for p in [name, status, fold] if p]
         return " ".join(parts)
 
     # Generic: try well-known keys
     for key in _SUMMARY_KEYS:
         if key in payload and payload[key]:
-            return str(payload[key])
+            return text_of(payload[key])
 
     # Fallback: k=v
-    return " ".join(f"{k}={v}" for k, v in payload.items() if v)
+    return " ".join(f"{k}={text_of(v)}" for k, v in payload.items() if v)
 
 
 # ---------------------------------------------------------------------------
@@ -213,6 +210,13 @@ def _fit(block: Block, width: int | None) -> Block:
     return block if width is None else fit_to_width(block, width)
 
 
+def _group_header(name: str, style: Style, count: int, count_style: Style, width: int) -> Block:
+    """``name (count)`` in one row, where a count that does not fit is left out whole."""
+    text = truncate_count(f"{name} ({count})", width)
+    at = len(name)
+    return Line((Span(text[:at], style), Span(text[at:], count_style))).to_block(width)
+
+
 def _fit_indented_row(width: int, indent: int, render: Callable[[int], Block]) -> Block | None:
     """Render an indented content row, degrading honestly when indent exhausts the budget.
 
@@ -221,17 +225,15 @@ def _fit_indented_row(width: int, indent: int, render: Callable[[int], Block]) -
     widths ``width - indent`` can be <= 0 — passing that straight through
     silently collapses the row (RENDER_MODEL_AUDIT path 15). When indent alone
     leaves no cell for content, the row degrades to a single ambient ellipsis
-    marker sized to ``width``; when not even one marker cell fits, returns
-    ``None`` (the physical-space waiver) and the caller drops the row rather
-    than emit a blank line stamped with false content.
+    marker sized to ``width``. With no columns at all it returns ``None``, and the
+    caller drops the row rather than emit a blank line stamped with false content.
     """
     content_width = width - indent
     if content_width >= 1:
         return pad(render(content_width), left=indent)
-    marker = current_icons().ellipsis
-    if width >= display_width(marker):
-        return Block.text(marker, current_palette().muted, width=width)
-    return None
+    if width < 1:
+        return None
+    return Block.text(current_icons().ellipsis, current_palette().muted, width=width)
 
 
 def record_line(
@@ -249,7 +251,8 @@ def record_line(
       MINIMAL  — one-line gist, no timestamp, no label
       SUMMARY  — HH:MM [kind] one-line summary
       DETAILED — HH:MM [kind] summary + continuation lines for secondary fields
-      FULL     — ISO timestamp [kind] all fields on individual lines
+      FULL     — ISO timestamp (in the zone given; Z only for UTC) [kind] all
+                 fields on individual lines
     """
     p = current_palette()
 
@@ -271,8 +274,7 @@ def record_line(
     # --- Build structured line ---
 
     # Timestamp
-    ts_str = _fmt_ts(ts, zoom)
-    ts_w = _ts_width(zoom)
+    ts_str = _ts_column(ts, zoom)
 
     # Label
     label_text = kind
@@ -285,7 +287,7 @@ def record_line(
         content = _default_payload_summary(kind, payload)
 
     # Calculate content width
-    meta_width = ts_w + display_width(label_text) + 3  # 3 = "[] " around label + space after
+    meta_width = len(ts_str) + display_width(label_text) + 3  # 3 = "[] " around label + space after
     # Content budget = width remaining after meta. The assembled line is fitted to the
     # exact requested width below (fit_to_width), so this only needs a positive floor —
     # the old floor of 10 forced overflow when width < meta_width + 10.
@@ -302,9 +304,7 @@ def record_line(
         # Build segments with join_horizontal
         segments: list[Block] = []
 
-        if ts_w > 0:
-            ts_block = Block.text(f"{ts_str:<{ts_w}}", p.muted)
-            segments.append(ts_block)
+        segments.append(Block.text(ts_str, p.muted))
 
         # Label: [kind]
         bracket_l = Block.text("[", p.muted)
@@ -326,10 +326,7 @@ def record_line(
     # --- DETAILED: summary + secondary fields on continuation lines ---
     if zoom <= Zoom.DETAILED:
         # Primary line
-        segments = []
-        if ts_w > 0:
-            segments.append(Block.text(f"{ts_str:<{ts_w}}", p.muted))
-
+        segments = [Block.text(ts_str, p.muted)]
         segments.append(Block.text("[", p.muted))
         segments.append(Block.text(label_text, kind_s))
         segments.append(Block.text("] ", p.muted))
@@ -356,7 +353,7 @@ def record_line(
             # multiline value must be collapsed — otherwise the embedded '\n'
             # lands in a single row and breaks the gutter rail. (FULL splits
             # into real rows instead; see below.)
-            sv = _oneline(str(v))
+            sv = _oneline(text_of(v))
             if (
                 k in ("description", "message", "body", "response", "output")
                 or display_width(sv) > 40
@@ -369,9 +366,7 @@ def record_line(
         return _fit(join_vertical(*lines), width)
 
     # --- FULL: ISO timestamp + every field on own line ---
-    segments = []
-    if ts_w > 0:
-        segments.append(Block.text(f"{ts_str:<{ts_w}}", p.muted))
+    segments = [Block.text(ts_str, p.muted)]
     segments.append(Block.text("[", p.muted))
     segments.append(Block.text(label_text, kind_s))
     segments.append(Block.text("] ", p.muted))
@@ -401,7 +396,7 @@ def record_line(
         # Each value line wraps to the exact width; Wrap.WORD hard-breaks over-long
         # tokens, so no data is lost. Block.text honors the value's newlines;
         # splitlines-then-join normalizes exotic breaks and drops a trailing one.
-        sv = "\n".join(str(v).splitlines())
+        sv = "\n".join(text_of(v).splitlines())
         # width=None → natural sizing, no wrap (nothing to reflow against).
         wrap = Wrap.WORD if width is not None else Wrap.NONE
         lines.append(Block.text(f"{indent}{k}: {sv}", p.muted, width=width, wrap=wrap))
@@ -429,13 +424,14 @@ def record_timeline(
     """
     if not records:
         # Honor the exact-width contract even when empty (pad/clip to width).
-        return Block.text("(no records)", current_palette().muted, width=width)
+        return Block.text("(no records)", current_palette().muted, width=width, wrap=Wrap.ELLIPSIS)
 
     # --- MINIMAL: counts ---
     if zoom <= Zoom.MINIMAL:
         counts = Counter(kind for _, kind, _ in records)
         parts = [f"{n} {k}" for k, n in counts.most_common()]
-        return Block.text(", ".join(parts), Style(), width=width)
+        text = truncate_count(", ".join(parts), width)
+        return Block.text(text, Style(), width=width)
 
     # --- Group by date ---
     p = current_palette()
@@ -521,6 +517,8 @@ def apply_attention(
     low-attention records collapse to a dimmed one-liner.
 
     Args:
+        payload_lens: Interprets the payload of a collapsed record; it is asked for
+            SUMMARY at most. ``block`` already carries it for the others.
         width: Target width. Required because the low-attention collapse path
             creates a Block at this width.
         score: Pre-computed attention score. Pass it when the caller has already
@@ -542,12 +540,15 @@ def apply_attention(
         return join_horizontal(Block.text("  ", Style()), block)
     else:
         # Collapse to dim one-liner regardless of zoom
-        summary = _default_payload_summary(kind, payload)
-        if width is not None and display_width(summary) > width - 10:
-            summary = truncate_ellipsis(summary, width - 10)
-        ts_str = ts.strftime("%H:%M") if ts else ""
-        prefix = f"{ts_str} " if ts_str else ""
-        return Block.text(f"{icons.rank_tail} {prefix}{kind}: {summary}", p.muted, width=width)
+        if payload_lens:
+            content = payload_lens(kind, payload, min(zoom, Zoom.SUMMARY))
+        else:
+            content = _default_payload_summary(kind, payload)
+        if not isinstance(content, Block):
+            content = Block.text(_oneline(str(content)), p.muted)
+        clock = f"{ts:%H:%M} " if ts else ""
+        prefix = Block.text(f"{icons.rank_tail} {clock}{kind}: ", p.muted)
+        return _fit(join_horizontal(prefix, content), width)
 
 
 # ---------------------------------------------------------------------------
@@ -651,7 +652,7 @@ def record_map(
     """
     if not records:
         # Honor the exact-width contract even when empty (pad/clip to width).
-        return Block.text("(no records)", current_palette().muted, width=width)
+        return Block.text("(no records)", current_palette().muted, width=width, wrap=Wrap.ELLIPSIS)
 
     p = current_palette()
 
@@ -674,7 +675,8 @@ def record_map(
     # --- MINIMAL: group names + counts ---
     if zoom <= Zoom.MINIMAL:
         parts = [f"{k} ({len(v)})" for k, v in [(k, groups[k]) for k in sorted_keys]]
-        return Block.text("  ".join(parts), Style(), width=width)
+        text = truncate_count("  ".join(parts), width)
+        return Block.text(text, Style(), width=width)
 
     # --- Build tree structure ---
     # Parse hierarchy from '/' in keys
@@ -699,11 +701,8 @@ def record_map(
         # every already-exact row back out via join_vertical's padding, then
         # re-marked it on the way back down: a second, spurious ellipsis
         # stacked onto a row that had already marked its own cut honestly.
-        header_parts = [
-            Block.text(f"  {top_key}", Style(bold=True)),
-            Block.text(f" ({total_count})", p.muted),
-        ]
-        all_blocks.append(fit_to_width(join_horizontal(*header_parts), width))
+        name = f"  {top_key}"
+        all_blocks.append(_group_header(name, Style(bold=True), total_count, p.muted, width))
 
         for sub_key, sub_records in subtree.items():
             # Sort by timestamp within group
@@ -711,8 +710,8 @@ def record_map(
 
             if sub_key:
                 # Sub-group header
-                sub_header = Block.text(f"    {sub_key} ({len(sub_records)})", p.accent)
-                all_blocks.append(fit_to_width(sub_header, width))
+                name = f"    {sub_key}"
+                all_blocks.append(_group_header(name, p.accent, len(sub_records), p.accent, width))
                 indent = 6
             else:
                 indent = 4

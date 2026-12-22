@@ -1,67 +1,45 @@
-"""Property tier — budget_fields allocation laws.
-
-budget_fields fits ordered fields into a width budget (shrink-then-drop). The
-laws that must hold for any input: the result never overruns the budget in
-display columns, the dropped count is a non-negative conservation residue, a
-zero-drop result is exactly the full join, and dropped is monotone-decreasing
-in the budget (more room never shows less).
-"""
+"""budget_fields shows the first fields whole, may cut the last, and says how much is gone."""
 
 from __future__ import annotations
 
 from hypothesis import given
 from hypothesis import strategies as st
 
-from painted.core._text_width import display_width
-from painted.core.compose import budget_fields
+from painted import BudgetFit, budget_fields
+from painted.core import display_width
 
-# Single-line printable fields: ASCII plus a few wide (CJK) and zero-width
-# (combining) codepoints, so the laws are exercised against wcwidth, not len().
-# No control characters — a newline would make a "field" multi-line, outside the
-# single-row contract budget_fields assumes.
-_FIELD_CHARS = "abcXYZ 0._-中日本語 á"  # includes a combining-friendly accented char
-field_st = st.text(alphabet=_FIELD_CHARS, max_size=20)
-fields_st = st.lists(field_st, max_size=8)
 SEP = " · "
+fields_ = st.lists(st.text("abc 0日本é", max_size=20), max_size=6)
 
 
-@given(fields=fields_st, width=st.integers(min_value=0, max_value=200))
-def test_text_never_exceeds_width(fields, width):
-    # The honors-width half of painted's contract: the rendered slot fits the
-    # budget exactly in DISPLAY columns (separators included, wcwidth-measured).
-    fit = budget_fields(fields, width)
+@given(fields=fields_, width=st.integers(0, 90), least=st.integers(2, 14))
+def test_what_is_shown_and_what_is_dropped_add_up(
+    fields: list[str], width: int, least: int
+) -> None:
+    fit = budget_fields(fields, width, min_field=least)
     assert display_width(fit.text) <= width
+    wanted = [field for field in fields if field]
+    shown = fit.text.split(SEP) if fit.text else []
+    whole = [a for a, b in zip(shown, wanted) if a == b]
+    cut = shown[len(whole) :]
+    assert len(cut) <= 1
+    columns = sum(map(display_width, wanted))
+    assert fit.dropped == columns - sum(map(display_width, shown))
+    if cut:
+        assert cut[0].endswith("…") and wanted[len(whole)].startswith(cut[0][:-1])
+        assert display_width(cut[0]) >= least - 1  # less one where a wide character won't fit
+    if len(shown) < len(wanted):
+        room = width - display_width(fit.text) - len(SEP) * bool(shown)
+        assert room < least and room < display_width(wanted[len(shown)])
 
 
-@given(fields=fields_st, width=st.integers(min_value=0, max_value=200))
-def test_dropped_is_non_negative(fields, width):
-    assert budget_fields(fields, width).dropped >= 0
+@given(fields=fields_, widths=st.tuples(st.integers(0, 90), st.integers(0, 90)))
+def test_more_room_never_shows_less(fields: list[str], widths: tuple[int, int]) -> None:
+    narrow, wide = sorted(widths)
+    assert budget_fields(fields, wide).dropped <= budget_fields(fields, narrow).dropped
 
 
-@given(fields=fields_st, width=st.integers(min_value=0, max_value=200))
-def test_zero_dropped_is_the_full_join(fields, width):
-    # dropped == 0 means nothing was shed, so the text is exactly every
-    # non-empty field joined by the separator — no truncation, no drops.
-    fit = budget_fields(fields, width)
-    nonempty = [f for f in fields if display_width(f) > 0]
-    if fit.dropped == 0:
-        assert fit.text == SEP.join(nonempty)
-
-
-@given(fields=fields_st, width=st.integers(min_value=0, max_value=200))
-def test_full_content_fitting_means_zero_dropped(fields, width):
-    # The converse: when the whole join fits the budget, nothing is dropped.
-    nonempty = [f for f in fields if display_width(f) > 0]
-    if display_width(SEP.join(nonempty)) <= width:
-        assert budget_fields(fields, width).dropped == 0
-
-
-@given(
-    fields=fields_st,
-    a=st.integers(min_value=0, max_value=200),
-    b=st.integers(min_value=0, max_value=200),
-)
-def test_dropped_is_monotone_in_width(fields, a, b):
-    # More budget never shows less: dropped is non-increasing as width grows.
-    lo, hi = sorted((a, b))
-    assert budget_fields(fields, hi).dropped <= budget_fields(fields, lo).dropped
+def test_a_short_field_that_fits_is_kept_and_a_later_one_never_jumps_the_queue() -> None:
+    assert budget_fields(["a" * 14, "ok"], 20) == BudgetFit("a" * 14 + " · ok", 0)
+    assert budget_fields(["a" * 8, "a long second field", "ok"], 8) == BudgetFit("a" * 8, 21)
+    assert budget_fields(["a", "b"], 80, sep=", ").text == "a, b"

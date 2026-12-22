@@ -104,42 +104,45 @@ not a `Tag`. `Block.__init__` geometry checks are `ContractError`, not
 `DeclarationError`: a `Block` is data built at render time, not a declared
 surface — it has no registration moment.
 
-## 5. Site table (normative, `main` scope)
+## 5. Sites at adoption
 
-**`DeclarationError`** (11 sites):
+The sites this design reclassified, and what the same rows refuse since. §4 decides every
+later one, and
+`test_raise_sites_use_painted_exception_classes` holds them to it.
 
-| Site | Fault |
-|------|-------|
-| `cli/types.py:326` | declared flag name not kebab-case |
-| `cli/types.py:331` | declared flag collides with framework flag |
-| `cli/types.py:333` | declared flag collides with another declaration |
-| `cli/types.py:337` | depth alias maps to negative depth |
-| `cli/types.py:415` | `add_args` dest collides with a declaration |
-| `cli/app_runner.py:154` | command name declared twice |
-| `cli/app_runner.py:161` | command aliases itself |
-| `cli/app_runner.py:167` | alias listed twice on one command |
-| `cli/app_runner.py:169,173` | alias collides with a name/alias |
-| `cli/runner.py:117` | `live_delivery` not a known delivery |
+**`DeclarationError`**:
 
-**`ContractError`** (8 sites):
+| Where | Fault |
+|-------|-------|
+| `check_declarations` | declared flag name not kebab-case |
+| `check_declarations` | declared flag collides with a framework flag or another declaration |
+| `check_declarations` | depth alias maps to negative depth |
+| `populate_parser` | `add_args` dest collides with a declaration |
+| `AppRunner` | command name declared twice |
+| `AppRunner` | command aliases itself, or lists an alias twice |
+| `AppRunner` | alias collides with a name or alias |
+| `CliRunner` | `live_delivery` not a known delivery |
 
-| Site | Fault |
-|------|-------|
-| `core/cell.py:69` | `Cell.char` not a single character |
-| `core/block.py:114,117,122` | `Block` row/ids geometry mismatch |
-| `core/block.py:218,697` | unknown wrap mode |
-| `_sparkline_core.py:63` | unknown sampling strategy |
-| `views/components/_callout.py:92` | unknown severity |
+**`ContractError`**:
 
-**`LifecycleError`** (2 sites): `inplace.py:87,121` — renderer used outside
-its context manager.
+| Where | Fault |
+|-------|-------|
+| `Cell` | `Cell.char` not a single character, or `""` for a right half |
+| `Block` | row/ids geometry mismatch |
+| `Block` | half of a wide character |
+| `border` | a glyph not one column wide |
+| `Block` | unknown wrap mode |
+| `_sparkline_core` | unknown sampling strategy |
+| `callout` | unknown severity |
+
+**`LifecycleError`**: `InPlaceRenderer` used outside its context manager.
 
 **Untouched, by design:**
 
 - `AttributeError` sites (module `__getattr__`, frozen-dataclass
   immutability) — the attribute protocol *requires* `AttributeError`;
   wrapping it would break `hasattr` and lazy-import machinery.
-- `_doc_pages.py:435` `RuntimeError` — dev-only docs server; environmental
+- `_doc_pages.py` `RuntimeError` — dev-only docs server; environmental
   failure, not a painted contract, and not in the wheel's supported surface.
 - **The never-raise law is unaffected.** Delivery seams (diagnostics
   handler, traceback rendering) continue to catch bare `Exception` — the

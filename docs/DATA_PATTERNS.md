@@ -82,18 +82,19 @@ Components live in `views/components/`. Import from `painted.views`.
 **Pattern:** State dataclass + pure functions.
 
 ```python
-# State: frozen dataclass with all component data
-@dataclass(frozen=True, slots=True)
-class ListState:
-    selected: int = 0
-    scroll_offset: int = 0
+from painted import Line
+from painted.views import ListState, list_view
+
+items = [Line.plain(name) for name in ("api", "billing", "search", "web")]
+
+# State: a frozen value holding the cursor and the scroll position
+state = ListState().with_count(len(items))
+
+# Update: state → state (pure)
+state = state.move_down().scroll_into_view(3)
 
 # Render: state → Block (pure)
-def list_view(state: ListState, items: list[str], visible: int) -> Block: ...
-
-# Update: (state, input) → state (pure)
-def select_next(state: ListState, item_count: int) -> ListState:
-    return replace(state, selected=min(state.selected + 1, item_count - 1))
+block = list_view(state, items, visible_height=3)
 ```
 
 **Available components:**
@@ -111,7 +112,7 @@ def select_next(state: ListState, item_count: int) -> ListState:
 **Key traits:**
 - State is a value, not an object with identity
 - App owns state instances, component provides functions
-- Update functions return new state, never mutate
+- Update methods return new state, never mutate
 - Render is pure: same state → same Block
 
 ### 4. App-Level Primitives
@@ -151,7 +152,7 @@ class AppState:
     current_view: str
 
     # Component state (app owns these)
-    file_list: ListViewState
+    file_list: ListState
     search: SearchState
 
     # Layer stack

@@ -12,13 +12,15 @@ import shutil
 import sys
 import warnings
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass, field
-from typing import TYPE_CHECKING, Generic, TypeVar, overload
+from dataclasses import asdict, dataclass, field, fields, is_dataclass
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
 
 from contextlib import AbstractContextManager, ExitStack, nullcontext
 
 from ..core.errors import ContractError, DeclarationError
+from ._closed_pipe import give_up_on_stdout, quiet_when_closed
 from .types import (
+    BASE_MODES,
     ArgsView,
     CliContext,
     Fidelity,
@@ -29,6 +31,7 @@ from .types import (
     build_parser,
     consumer_args,
     detect_context,
+    help_requested,
     parse_fidelity,
     parse_format,
     parse_mode,
@@ -39,7 +42,6 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
     from ..core.block import Block
-    from ..core.cell import Style
     from ..core.renderer import HeightRenderer, Renderer
     from ..host import HostEventSink
     from ..refs import RefScheme
@@ -52,6 +54,12 @@ if TYPE_CHECKING:
 
 T = TypeVar("T")  # State type
 R = TypeVar("R")  # Return type
+
+
+def _json_default(value: Any) -> Any:
+    if is_dataclass(value) and not isinstance(value, type):
+        return {f.name: getattr(value, f.name) for f in fields(value)}
+    return str(value)
 
 
 def _legacy_render_stacklevel() -> int:
@@ -106,6 +114,14 @@ class _RendererBinding(Generic[T]):
     legacy: bool
 
 
+class _HelpAsked(Exception):
+    """argparse met a spelling of ``--help``."""
+
+
+def _ask_for_help(file: object = None) -> None:
+    raise _HelpAsked
+
+
 @dataclass
 class CliRunner(Generic[T]):
     """CLI runner with sensible defaults and explicit overrides."""
@@ -122,8 +138,7 @@ class CliRunner(Generic[T]):
     # working) and `renderer` can be keyword-only. Requiredness moves to
     # construction (__post_init__): at most one — declaring both faults; declaring
     # neither installs the transcription default (§4), so there is always exactly
-    # one renderer at dispatch. `render=` is documented legacy through a
-    # deprecation window — no runtime warning yet, that gate opens at 0.12
+    # one renderer at dispatch. `render=` warns, and goes at 1.0
     # (docs/RENDERER_CONTRACT_DESIGN.md §3).
     render: Callable[[CliContext, T], Block] | None = None
     # kw_only so the legacy positional layout is byte-for-byte preserved:
@@ -348,6 +363,12 @@ class CliRunner(Generic[T]):
                 f"live_delivery must be 'inplace' or 'surface', got {self.live_delivery!r}"
             )
 
+        if self.default_mode is OutputMode.AUTO:
+            raise DeclarationError(
+                "default_mode= is the mode AUTO resolves to at a terminal, so it can't "
+                "be AUTO: pass LIVE (the default), STATIC, or INTERACTIVE"
+            )
+
         # ref_schemes=: the static sequence form validates now, at
         # construction (§7) — frozen into `_ref_schemes_static` so every
         # bracket reads that copy, never the caller-owned sequence again
@@ -374,10 +395,10 @@ class CliRunner(Generic[T]):
         # test call still sees.
         self._delivery_no_color: bool | None = None
 
+    @quiet_when_closed
     def run(self, args: list[str]) -> int:
         """Parse args, resolve context, dispatch."""
-        # Intercept --help before argparse
-        if "-h" in args or "--help" in args:
+        if help_requested(args):
             return self._handle_help(args)
 
         has_declarations = bool(self.tags) or bool(self.depth_aliases) or bool(self.prompts)
@@ -397,7 +418,10 @@ class CliRunner(Generic[T]):
             args_view = ArgsView()
         else:
             parser = self._get_parser()
-            parsed = parser.parse_args(args)
+            try:
+                parsed = parser.parse_args(args)
+            except _HelpAsked:
+                return self._handle_help(args)
 
             zoom = parse_zoom(parsed, self.default_zoom)
             mode = parse_mode(parsed)
@@ -430,17 +454,31 @@ class CliRunner(Generic[T]):
         is_json = fmt == Format.JSON
         force_plain = fmt == Format.PLAIN
 
-        # Plain text and minimal depth imply static mode. Checked on the
+        # JSON, plain text and minimal depth imply static mode. Checked on the
         # compiled fidelity, not the -q flag, so a depth alias to 0 behaves
         # like -q (<= because a build_fidelity hook can hand back any int).
-        if mode == OutputMode.AUTO and (force_plain or fidelity.depth <= int(Zoom.MINIMAL)):
+        if mode == OutputMode.AUTO and (
+            is_json or force_plain or fidelity.depth <= int(Zoom.MINIMAL)
+        ):
             mode = OutputMode.STATIC
+
+        default_mode = self.default_mode
+        if OutputMode.INTERACTIVE in (mode, default_mode) and (
+            OutputMode.INTERACTIVE not in (self.handlers or {})
+        ):
+            from ..keyboard import cbreak_supported
+
+            if not cbreak_supported():  # no key could scroll it or quit
+                if mode == OutputMode.INTERACTIVE:
+                    mode = OutputMode.LIVE
+                if default_mode == OutputMode.INTERACTIVE:
+                    default_mode = OutputMode.LIVE
 
         ctx = detect_context(
             fidelity,
             mode,
             force_plain=force_plain,
-            default_mode=self.default_mode,
+            default_mode=default_mode,
             args=args_view,
             prompts=self.prompts,
             parked=parked,
@@ -465,28 +503,20 @@ class CliRunner(Generic[T]):
         except PromptContractError as exc:
             return self._emit_refusal(ctx, exc)
 
+    @property
+    def modes(self) -> frozenset[OutputMode]:
+        """The modes this command's flags offer. ``-i`` is always one: the host rung
+        mounts any renderer (docs/HOST_RUNG_DESIGN.md §1)."""
+        return BASE_MODES | {OutputMode.LIVE} if self.fetch_stream is not None else BASE_MODES
+
     def _get_parser(self) -> argparse.ArgumentParser:
         """Build and cache the parser for repeated invocations.
 
         Delegates to the standalone ``build_parser`` — the same parser
-        ``app_parser`` populates. The runner's only job here is to compute the
-        supported mode set (which depends on fetch_stream/handlers/delivery,
-        things build_parser deliberately doesn't know).
+        ``app_parser`` populates.
         """
         if self._parser_cache is not None:
             return self._parser_cache
-
-        modes: set[OutputMode] = {OutputMode.STATIC}
-        if self.fetch_stream is not None:
-            modes.add(OutputMode.LIVE)
-        # -i is honest for every command now (HOST_RUNG_DESIGN §1): the host rung
-        # mounts *any* renderer binding into an interactive Surface, so INTERACTIVE
-        # always does something on a TTY — the mode-filtering rationale
-        # (docs/MODE_RESOLUTION.md: hide -i when it is a no-op) is satisfied by the
-        # capability existing, not by gating. A custom INTERACTIVE handler still
-        # wins the dispatch (the escape), and a surface stream still converges -i
-        # onto StreamSurface; off a TTY, -i falls back to LIVE.
-        modes.add(OutputMode.INTERACTIVE)
 
         self._parser_cache = build_parser(
             add_args=self.add_args,
@@ -494,10 +524,13 @@ class CliRunner(Generic[T]):
             depth_aliases=self.depth_aliases,
             budgets=self.budgets,
             prompts=self.prompts,
-            modes=modes,
+            modes=self.modes,
             prog=self.prog,
             description=self.description,
         )
+        # The rest of --help's spellings (--hel, -h clustered with the app's own
+        # short flags) are argparse's to recognize; the page is painted's.
+        setattr(self._parser_cache, "print_help", _ask_for_help)
         return self._parser_cache
 
     def _handle_help(self, args: list[str]) -> int:
@@ -772,16 +805,14 @@ class CliRunner(Generic[T]):
     def _export_json(self, ctx: CliContext) -> int:
         """Export data as JSON — bypasses render pipeline entirely.
 
-        Dataclass state is exported via ``asdict``; anything else is handed
-        to ``json.dumps`` directly. Values JSON can't encode are coerced with
-        ``str()`` (``default=str``) rather than erroring — export is
-        best-effort by contract, so a non-JSON-clean field yields its repr,
-        not a failure.
+        A dataclass is an object at any depth; any other value JSON has no form
+        for is its ``str()``. Data that still cannot be encoded (a tuple as a
+        dict key, a cycle) fails like the fetch that produced it.
         """
         from .prompts import PromptContractError
 
         try:
-            state = self._do_fetch(ctx)
+            text = json.dumps(self._do_fetch(ctx), default=_json_default)
         except PromptContractError:
             # A refusal is not export data — let the single seam route it to
             # stderr with nothing on stdout, so `tool --json | jq` stays clean.
@@ -794,11 +825,7 @@ class CliRunner(Generic[T]):
             message = self._exception_message(exc)
             print(json.dumps({"error": message}), file=sys.stderr)
             return 1
-        try:
-            data = asdict(state)  # type: ignore[arg-type]  # T may be dataclass
-        except TypeError:
-            data = state
-        print(json.dumps(data, default=str))
+        print(text)
         return 0
 
     def _host_scope(self, ctx: CliContext) -> ExitStack:
@@ -919,6 +946,7 @@ class CliRunner(Generic[T]):
 
                     last_block = None
                     last_schemes: tuple[RefScheme, ...] | None = None
+                    interrupted = False
                     try:
                         async for state in self._stream_iter(ctx):
                             try:
@@ -953,13 +981,18 @@ class CliRunner(Generic[T]):
                         # out of run_cli like a static-mode abort (§7).
                         raise
                     except (KeyboardInterrupt, asyncio.CancelledError):
-                        return 0
+                        interrupted = True
                     except Exception as exc:
                         self._emit_error(ctx, self._fetch_error_block(ctx, exc), exc)
                         return 1
                     if last_block is not None:
-                        with self._ref_scope(last_schemes):
-                            print_block(last_block, use_ansi=False)
+                        try:
+                            with self._ref_scope(last_schemes):
+                                print_block(last_block, use_ansi=False)
+                        except BrokenPipeError:
+                            # Ctrl-C in `tool --live | tee log` ends tee too.
+                            if not (interrupted and give_up_on_stdout()):
+                                raise
                     return 0
 
                 meter = None
@@ -972,6 +1005,15 @@ class CliRunner(Generic[T]):
                 # The in-place writer serializes under the delivery's one NO_COLOR
                 # snapshot (§9.1) — the same value the capability bracket used.
                 with InPlaceRenderer(no_color=self._delivery_no_color) as renderer:
+                    last: Block | None = None
+                    schemes: tuple[RefScheme, ...] | None = None
+
+                    def deposit() -> None:
+                        """Leave the last frame whole: one taller than the terminal was
+                        cut to be repainted (LIVE_DELIVERY_DESIGN §10)."""
+                        with self._ref_scope(schemes):
+                            renderer.finalize(last)
+
                     try:
                         async for state in self._stream_iter(ctx):
                             if meter is not None:
@@ -1016,6 +1058,7 @@ class CliRunner(Generic[T]):
                                 if meter is not None:
                                     block = meter.dress(block)
                                 renderer.render(block)
+                                last = block
                             if meter is not None:
                                 meter.stop()
                     except PromptAbort:
@@ -1024,7 +1067,7 @@ class CliRunner(Generic[T]):
                         renderer.finalize()
                         raise
                     except (KeyboardInterrupt, asyncio.CancelledError):
-                        renderer.finalize()
+                        deposit()
                         return 0
                     except PromptContractError:
                         renderer.finalize()
@@ -1033,8 +1076,7 @@ class CliRunner(Generic[T]):
                         renderer.render(self._fetch_error_block(ctx, exc))
                         renderer.finalize()
                         return 1
-                    # Keep final output visible
-                    renderer.finalize()
+                    deposit()
                     return 0
 
             try:
@@ -1218,9 +1260,9 @@ class CliRunner(Generic[T]):
         over it, the same shape the alt-screen stream path hands ``StreamSurface``,
         so the renderer itself stays pure and signature-identical.
 
-        Fetch and ref-scheme resolution route errors the same way the one-shot
-        paths do (fetch fault → exit 1, resolution fault → exit 2, a prompt
-        refusal / abort through the single seam). ``ref_schemes=`` installs once
+        Errors route the same way the one-shot paths do (fetch fault → exit 1,
+        resolution or renderer fault → exit 2, a prompt refusal / abort through
+        the single seam). ``ref_schemes=`` installs once
         around the whole session — a single fetched state has one scheme set, so
         there is no per-frame resolution the way a stream needs (§7).
         """
@@ -1241,13 +1283,19 @@ class CliRunner(Generic[T]):
             return 2
 
         binding = self._binding
+        fault: Exception | None = None
 
         def render_frame(width: int, height: int | None) -> Block:
             # The offer site: `_render` reads the binding (§3 matrix), applies the
             # width-offer rule, and — on the offered arm — verifies §5 exactness.
             # The omitted arm passes height=None (an undeclared binding never even
             # sees the keyword). Width is the frame's current geometry each call.
-            return self._render(ctx, state, self._offered_width(ctx, width), height=height)
+            nonlocal fault
+            try:
+                return self._render(ctx, state, self._offered_width(ctx, width), height=height)
+            except Exception as exc:
+                fault = exc
+                raise
 
         # A fresh identity per session: "the same document" across resizes (so a
         # resize never resets scroll), a new one only for a new run (§6 fallback 5).
@@ -1255,17 +1303,23 @@ class CliRunner(Generic[T]):
 
         from .stream_surface import run_host_surface
 
-        with self._ref_scope(schemes):
-            return run_host_surface(
-                render=render_frame,
-                accepts_height=binding.accepts_height,
-                content_id=content_id,
-                inputs=ctx.fidelity,
-                no_color=self._delivery_no_color,
-                # The inward seam (§7). On the offered arm HostSurface builds no
-                # viewport controller, so a declared sink there simply never fires.
-                on_host_event=self.on_host_event,
-            )
+        try:
+            with self._ref_scope(schemes):
+                return run_host_surface(
+                    render=render_frame,
+                    accepts_height=binding.accepts_height,
+                    content_id=content_id,
+                    inputs=ctx.fidelity,
+                    no_color=self._delivery_no_color,
+                    # The inward seam (§7). On the offered arm HostSurface builds no
+                    # viewport controller, so a declared sink there simply never fires.
+                    on_host_event=self.on_host_event,
+                )
+        except Exception as exc:
+            if exc is not fault:  # the sink's own fault stays loud (§7)
+                raise
+            self._emit_error(ctx, self._render_error_block(ctx, exc), exc)
+            return 2
 
     def _emit_error(self, ctx: CliContext, block: Block, exc: Exception) -> None:
         """Render a fetch/render error to stderr — errors never ride stdout.
@@ -1312,7 +1366,12 @@ class CliRunner(Generic[T]):
         """
         from ..core.writer import print_block
 
-        print_block(self._fetch_error_block(ctx, exc), sys.stderr, use_ansi=ctx.stderr_use_ansi)
+        print_block(
+            self._fetch_error_block(ctx, exc),
+            sys.stderr,
+            use_ansi=ctx.stderr_use_ansi,
+            no_color=ctx._session.no_color,
+        )
         return 1
 
     @staticmethod
@@ -1506,8 +1565,8 @@ def run_cli(
         dual allocation contract. Keyword-only, mutually exclusive with *all*
         authored-renderer forms.
       * ``render=`` — legacy ``(ctx, data) → Block``, optional-positional so
-        existing ``run_cli(args, render, fetch)`` call sites keep working. Kept
-        through a deprecation window; no runtime warning until 0.12 (§3).
+        existing ``run_cli(args, render, fetch)`` call sites keep working.
+        Raises a ``DeprecationWarning``; removed at 1.0 (§3).
       * *neither* — the framework renders by **transcription** (§4): the fetched
         data is transcribed through the same contract. ``tags=`` is unavailable
         on this form (transcription cannot consume declared facets), and
@@ -1518,7 +1577,7 @@ def run_cli(
 
     Args:
         args: Command-line arguments (sys.argv[1:])
-        render: Legacy render callback ``(ctx, data) → Block`` (deprecation window)
+        render: Deprecated render callback ``(ctx, data) → Block``
         renderer: The renderer contract ``(data, fidelity, width) → Block`` (§1)
         height_renderer: The height-aware renderer contract
             ``(data, fidelity, width, *, height) → Block`` (HOST_RUNG_DESIGN §4)

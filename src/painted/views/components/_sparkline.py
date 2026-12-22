@@ -1,6 +1,7 @@
 """Sparkline: single-row visualization of numeric sequences.
 
 Renders a list of values as vertical bar characters showing relative magnitude.
+A NaN or an infinity has no height and shows as "?".
 
 Usage:
     from painted.views import sparkline
@@ -116,18 +117,14 @@ def sparkline_with_range(
     if not values:
         return Block.text(empty_char * width, style, width=width)
 
-    # Use explicit range or derive from values
-    lo = min_val if min_val is not None else min(values)
-    hi = max_val if max_val is not None else max(values)
-
     text = sparkline_text(
         values,
         width,
         chars=chars,
         sampling="tail",
-        lo=lo,
-        hi=hi,
-        clamp=True,
+        range_source="all",
+        lo=min_val,
+        hi=max_val,
         pad_left=True,
         pad_char=empty_char,
     )

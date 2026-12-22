@@ -8,6 +8,7 @@ The app base class. Manages alt screen, keyboard loop, and diff-based rendering.
 
 ```python
 import asyncio
+from painted import Block, Style
 from painted.tui import Surface
 
 class MyApp(Surface):
@@ -31,6 +32,8 @@ asyncio.run(MyApp().run())
 
 `run()` is async: it enters alt screen, starts the keyboard + render loop, and diff-flushes only changed cells. `render()` takes no arguments — paint into `self._buf`.
 
+The terminal is given back however the app ends: `quit()`, an exception (one in `layout` or `on_stop` included), Ctrl-C, SIGTERM, SIGHUP or SIGQUIT. After Ctrl-Z and `fg` the app is laid out and repainted as after a resize. painted handles a signal only while `run()` holds the terminal and only if your app doesn't.
+
 ## HostSurface — the host rung (a renderer's Block, interactively)
 
 A `Surface` subclass that mounts a **semantic renderer** into the interactive
@@ -42,16 +45,22 @@ host rung is the framework's INTERACTIVE path); reach for it directly only when
 you drive the loop yourself.
 
 ```python
+from painted import vslice
 from painted.tui import HostSurface
+
+def log(width, height):
+    return Block.text("\n".join(f"line {n}" for n in range(200)), width=width)
+
+def dashboard(width, height):
+    return vslice(log(width, None), 0, height)   # exactly `height` rows
 
 # Omitted arm: the host owns the viewport. The renderer returns natural-height
 # content; HostSurface slices it, routes scroll keys, and marks omission.
-HostSurface(render=lambda width, height: my_block(data, width), accepts_height=False)
+HostSurface(render=log, accepts_height=False)
 
 # Offered arm: the renderer owns the frame. HostSurface offers height=H (the full
 # frame — it draws no chrome) and verifies exactly H rows (ContractError if not).
-HostSurface(render=lambda width, height: my_dashboard(data, width, height),
-            accepts_height=True)
+HostSurface(render=dashboard, accepts_height=True)
 ```
 
 `render` is `(width, height) -> Block` — `height` is `None` on the omitted arm,
@@ -98,19 +107,23 @@ no controller (its renderer owns the frame).
 Modal stack on top of Surface. Top layer handles keys, all render bottom-to-top.
 
 ```python
-from painted.tui import Layer, Stay, Pop, Push, Quit, Action
+from painted.tui import Layer, Pop, Push, Quit, Stay
 
-class ConfirmLayer(Layer):
-    def handle(self, key, layer_state, app_state):
-        if key == "y":
-            return layer_state, app_state, Pop(result=True)
-        if key == "n":
-            return layer_state, app_state, Pop(result=False)
-        return layer_state, app_state, Stay()
+def handle(key, layer_state, app_state):
+    if key in ("y", "n"):
+        return layer_state, app_state, Pop(result=key == "y")
+    return layer_state, app_state, Stay()
 
-    def render(self, layer_state, app_state, buf):
-        Block.text("Confirm? [y/n]", Style()).paint(buf, 0, 0)
+def render(layer_state, app_state, view):
+    Block.text("Confirm? [y/n]").paint(view, 0, 0)
+
+confirm = Layer(name="confirm", state=None, handle=handle, render=render)
+open_it = Push(confirm)   # what a layer below returns to open it
 ```
+
+A `Layer` is a value: its own `state`, and two functions of it. `process_key`
+hands a key to the top layer and `render_layers` draws the stack, both reading the
+layers from wherever your app state keeps them.
 
 Actions: `Stay` | `Pop(result)` | `Push(layer)` | `Quit`. Base layer never pops.
 
@@ -122,7 +135,7 @@ Two-tier model: navigation vs widget capture.
 from painted.tui import Focus, ring_next, ring_prev
 
 focus = Focus(id="sidebar")
-focus = ring_next(focus, ["sidebar", "main", "footer"])  # cycle forward
+focus = focus.focus(ring_next(["sidebar", "main", "footer"], focus.id))  # cycle forward
 focus.captured  # True when a widget owns all input (e.g., text input)
 ```
 
@@ -134,7 +147,8 @@ Query + selected index, with filter functions.
 from painted.tui import Search, filter_fuzzy, filter_prefix, filter_contains
 
 search = Search(query="hel")
-matches = filter_fuzzy(search, items, key=lambda x: x.name)
+matches = filter_fuzzy(["hello", "help", "world"], search.query)
+search.selected_item(matches)  # "hello"
 ```
 
 ## Buffer / BufferView
@@ -146,6 +160,7 @@ from painted.tui import Buffer, BufferView, Region
 
 buf = Buffer(80, 24)
 view = Region(x=5, y=2, width=40, height=10).view(buf)
+block = Block.text("status")
 block.paint(view, 0, 0)  # paints at (5, 2) in buffer coordinates
 ```
 
@@ -154,9 +169,9 @@ block.paint(view, 0, 0)  # paints at (5, 2) in buffer coordinates
 ```python
 from painted.tui import TestSurface, CapturedFrame
 
-harness = TestSurface(MyApp(), width=20, height=5, input_queue=["j", "j", "enter", "q"])
+harness = TestSurface(MyApp(), width=20, height=5, input_queue=[" ", " ", "q"])
 frames: list[CapturedFrame] = harness.run_to_completion()
-assert "expected text" in frames[-1].text
+assert "Count: 2" in frames[-1].text
 ```
 
 `TestSurface` replays the `input_queue` (keys and `MouseEvent`s) against a fixed

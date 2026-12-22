@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import sys
 
@@ -18,7 +19,8 @@ from painted import (
     print_block,
     truncate,
 )
-from painted.cli import run_cli
+from painted.cli import HelpArg, run_cli
+from painted.cli.types import help_requested
 
 # Discovery lives in _demo_discovery, which imports no renderer. Re-exported here so existing importers (__main__, tests) are unaffected.
 from painted._demo_discovery import (
@@ -187,8 +189,9 @@ def list_demos(args: list[str]) -> int:
         args,
         renderer=render_demo_list,
         fetch=discover_demos,
-        description="List available painted demos",
+        description="List available demos, or run one by name",
         prog="painted demos",
+        help_args=[HelpArg("name", "Demo to run (omit to list)", positional=True)],
     )
 
 
@@ -206,8 +209,15 @@ def run_demo(name: str, args: list[str]) -> int:
             msg += f"\n\nDid you mean: {', '.join(suggestions)}?"
         else:
             msg += f"\n\nAvailable: {', '.join(all_names)}"
-        print_block(Block.text(msg, Style(fg="red")))
+        print_block(Block.text(msg, Style(fg="red")), sys.stderr)
         return 1
+
+    source = match.path.read_text(encoding="utf-8")
+    if help_requested(args) and "sys.argv" not in source and "showcase_main(" not in source:
+        # Nothing in the demo reads -h: the script or full-screen app would just start.
+        doc = ast.get_docstring(ast.parse(source)) or match.description
+        print_block(Block.text(f"painted demos {name}\n\n{doc}\n\nTakes no flags."))
+        return 0
 
     # Guard-only demos (primitives) have no main(); they run via their
     # `if __name__ == "__main__"` block. Loading them under that module name
@@ -216,7 +226,7 @@ def run_demo(name: str, args: list[str]) -> int:
     mod_name = "__main__" if not match.has_main else f"demo_{match.name}"
     spec = importlib.util.spec_from_file_location(mod_name, match.path)
     if spec is None or spec.loader is None:
-        print_block(Block.text(f"Cannot load: {match.path}", Style(fg="red")))
+        print_block(Block.text(f"Cannot load: {match.path}", Style(fg="red")), sys.stderr)
         return 1
 
     module = importlib.util.module_from_spec(spec)
@@ -237,7 +247,7 @@ def run_demo(name: str, args: list[str]) -> int:
             return 0
         main_fn = getattr(module, "main", None)
         if main_fn is None:
-            print_block(Block.text(f"No main() in {match.path}", Style(fg="red")))
+            print_block(Block.text(f"No main() in {match.path}", Style(fg="red")), sys.stderr)
             return 1
         import asyncio
         import inspect

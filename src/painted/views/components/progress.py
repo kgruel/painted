@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from math import isnan
 from typing import TYPE_CHECKING
 
+from ..._sparkline_core import GAP
+from ...core._row_ops import tiled
 from ...core.block import Block
 from ...core.cell import Cell, Style
 
@@ -15,13 +18,21 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class ProgressState:
-    """Immutable progress state tracking a 0.0-1.0 value."""
+    """Immutable progress state tracking a 0.0-1.0 value.
+
+    A value outside the range is held to its nearest end; NaN stays, and draws a bar
+    of "?".
+    """
 
     value: float = 0.0
 
+    def __post_init__(self) -> None:
+        if not isnan(self.value):
+            object.__setattr__(self, "value", max(0.0, min(1.0, self.value)))
+
     def set(self, value: float) -> ProgressState:
         """Set progress value, clamped to 0.0-1.0."""
-        return replace(self, value=max(0.0, min(1.0, value)))
+        return replace(self, value=value)
 
 
 def progress_bar(
@@ -61,10 +72,11 @@ def progress_bar(
     filled_style = filled_style or p.accent.merge(Style(bold=True))
     empty_style = empty_style or p.muted
 
+    if isnan(state.value):
+        return Block([[Cell(GAP, empty_style)] * width], width)
+
     filled_count = round(state.value * width)
     empty_count = width - filled_count
 
-    cells = [Cell(filled_char, filled_style)] * filled_count + [
-        Cell(empty_char, empty_style)
-    ] * empty_count
-    return Block([cells], width)
+    filled = tiled(filled_char, filled_count, filled_style)
+    return Block([filled + tiled(empty_char, empty_count, empty_style)], width)

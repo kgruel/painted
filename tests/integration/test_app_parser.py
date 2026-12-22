@@ -93,8 +93,11 @@ def test_a_command_offers_its_own_flags_and_the_frameworks(tabs):
     assert {"--verbose", "--json", "--plain"} <= set(flags)
 
 
-def test_mode_flags_are_not_guessed(tabs):
-    assert not {"--live", "--static", "-i"} & set(tabs["app status --"])
+def test_live_is_the_one_mode_flag_left_out(tabs):
+    """An AppCommand doesn't say whether its handler streams; the rest every run_cli has."""
+    flags = set(tabs["app status --"])
+    assert {"--interactive", "--static"} <= flags
+    assert "--live" not in flags
 
 
 def test_exclusive_flags_drop_out_once_a_sibling_is_typed(tabs):

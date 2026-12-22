@@ -52,6 +52,11 @@ def block_to_text(block: Block, *, use_ansi: bool = False) -> str:
     return buf.getvalue()
 
 
+def visible_lines(block: Block) -> list[str]:
+    """What each row reads as: no trailing blanks, no second half of a wide character."""
+    return [line.rstrip() for line in block_to_text(block).split("\n")[: block.height]]
+
+
 def row_text(block: Block, row_idx: int) -> str:
     """Return the characters for a single block row."""
     return "".join(c.char for c in block.row(row_idx))

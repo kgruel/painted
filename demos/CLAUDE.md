@@ -107,12 +107,22 @@ patterns/
   focus.py          Focus + Cursor + Search: navigation vs capture        ✓
   testing.py        Replay testing: emit capture, observation traces      ✓
   profiler.py       Self-profiling: frame cost, emission timeline, flame  ✓
-  help.py           Zoom-aware help: HelpData rendered at each zoom level ✓
+  help.py           Zoom-aware help: help_doc rendered at each zoom level ✓
+  layers.py         Layer stack: modal push/pop, Action flow    ✓
+  monitor.py        One dataset across the fidelity spectrum    ✓
+  timing.py         Frame timing: per-phase profiling with FrameTimer ✓
   prompts.py        Declared prompts: real default record lines + refusal text, non-interactive ✓
 
-apps/
-  (behavior graduated to tests/unit/test_*_app.py — TestSurface drives keys,
-   tests assert app state + emissions, not frame-text snapshots)
+apps/               (behavior is tested in tests/unit/test_*_app.py: TestSurface drives
+                     keys, tests assert app state + emissions, not frame text)
+  minimal.py        The simplest Surface application            ✓
+  animation.py      update() + mark_dirty() driven rendering    ✓
+  widgets.py        Interactive UI components                   ✓
+  viewport.py       Scroll state, watched as it changes         ✓
+  layers.py         Modal stacking for input and rendering      ✓
+  mouse.py          Drawable canvas: click, drag, scroll        ✓
+  search_filter.py  Fuzzy search over a list                    ✓
+  focus_form.py     Focus navigation + text input               ✓
 
 examples/
   disk.py           Real filesystem disk usage visualization    ✓

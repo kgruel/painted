@@ -90,6 +90,7 @@ all see it. That is the invariant to preserve.
 | `_prompt_line.py` | LINE rung: cooked-mode prompt rendering (private sibling of `prompts.py`) |
 | `stream_surface.py` | alt-screen LIVE delivery (`live_delivery="surface"`) |
 | `live_meter.py` | the opt-in per-frame `cost_meter` dressing |
+| `_closed_pipe.py` | `tool \| head -1`: end quietly with status 141 |
 
 The `run_cli` dispatch flow (parse → intercept `-h` → compile `Fidelity` →
 `detect_context` → dispatch by mode) is owned by root `CLAUDE.md` Level 2 — read
@@ -120,8 +121,8 @@ dispatch (`_render`) reads that record, never the callable's arity:
   Mutually exclusive with *all* other renderer forms — pairing it with
   `renderer=` or `render=` is a construction-time `DeclarationError`.
 - `render=` — legacy `(ctx, data) → Block`, optional-positional so existing
-  `run_cli(args, render, fetch)` call sites keep working. Deprecation window; no
-  runtime warning until 0.12.
+  `run_cli(args, render, fetch)` call sites keep working. Raises a
+  `DeprecationWarning`; removed at 1.0.
 - *neither* — the framework installs the transcription default (`_transcription.py`).
   `tags=` is unavailable on this form (transcription can't map facet names onto
   arbitrary data) and declaring it raises `DeclarationError`; a declared
@@ -137,11 +138,11 @@ ships in 0.13/S4** (`_run_interactive` → `_run_host`): on a usable TTY it moun
 the binding into the host rung (`HostSurface`, below) and the *offered arm*
 receives `height=H` from real Surface geometry. The bounded inline-LIVE row of the
 matrix stays fenced (a later decision — see `docs/HOST_RUNG_DESIGN.md` §3). Route-
-level pinning of every row is `tests/integration/test_host_rung_dispatch.py`.
+level pinning of every row is `tests/integration/test_run_delivery.py`.
 
 **INTERACTIVE dispatch** (`_run_interactive`): a custom `handlers[INTERACTIVE]`
 still wins first (the escape). Otherwise the framework resolves it: **not a usable
-TTY** → fall back to LIVE (the pre-host-rung behavior); **a declared stream** →
+TTY, or no keyboard on stdin** → fall back to LIVE; **a declared stream** →
 stay on the live tier (`-i` keeps converging onto `StreamSurface`; the single-
 fetch host rung would drop the stream, and the inward seam that would bring
 `follow` home is §7's future work); **otherwise** → the host rung. Because the
@@ -201,7 +202,8 @@ was declared, and a declared capability must change output. The grammar lives in
 **Declarations are promises validated at construction.** `check_declarations`
 raises `DeclarationError` for a malformed name, a collision (tag↔framework,
 alias↔framework, tag↔tag, tag↔alias, prompt-spelling↔anything), or an
-out-of-domain alias depth — at parser build, not at dispatch. `parse_fidelity`
+out-of-domain alias depth — at parser build, not at dispatch. An `add_args` argument
+whose dest is any of these, painted's own included, raises there too. `parse_fidelity`
 resolves tag implications at compile time so the spec stays dumb and consumers
 just call `shows()`. `build_fidelity=` is the escape-hatch, run last.
 
@@ -250,7 +252,8 @@ parser doesn't complete. Full design: `docs/COMPLETION_DESIGN.md`.
 - **Errors never ride stdout.** Every mode's error emission — rendered blocks
   through `_emit_error`, the `--json` `{"error": …}` object, the refusal seam —
   targets stderr, leaving stdout a clean data channel on failure in every
-  format. ANSI on that emission follows the stderr plane
+  format. `run_app`'s unknown-command message and painted's own unknown names go
+  there too. ANSI on that emission follows the stderr plane
   (`ctx.stderr_use_ansi`: `stderr_is_tty` overridden by the `--plain` request),
   never the resolved stdout format. Error messages keep their newlines: a
   consumer's multi-line message is declared structure, not whitespace. One

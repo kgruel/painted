@@ -2,18 +2,33 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import fields, is_dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
-from ...core._text_width import display_width, truncate, truncate_ellipsis
-from ._records import format_value, is_namedtuple
+from ...core._text_width import (
+    display_width,
+    fit_marker,
+    truncate,
+    truncate_count,
+    truncate_ellipsis,
+)
+from ._records import (
+    child_count,
+    child_items,
+    counted_items,
+    format_value,
+    is_namedtuple,
+    text_of,
+)
 
 if TYPE_CHECKING:
     from ...core.fidelity import Fidelity
 from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import fit_to_width, join_horizontal, join_vertical
+from ...icon_set import current_icons
 
 # Sampling limits for large data at zoom >= 2
 _MAX_DICT_ITEMS = 20
@@ -43,7 +58,7 @@ def _muted_marker(text: str, width: int | None) -> Block:
 
     style = current_palette().muted
     if width is not None and display_width(text) > width:
-        text = truncate_ellipsis(text, width) if width > 1 else truncate(text, width)
+        text = truncate_ellipsis(text, width)
     return Block.text(text, style, width=width)
 
 
@@ -221,10 +236,10 @@ def _shape_lens(
     # frozenset is not a subclass of set, so it must be named explicitly — both
     # declare an unordered collection and transcribe as tags.
     if isinstance(content, (set, frozenset)):
-        return _render_set(content, zoom, width)
+        return _render_set(content, zoom, width, fidelity)
 
     # Fallback: treat as string representation
-    return _render_scalar(str(content), zoom, width, fidelity)
+    return _render_scalar(text_of(content), zoom, width, fidelity)
 
 
 def _render_enum(value: Enum, width: int | None) -> Block:
@@ -238,7 +253,7 @@ def _render_enum(value: Enum, width: int | None) -> Block:
     label = format_value(value)
     style = Style()
     if width is not None and display_width(label) > width:
-        label = truncate_ellipsis(label, width) if width > 1 else truncate(label, width)
+        label = truncate_ellipsis(label, width)
     return Block.text(label, style, width=width)
 
 
@@ -255,21 +270,22 @@ def _render_scalar(
 
     if zoom == 1:
         # Truncated value
-        text = format_value(value)
+        text = _cut(value, fidelity) if isinstance(value, str) else format_value(value)
         if width is not None and display_width(text) > width:
-            text = truncate_ellipsis(text, width) if width > 1 else truncate(text, width)
+            text = truncate_ellipsis(text, width)
         return Block.text(text, style, width=width)
 
     # zoom >= 2: full value (with length indicator for long strings). The
     # `max_str` cap is a char budget (fidelity.chars), not a width — it applies
     # under natural sizing too; only the final display-width clip is width-gated.
     max_str = fidelity.chars if fidelity and fidelity.chars > 0 else _MAX_STR_DISPLAY
-    text = format_value(value)
+    whole = text = format_value(value)
     if isinstance(value, str) and display_width(text) > max_str:
-        original_chars = len(value)
-        text = truncate(text, max_str) + f"... [{original_chars} chars]"
+        text = truncate(whole, max_str) + f"... [{len(value)} chars]"
     if width is not None and display_width(text) > width:
-        text = truncate_ellipsis(text, width) if width > 1 else truncate(text, width)
+        # Without the count: cut, it would be a wrong one. Only text has a budget.
+        limit = min(width, max_str) if isinstance(value, str) else width
+        text = truncate_ellipsis(whole, limit)
     return Block.text(text, style, width=width)
 
 
@@ -291,7 +307,7 @@ def _render_dict(
 
     if zoom <= 0:
         # Count only
-        text = f"dict[{len(d)}]"
+        text = truncate_count(f"dict[{len(d)}]", width)
         return Block.text(text, style, width=width)
 
     if zoom == 1:
@@ -299,10 +315,9 @@ def _render_dict(
         if not d:
             text = "{}"
         else:
-            pairs = ", ".join(f"{k}: {v}" for k, v in d.items())
-            if width is not None and display_width(pairs) > width:
-                pairs = truncate_ellipsis(pairs, width) if width > 1 else truncate(pairs, width)
-            text = pairs
+            shown, more = _within_lines(d.items(), fidelity)
+            pairs = ", ".join(f"{text_of(k)}: {_inline(v, fidelity)}" for k, v in shown)
+            text = _with_count(pairs, more, width)
         return Block.text(text, style, width=width)
 
     # zoom >= 2: key-value table
@@ -312,7 +327,7 @@ def _render_dict(
     if len(d) == 1:
         ((key, value),) = d.items()
         key_style = Style(bold=True)
-        key_text = f"{key}:"
+        key_text = f"{text_of(key)}:"
         # Natural sizing: the key column is its own content plus the single gap
         # column; the value renders natural (None). An int budget splits in half.
         key_col_width = (
@@ -321,11 +336,7 @@ def _render_dict(
             else min(display_width(key_text) + 1, width // 2)
         )
         if display_width(key_text) > key_col_width:
-            key_text = (
-                truncate_ellipsis(key_text, key_col_width)
-                if key_col_width > 1
-                else truncate(key_text, key_col_width)
-            )
+            key_text = truncate_ellipsis(key_text, key_col_width)
         val_col_width = None if width is None else max(1, width - key_col_width)
         key_block = Block.text(key_text, key_style, width=key_col_width)
         val_block = _shape_lens(
@@ -345,18 +356,14 @@ def _render_dict(
 
     # Calculate key column width (max key length + 2 for ": "). Natural sizing
     # keeps the whole key column (no half-budget cap) and renders values natural.
-    max_key_len = max((display_width(str(k)) for k, _ in items), default=0)
+    max_key_len = max((display_width(text_of(k)) for k, _ in items), default=0)
     key_col_width = max_key_len + 2 if width is None else min(max_key_len + 2, width // 2)
     val_col_width = None if width is None else max(1, width - key_col_width)
 
     for key, value in items:
-        key_text = str(key) + ":"
+        key_text = text_of(key) + ":"
         if display_width(key_text) > key_col_width:
-            key_text = (
-                truncate_ellipsis(key_text, key_col_width)
-                if key_col_width > 1
-                else truncate(key_text, key_col_width)
-            )
+            key_text = truncate_ellipsis(key_text, key_col_width)
         key_block = Block.text(key_text, key_style, width=key_col_width)
 
         # Render value recursively with reduced zoom
@@ -369,7 +376,7 @@ def _render_dict(
         rows.append(row)
 
     if truncated:
-        footer = Block.text(f"... +{truncated} more", Style(dim=True), width=width)
+        footer = _footer(f"... +{truncated} more", width)
         rows.append(footer)
 
     if not rows:
@@ -399,7 +406,7 @@ def _render_list(
 
     if zoom <= 0:
         # Count only
-        text = f"{label}[{len(lst)}]"
+        text = truncate_count(f"{label}[{len(lst)}]", width)
         return Block.text(text, style, width=width)
 
     if zoom == 1:
@@ -407,20 +414,17 @@ def _render_list(
         if not lst:
             text = "[]"
         else:
+            shown, more = _within_lines(lst, fidelity)
             items: list[str] = []
-            total_len = 0
-            for item in lst:
-                item_str = _summarize_item(item)
-                # Check if adding this item would exceed width. Natural sizing
-                # (width None) has no budget to exceed — every item is kept.
-                sep_len = 2 if items else 0  # ", "
-                item_w = display_width(item_str)
-                if width is not None and total_len + sep_len + item_w > width - 3:
-                    items.append("...")  # reserve for "..."
+            columns = 0
+            for item in shown:
+                items.append(_summarize_item(item, fidelity))
+                columns += display_width(items[-1]) + 2 * (len(items) > 1)  # ", "
+                if width is not None and columns > width:
+                    text = _whole_items(items, width)
                     break
-                items.append(item_str)
-                total_len += sep_len + item_w
-            text = ", ".join(items)
+            else:
+                text = _with_count(", ".join(items), more, width)
         return Block.text(text, style, width=width)
 
     # zoom >= 2: vertical list
@@ -462,7 +466,7 @@ def _render_list(
                 rows.append(Block([indent_cells], len(indent_cells)))
 
     if truncated:
-        footer = Block.text(f"... +{truncated} more", Style(dim=True), width=width)
+        footer = _footer(f"... +{truncated} more", width)
         rows.append(footer)
 
     # Fit to exact width: the "- " prefix can push a row past its budget at narrow
@@ -473,47 +477,103 @@ def _render_list(
     return joined if width is None else fit_to_width(joined, width)
 
 
-def _render_set(s: set | frozenset, zoom: int, width: int | None) -> Block:
+def _render_set(
+    s: set | frozenset, zoom: int, width: int | None, fidelity: Fidelity | None
+) -> Block:
     """Render set/frozenset at zoom levels. Natural sizing (width None) keeps
-    every tag; an int width stops once the budget is spent."""
+    every tag the budget allows; an int width counts the tags it has no room for."""
     style = Style()
 
     if zoom <= 0:
         # Count only
-        text = f"set[{len(s)}]"
+        text = truncate_count(f"set[{len(s)}]", width)
         return Block.text(text, style, width=width)
 
     # zoom >= 1: inline tags [a] [b] [c]
     if not s:
         return Block.text("{}", style, width=width)
 
-    tags: list[str] = []
-    total_len = 0
-
-    for item in sorted(s, key=str):
-        tag = f"[{item}]"
-        sep_len = 1 if tags else 0  # space separator
-        if width is not None and total_len + sep_len + display_width(tag) > width:
-            break
-        tags.append(tag)
-        total_len += sep_len + display_width(tag)
-
-    text = " ".join(tags)
+    tags = [f"[{_inline(item, fidelity)}]" for item in sorted(s, key=text_of)]
+    shown, more = _within_lines(tags, fidelity)
+    text = " ".join(shown) + more
+    if width is not None and display_width(text) > width:
+        text = counted_items(tags, " ", width) or truncate_count(f"set[{len(s)}]", width)
     return Block.text(text, style, width=width)
 
 
-def _summarize_item(item: Any) -> str:
+def _cut(text: str, fidelity: Fidelity | None) -> str:
+    """A string inside the ``chars`` budget."""
+    if fidelity is None or not fidelity.has_char_limit:
+        return text
+    return truncate_ellipsis(text, fidelity.chars)
+
+
+def _whole_items(items: list[str], width: int) -> str:
+    """The items that fit whole with ``...`` after them, or the first, cut."""
+    for n in range(len(items) - 1, 0, -1):
+        text = ", ".join([*items[:n], "..."])
+        if display_width(text) <= width:
+            return text
+    return truncate_ellipsis(", ".join(items), width)
+
+
+def _with_count(text: str, more: str, width: int | None) -> str:
+    """Text and the count of what was left out of it. If the count does not fit, it goes
+    as a whole, since half of it would be another number, and a mark stands for it."""
+    if width is None or display_width(text + more) <= width:
+        return text + more
+    if not more:
+        return truncate_ellipsis(text, width)
+    without = f"{text} ..."
+    if display_width(without) <= width:
+        return without
+    return truncate_ellipsis(f"{text} {current_icons().ellipsis}", width)
+
+
+def _footer(marker: str, width: int | None) -> Block:
+    """The row that counts what is left out."""
+    text = marker if width is None else fit_marker(marker, width)
+    return Block.text(text, Style(dim=True), width=width)
+
+
+def _within_lines(items: Collection[Any], fidelity: Fidelity | None) -> tuple[list[Any], str]:
+    """The items the ``lines`` budget keeps, and the count of those it leaves out."""
+    if fidelity is None or not fidelity.has_line_limit or len(items) <= fidelity.lines:
+        return list(items), ""
+    return list(items)[: fidelity.lines], f" ... +{len(items) - fidelity.lines} more"
+
+
+def _fits(value: Any, fidelity: Fidelity, level: int = 0) -> bool:
+    """Whether every string and collection in ``value`` is inside the budgets."""
+    if isinstance(value, Enum):
+        return True
+    if isinstance(value, str):
+        return not fidelity.has_char_limit or display_width(value) <= fidelity.chars
+    if fidelity.has_line_limit and child_count(value) > fidelity.lines:
+        return False
+    return level >= _MAX_DEPTH or all(
+        _fits(child, fidelity, level + 1) for _, child in child_items(value)
+    )
+
+
+def _inline(value: Any, fidelity: Fidelity | None) -> str:
+    """A value on its container's one row. A nested container has no row of its own
+    to cut, so one that goes over a budget becomes its count."""
+    if isinstance(value, str) and not isinstance(value, Enum):
+        return _cut(value, fidelity)
+    if fidelity is None or _fits(value, fidelity):
+        return format_value(value)
+    return f"{type(value).__name__}[{child_count(value)}]"
+
+
+def _summarize_item(item: Any, fidelity: Fidelity | None) -> str:
     """Create a short summary string for a list item."""
-    if item is None:
-        return "None"
-    if isinstance(item, bool):
-        return str(item)
+    if item is None or isinstance(item, (Enum, int, float)):
+        return format_value(item)
     if isinstance(item, str):
-        if display_width(item) > 10:
-            return truncate_ellipsis(item, 10) if 10 > 1 else truncate(item, 10)
-        return item
-    if isinstance(item, (int, float)):
-        return str(item)
+        if fidelity is not None and fidelity.has_char_limit:
+            return _cut(item, fidelity)
+        return truncate_ellipsis(item, 10)
     if isinstance(item, dict):
         return f"dict[{len(item)}]"
     if isinstance(item, list):
@@ -524,4 +584,4 @@ def _summarize_item(item: Any) -> str:
         return f"tuple[{len(item)}]"
     if isinstance(item, (set, frozenset)):
         return f"set[{len(item)}]"
-    return str(item)[:10]
+    return truncate_ellipsis(" ".join(text_of(item).splitlines()), 10)
