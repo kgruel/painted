@@ -59,6 +59,8 @@ breaking changes.
   `ctx.args`; it now raises `DeclarationError`, as adding `--json` again does (it raised
   `argparse.ArgumentError`). Migrate: rename it, or give an option its own `dest=`.
   ([212800d](https://github.com/kgruel/painted/commit/212800d))
+- **Wrapping text is two to five times faster.** Word and character wrap turn a line into
+  cells once, and each row is a slice of them.
 
 ### Fixed
 

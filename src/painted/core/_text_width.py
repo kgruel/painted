@@ -47,11 +47,6 @@ def stands_alone(ch: str) -> bool:
     return True
 
 
-def is_plain(text: str) -> bool:
-    """Whether each code point is a character of its own, as far as is known without looking."""
-    return text.isascii() or _alone.issuperset(text)
-
-
 def _columns(cluster: str) -> int:
     return max(wcswidth(cluster), 0)
 

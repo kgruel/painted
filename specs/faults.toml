@@ -46,9 +46,9 @@ caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_o
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-            word_rows.append(pad_row(cells, width, pad_style))'''
+pad_row(cells[a:b], width, pad_style)'''
 new = '''
-            word_rows.append(pad_row(cells, width, Style()))'''
+pad_row(cells[a:b], width, Style())'''
 
 [[fault]]
 id = "W5"
@@ -201,14 +201,14 @@ new = '''
 [[fault]]
 id = "C8"
 promise = "wide chars"
-what = "word wrap measures runs with len()"
-caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+what = "a row may end between the halves of a wide character"
+caught_by = ["tests/property/test_text.py::test_char_wrap_fills_each_row_before_the_next"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-    return sum(display_width(text) for text, _style, _ref in runs)'''
+return stop - (stop < len(cells) and cells[stop].char == "")'''
 new = '''
-    return sum(len(text) for text, _style, _ref in runs)'''
+return stop'''
 
 [[fault]]
 id = "C9"
@@ -784,9 +784,9 @@ caught_by = ["tests/property/test_text.py::test_an_ellipsis_marks_a_cut_and_only
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-if len(cells) > width and wrap == Wrap.ELLIPSIS:'''
+        if wrap is Wrap.ELLIPSIS:'''
 new = '''
-if False:'''
+        if False:'''
 
 [[fault]]
 id = "O12"
@@ -1886,39 +1886,41 @@ new = "(0, 51, 102, 153, 204, 255)"
 
 [[fault]]
 id = "X2"
-promise = "private-helper behaviour"
-what = "take cursor loses the ref on a split run"
+promise = "refs"
+what = "a wrapped link loses its ref after the first row"
 caught_by = ["tests/property/test_text.py::test_char_wrap_fills_each_row_before_the_next"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-            prefix.append(("".join(pieces), style, ref))'''
+(*refs[a:b], '''
 new = '''
-            prefix.append(("".join(pieces), style, None))'''
+(*(refs[a:b] if a == 0 else [None] * (b - a)), '''
 
 [[fault]]
 id = "X3"
-promise = "private-helper behaviour"
-what = "_rest_runs restarts the split run"
+promise = "text kept"
+what = "word wrap loses a character where it breaks a long word"
 caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-for char, _, _ in divided[text][pos:]'''
+                start = stop
+        stop = end'''
 new = '''
-for char, _, _ in divided[text]'''
+                start = stop + 1
+        stop = end'''
 
 [[fault]]
 id = "X4"
-promise = "private-helper behaviour"
-what = "word split across two runs breaks between them"
-caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+promise = "exact width"
+what = "character wrap adds a blank row after a full one"
+caught_by = ["tests/property/test_text.py::test_char_wrap_fills_each_row_before_the_next"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-            if segments and segments[-1][0] == sp:'''
+    while len(cells) - start > width:'''
 new = '''
-            if segments and segments[-1][0] == sp and sp:'''
+    while len(cells) - start >= width:'''
 
 [[fault]]
 id = "X5"
@@ -2695,9 +2697,11 @@ caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_o
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-        if (line or not lines) and line_w + sp_w + word_w <= width:'''
+        if end - start > width:
+            if stop'''
 new = '''
-        if (line or not lines) and line_w + sp_w + word_w < width:'''
+        if end - start >= width:
+            if stop'''
 
 [[fault]]
 id = "F8"
@@ -2914,9 +2918,11 @@ caught_by = ["tests/integration/test_vectors.py::test_vector"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-        if (line or not lines) and line_w'''
+        if end - start > width:
+            if stop'''
 new = '''
-        if line and line_w'''
+        if end - start > width or not stop:
+            if stop'''
 
 [[fault]]
 id = "V1"
@@ -3453,23 +3459,11 @@ caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_o
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-        if line:
-            # Word does not fit'''
+            if stop > start:
+'''
 new = '''
-        if line or (pending and not lines):
-            # Word does not fit'''
-
-[[fault]]
-id = "W19"
-promise = "control characters"
-what = "a tab does not end a word"
-caught_by = ["tests/integration/test_vectors.py::test_vector"]
-[[fault.edits]]
-file = "core/block.py"
-old = '''
-re.compile(r"([ \x00-\x1f\x7f-\x9f]+)")'''
-new = '''
-re.compile(r"( +)")'''
+            if stop > start or not rows:
+'''
 
 [[fault]]
 id = "G15"
@@ -3719,9 +3713,9 @@ caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_o
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-key=" ".__eq__'''
+if cell.char == " " else "x"'''
 new = '''
-key=lambda char: char[0] == " "'''
+if cell.char[:1] == " " else "x"'''
 
 [[fault]]
 id = "K11"
@@ -4236,3 +4230,27 @@ old = '''
 composed[-1] == cluster[-1] and '''
 new = '''
 '''
+
+[[fault]]
+id = "W20"
+promise = "exact width"
+what = "word wrap takes each code point for a column"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+    if not columns.isascii():'''
+new = '''
+    if len(columns) != len(cells):'''
+
+[[fault]]
+id = "W21"
+promise = "refs"
+what = "in one column, a link moves to the character after a wide one that is left out"
+caught_by = ["tests/property/test_text.py::test_char_wrap_fills_each_row_before_the_next"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+refs and [refs[x] for x in narrow]'''
+new = '''
+refs'''
