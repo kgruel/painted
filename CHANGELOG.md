@@ -86,6 +86,8 @@ breaking changes.
   `chart_lens`, `sparkline` and `cost_meter`; they now show as a gap and leave the scale
   to the other values, as does a dict entry that is not a number, which used to be left
   out. `ProgressState` holds any value to 0.0–1.0 instead of overrunning the bar.
+- **Word wrap leaves no blank row for a zero-width character standing alone.** A
+  zero-width space between two words as wide as the column took a row to itself.
 
 ## [0.15.0] — 2026-09-28
 

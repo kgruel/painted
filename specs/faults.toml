@@ -17,7 +17,7 @@ new = '''
 id = "W2"
 promise = "exact width"
 what = "Block.column infers width from the first row, not the widest"
-caught_by = ["tests/unit/test_block_extended.py::TestBlockColumnNewlines::test_entry_with_newline_becomes_multiple_rows"]
+caught_by = ["tests/property/test_text.py::test_a_column_pads_each_row_in_its_own_style"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -43,7 +43,7 @@ new = '''
 id = "W4"
 promise = "exact width"
 what = "wrapped rows are padded with default style, not pad_style"
-open = "no test notices"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -55,7 +55,7 @@ new = '''
 id = "W5"
 promise = "exact width"
 what = "ASCII clip/pad row pads with an unstyled space"
-caught_by = ["tests/property/test_span_line.py::test_single_style_line_wrap_equals_block_text"]
+caught_by = ["tests/property/test_text.py::test_every_way_to_turn_text_into_a_block_agrees"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -146,7 +146,7 @@ new = '''
 id = "C3"
 promise = "wide chars"
 what = "Block.paint clips a wide pair by keeping the visible half"
-caught_by = ["tests/unit/test_block_extended.py::TestBlockPaint::test_paint_wide_char_into_too_narrow_buffer_does_not_overflow"]
+caught_by = ["tests/property/test_block.py::test_painting_changes_only_the_cells_the_block_covers"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -184,7 +184,7 @@ new = '''
 id = "C6"
 promise = "wide chars"
 what = "wide pair detection ignores the placeholder's style"
-open = "no test notices"
+caught_by = ["tests/property/test_block.py::test_printing_drops_only_the_right_half_of_a_wide_character"]
 [[fault.edits]]
 file = "core/_row_ops.py"
 old = '''
@@ -196,7 +196,7 @@ new = '''
 id = "C7"
 promise = "wide chars"
 what = "row_visible_text keeps the placeholder space"
-caught_by = ["tests/property/test_block_rectangle.py::test_text_wrap_ellipsis_is_rectangular_and_bounded"]
+caught_by = ["tests/property/test_block.py::test_printing_drops_only_the_right_half_of_a_wide_character"]
 [[fault.edits]]
 file = "core/_row_ops.py"
 old = '''
@@ -208,7 +208,7 @@ new = '''
 id = "C8"
 promise = "wide chars"
 what = "word wrap measures runs with len()"
-caught_by = ["tests/unit/test_block_extended.py::TestBlockTextWordWrap::test_word_wrap_trailing_unrepresentable_char_no_phantom_row"]
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -220,7 +220,7 @@ new = '''
 id = "C9"
 promise = "wide chars"
 what = "index_for_col lets a wide char straddle the column"
-caught_by = ["tests/unit/test_text_width_extended.py::TestIndexForCol::test_wide_char_boundary"]
+caught_by = ["tests/property/test_text.py::test_measuring_finds_the_longest_start_that_fits"]
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
@@ -232,7 +232,7 @@ new = '''
 id = "C10"
 promise = "wide chars"
 what = "Line.truncate counts characters, not columns"
-caught_by = ["tests/unit/test_span.py::TestLineTruncate::test_truncate_wide_char_boundary"]
+caught_by = ["tests/property/test_text.py::test_a_cut_line_is_its_longest_start_that_fits"]
 [[fault.edits]]
 file = "core/span.py"
 old = '''
@@ -244,7 +244,7 @@ new = '''
 id = "F1"
 promise = "frozen state"
 what = "Block accepts attribute assignment"
-caught_by = ["tests/unit/test_block_extended.py::TestBlockImmutability::test_setattr_raises_after_frozen"]
+caught_by = ["tests/property/test_block.py::test_a_block_cannot_be_changed"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -258,7 +258,7 @@ new = '''
 id = "F2"
 promise = "frozen state"
 what = "Block keeps the caller's mutable rows"
-caught_by = ["tests/unit/test_block_extended.py::TestBlockTextNewlines::test_word_wrap_reflows_each_segment_independently"]
+caught_by = ["tests/property/test_block.py::test_a_block_cannot_be_changed"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -322,7 +322,7 @@ new = '''
 id = "F7"
 promise = "purity"
 what = "use_palette leaks: merge cache keyed on `other` only"
-caught_by = ["tests/unit/test_span.py"]
+caught_by = ["tests/property/test_cell_invariants.py::test_merging_keeps_each_field_the_overlay_leaves_unset"]
 [[fault.edits]]
 file = "core/cell.py"
 old = '''
@@ -788,7 +788,7 @@ new = '''
 id = "O11"
 promise = "omission evidence"
 what = "Wrap.ELLIPSIS cuts without the marker"
-caught_by = ["tests/unit/test_block_extended.py::TestBlockTextNewlines::test_ellipsis_marks_each_overflowing_segment"]
+caught_by = ["tests/property/test_text.py::test_an_ellipsis_marks_a_cut_and_only_a_cut"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -1767,7 +1767,7 @@ new = '''
 id = "X1"
 promise = "private-helper behaviour"
 what = "CHAR wrap emits a phantom row for combining-only takes"
-caught_by = ["tests/property/test_wrap_rows.py"]
+caught_by = ["tests/property/test_text.py::test_char_wrap_fills_each_row_before_the_next"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -1781,7 +1781,7 @@ new = '''
 id = "X2"
 promise = "private-helper behaviour"
 what = "take cursor loses the ref on a split run"
-caught_by = ["tests/unit/test_block_extended.py::TestTakeRunsPrefix::test_boundary_mid_run_preserves_style_and_ref"]
+caught_by = ["tests/property/test_text.py::test_char_wrap_fills_each_row_before_the_next"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -1793,7 +1793,7 @@ new = '''
 id = "X3"
 promise = "private-helper behaviour"
 what = "_rest_runs restarts the split run"
-caught_by = ["tests/unit/test_block_extended.py::TestBlockTextWordWrap::test_word_wrap_long_word_broken"]
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -1805,7 +1805,7 @@ new = '''
 id = "X4"
 promise = "private-helper behaviour"
 what = "word split across two runs breaks between them"
-open = "no test notices"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -1817,7 +1817,7 @@ new = '''
 id = "X5"
 promise = "private-helper behaviour"
 what = "_cells_from_text stamps a wide pair's placeholder unstyled"
-caught_by = ["tests/unit/test_block_extended.py::TestBlockPaint::test_paint_left_clipped_wide_char_does_not_leave_placeholder"]
+caught_by = ["tests/property/test_text.py::test_a_cut_line_is_its_longest_start_that_fits"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -2290,3 +2290,81 @@ new = '''
                 column,
                 align=Align.START,
                 header='''
+
+[[fault]]
+id = "W11"
+promise = "exact width"
+what = "Block.column pads its rows unstyled"
+caught_by = ["tests/property/test_text.py::test_a_column_pads_each_row_in_its_own_style"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+cells = _pad_row(cells, width, style)'''
+new = '''
+cells = _pad_row(cells, width, Style())'''
+
+[[fault]]
+id = "W12"
+promise = "exact width"
+what = "a word that fits the row exactly goes to the next one"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+            if line_w + sp_w + word_w <= width:'''
+new = '''
+            if line_w + sp_w + word_w < width:'''
+
+[[fault]]
+id = "W13"
+promise = "exact width"
+what = "a zero-width character alone between spaces takes a row to itself"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+        if not word_w:'''
+new = '''
+        if is_sp:'''
+
+[[fault]]
+id = "F8"
+promise = "purity"
+what = "a merge takes black (color 0) for unset"
+caught_by = ["tests/property/test_cell_invariants.py::test_merging_keeps_each_field_the_overlay_leaves_unset"]
+[[fault.edits]]
+file = "core/cell.py"
+old = '''
+fg=other.fg if other.fg is not None else self.fg,'''
+new = '''
+fg=other.fg or self.fg,'''
+
+[[fault]]
+id = "B1"
+promise = "composition"
+what = "a block with no ref leaves the refs it is painted over"
+caught_by = ["tests/property/test_block.py::test_painting_changes_only_the_cells_the_block_covers"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+clear_refs = [None] * span if dst_refs is not None else None'''
+new = '''
+clear_refs = None'''
+
+[[fault]]
+id = "B2"
+promise = "composition"
+what = "a wide character painted into a view loses its ref"
+caught_by = ["tests/property/test_block.py::test_painting_changes_only_the_cells_the_block_covers"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+                    for offset, cell in enumerate(span.cells):
+                        cref = span.refs[offset] if span.refs is not None else uniform_ref
+                        px = bx + offset
+                        if cref is None:'''
+new = '''
+                    for offset, cell in enumerate(span.cells):
+                        cref = span.refs[offset] if span.refs is not None else uniform_ref
+                        px = bx + offset
+                        if True:'''
