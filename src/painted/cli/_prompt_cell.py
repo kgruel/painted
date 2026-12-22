@@ -60,8 +60,7 @@ def resolve_cell(
     ``key_source`` is an injectable blocking key reader (``() -> str | None``,
     ``None`` at EOF) for tests — no real terminal needed. In production it is
     ``KeyboardInput(stream=stdin).read_key``; the renderer is an
-    ``InPlaceRenderer`` bound explicitly to ``stderr`` (never the module's
-    import-time stdout default — prompt UI draws on stderr, §8).
+    ``InPlaceRenderer`` bound explicitly to ``stderr``: prompt UI draws there, §8.
     """
     with InPlaceRenderer(stream=stderr, no_color=no_color) as renderer:
         try:

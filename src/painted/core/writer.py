@@ -53,13 +53,13 @@ class Writer:
 
     def __init__(
         self,
-        stream: TextIO = sys.stdout,
+        stream: TextIO | None = None,
         *,
         color_depth: ColorDepth | None = None,
         hyperlinks: bool = True,
         no_color: bool | None = None,
     ):
-        self._stream = stream
+        self._stream = sys.stdout if stream is None else stream
         # When provided, forces color capability resolution (useful for tests and
         # non-interactive environments where isatty() is false).
         self._color_depth: ColorDepth | None = color_depth

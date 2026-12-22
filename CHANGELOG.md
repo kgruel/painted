@@ -150,6 +150,8 @@ breaking changes.
 - **A live region taller than the terminal is left whole when it ends.** Its last frame
   stayed cut, with `… +N rows`, though nothing would redraw it.
 - **`ctx.mode` is `STATIC` under `--json` at a terminal**, as documented. It said `LIVE`.
+- **Live output and `PaintedHandler` follow `redirect_stdout` and `redirect_stderr`.** They
+  wrote to the streams the program had when painted was imported.
 
 ## [0.15.0] — 2026-09-28
 

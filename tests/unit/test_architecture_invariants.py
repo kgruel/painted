@@ -1048,6 +1048,20 @@ def test_formal_models_are_in_sync_with_the_code_they_describe():
         )
 
 
+def test_no_default_holds_the_streams_of_the_import():
+    """A default is evaluated once, so output would ignore a later ``redirect_stdout``."""
+    root = Path(__file__).resolve().parents[2] / "src" / "painted"
+    held = [
+        f"{path.relative_to(root)}:{default.lineno}"
+        for path in root.rglob("*.py")
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda)
+        for default in [*node.args.defaults, *node.args.kw_defaults]
+        if default is not None and ast.unparse(default).startswith("sys.std")
+    ]
+    assert not held, f"look the stream up in the body: {held}"
+
+
 def _test_names(path: Path) -> set[str]:
     names: set[str] = set()
     for node in ast.parse(path.read_text(encoding="utf-8")).body:

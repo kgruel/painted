@@ -104,7 +104,7 @@ class PaintedHandler(logging.Handler):
 
     def __init__(
         self,
-        stream: TextIO = sys.stderr,
+        stream: TextIO | None = None,
         *,
         zoom: Zoom = Zoom.SUMMARY,
         width: int | None = None,
@@ -113,7 +113,7 @@ class PaintedHandler(logging.Handler):
         color_depth: ColorDepth | None = None,
     ) -> None:
         super().__init__()
-        self._stream = stream
+        self._stream = sys.stderr if stream is None else stream
         self._zoom = zoom
         self._width = width
         self._traceback_zoom = traceback_zoom
@@ -137,7 +137,7 @@ class PaintedHandler(logging.Handler):
             SEVERITY_VOCABULARY, {float(k): v.value for k, v in thresholds.items()}
         )
         self._color_depth = (
-            color_depth if color_depth is not None else Writer(stream).detect_color_depth()
+            color_depth if color_depth is not None else Writer(self._stream).detect_color_depth()
         )
         self._local = threading.local()
 
