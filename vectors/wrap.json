@@ -1,0 +1,250 @@
+[
+  {
+    "name": "characters: empty text is one blank row",
+    "kind": "wrap",
+    "law": "fit_row",
+    "text": [{"text": "", "widths": [], "style": "plain"}],
+    "break": "character",
+    "width": 3,
+    "line": "plain",
+    "expect": [[[" ", "plain"], [" ", "plain"], [" ", "plain"]]]
+  },
+  {
+    "name": "characters: text that fits is one row",
+    "kind": "wrap",
+    "law": "wrapChars_greedy",
+    "text": [{"text": "abc", "widths": [1, 1, 1], "style": "plain"}],
+    "break": "character",
+    "width": 3,
+    "line": "plain",
+    "expect": [[["a", "plain"], ["b", "plain"], ["c", "plain"]]]
+  },
+  {
+    "name": "characters: rows are filled to the edge",
+    "kind": "wrap",
+    "law": "wrapChars_greedy",
+    "text": [{"text": "abcdefg", "widths": [1, 1, 1, 1, 1, 1, 1], "style": "plain"}],
+    "break": "character",
+    "width": 3,
+    "line": "plain",
+    "expect": [
+      [["a", "plain"], ["b", "plain"], ["c", "plain"]],
+      [["d", "plain"], ["e", "plain"], ["f", "plain"]],
+      [["g", "plain"], [" ", "plain"], [" ", "plain"]]
+    ]
+  },
+  {
+    "name": "characters: spaces are kept at a break",
+    "kind": "wrap",
+    "law": "wrapChars_keeps",
+    "text": [{"text": "ab  cd", "widths": [1, 1, 1, 1, 1, 1], "style": "plain"}],
+    "break": "character",
+    "width": 3,
+    "line": "plain",
+    "expect": [
+      [["a", "plain"], ["b", "plain"], [" ", "plain"]],
+      [[" ", "plain"], ["c", "plain"], ["d", "plain"]]
+    ]
+  },
+  {
+    "name": "characters: a wide character goes to the next row whole",
+    "kind": "wrap",
+    "law": "fit_whole",
+    "text": [{"text": "a日本b", "widths": [1, 2, 2, 1], "style": "plain"}],
+    "break": "character",
+    "width": 4,
+    "line": "plain",
+    "expect": [
+      [["a", "plain"], ["日", "plain"], ["", "plain"], [" ", "plain"]],
+      [["本", "plain"], ["", "plain"], ["b", "plain"], [" ", "plain"]]
+    ]
+  },
+  {
+    "name": "characters: a wide character too wide for any row is left out",
+    "kind": "wrap",
+    "law": "wrapChars_keeps",
+    "text": [{"text": "a日b", "widths": [1, 2, 1], "style": "plain"}],
+    "break": "character",
+    "width": 1,
+    "line": "plain",
+    "expect": [[["a", "plain"]], [["b", "plain"]]]
+  },
+  {
+    "name": "characters: styles and padding",
+    "kind": "wrap",
+    "law": "wrapChars_keeps",
+    "text": [
+      {"text": "ab", "widths": [1, 1], "style": "blue"},
+      {"text": "cd", "widths": [1, 1], "style": "plain"},
+      {"text": "e", "widths": [1], "style": "blue"}
+    ],
+    "break": "character",
+    "width": 3,
+    "line": "red",
+    "expect": [[["a", "blue"], ["b", "blue"], ["c", "red"]], [["d", "red"], ["e", "blue"], [" ", "red"]]]
+  },
+  {
+    "name": "characters: a link goes on across a break",
+    "kind": "wrap",
+    "law": "wrapChars_keeps",
+    "text": [
+      {"text": "a", "widths": [1], "style": "plain"},
+      {"text": "b日cd", "widths": [1, 2, 1, 1], "style": "link"}
+    ],
+    "break": "character",
+    "width": 4,
+    "line": "plain",
+    "expect": [
+      [["a", "plain"], ["b", "link"], ["日", "link"], ["", "link"]],
+      [["c", "link"], ["d", "link"], [" ", "plain"], [" ", "plain"]]
+    ]
+  },
+  {
+    "name": "words: empty text is one blank row",
+    "kind": "wrap",
+    "law": "fit_row",
+    "text": [{"text": "", "widths": [], "style": "plain"}],
+    "break": "word",
+    "width": 3,
+    "line": "plain",
+    "expect": [[[" ", "plain"], [" ", "plain"], [" ", "plain"]]]
+  },
+  {
+    "name": "words: text that fits is one row, spaces and all",
+    "kind": "wrap",
+    "law": "wrapWords_broken",
+    "text": [{"text": "ab  cd", "widths": [1, 1, 1, 1, 1, 1], "style": "plain"}],
+    "break": "word",
+    "width": 6,
+    "line": "plain",
+    "expect": [
+      [["a", "plain"], ["b", "plain"], [" ", "plain"], [" ", "plain"], ["c", "plain"], ["d", "plain"]]
+    ]
+  },
+  {
+    "name": "words: a row ends between words, without its spaces",
+    "kind": "wrap",
+    "law": "wrapWords_broken",
+    "text": [{"text": "ab  cd ef", "widths": [1, 1, 1, 1, 1, 1, 1, 1, 1], "style": "plain"}],
+    "break": "word",
+    "width": 5,
+    "line": "plain",
+    "expect": [
+      [["a", "plain"], ["b", "plain"], [" ", "plain"], [" ", "plain"], [" ", "plain"]],
+      [["c", "plain"], ["d", "plain"], [" ", "plain"], ["e", "plain"], ["f", "plain"]]
+    ]
+  },
+  {
+    "name": "words: a word that would fit is not broken",
+    "kind": "wrap",
+    "law": "wrapWords_unbroken",
+    "text": [{"text": "ab cde", "widths": [1, 1, 1, 1, 1, 1], "style": "plain"}],
+    "break": "word",
+    "width": 5,
+    "line": "plain",
+    "expect": [
+      [["a", "plain"], ["b", "plain"], [" ", "plain"], [" ", "plain"], [" ", "plain"]],
+      [["c", "plain"], ["d", "plain"], ["e", "plain"], [" ", "plain"], [" ", "plain"]]
+    ]
+  },
+  {
+    "name": "words: a word that fills the row",
+    "kind": "wrap",
+    "law": "wrapWords_fits",
+    "text": [{"text": "abc de", "widths": [1, 1, 1, 1, 1, 1], "style": "plain"}],
+    "break": "word",
+    "width": 3,
+    "line": "plain",
+    "expect": [
+      [["a", "plain"], ["b", "plain"], ["c", "plain"]],
+      [["d", "plain"], ["e", "plain"], [" ", "plain"]]
+    ]
+  },
+  {
+    "name": "words: a word too long starts a row and is broken",
+    "kind": "wrap",
+    "law": "wrapWords_broken",
+    "text": [{"text": "ab cdefgh ij", "widths": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "style": "plain"}],
+    "break": "word",
+    "width": 4,
+    "line": "plain",
+    "expect": [
+      [["a", "plain"], ["b", "plain"], [" ", "plain"], [" ", "plain"]],
+      [["c", "plain"], ["d", "plain"], ["e", "plain"], ["f", "plain"]],
+      [["g", "plain"], ["h", "plain"], [" ", "plain"], [" ", "plain"]],
+      [["i", "plain"], ["j", "plain"], [" ", "plain"], [" ", "plain"]]
+    ]
+  },
+  {
+    "name": "words: wide words",
+    "kind": "wrap",
+    "law": "wrapWords_fits",
+    "text": [{"text": "日本 語a 日", "widths": [2, 2, 1, 2, 1, 1, 2], "style": "plain"}],
+    "break": "word",
+    "width": 5,
+    "line": "plain",
+    "expect": [
+      [["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"], [" ", "plain"]],
+      [["語", "plain"], ["", "plain"], ["a", "plain"], [" ", "plain"], [" ", "plain"]],
+      [["日", "plain"], ["", "plain"], [" ", "plain"], [" ", "plain"], [" ", "plain"]]
+    ]
+  },
+  {
+    "name": "words: a wide character too wide for any row is left out",
+    "kind": "wrap",
+    "law": "wrapWords_broken",
+    "text": [{"text": "a 日 b", "widths": [1, 1, 2, 1, 1], "style": "plain"}],
+    "break": "word",
+    "width": 1,
+    "line": "plain",
+    "expect": [[["a", "plain"]], [["b", "plain"]]]
+  },
+  {
+    "name": "words: spaces that start the text are kept",
+    "kind": "wrap",
+    "law": "wrapWords_broken",
+    "text": [{"text": "  ab cd", "widths": [1, 1, 1, 1, 1, 1, 1], "style": "plain"}],
+    "break": "word",
+    "width": 4,
+    "line": "plain",
+    "expect": [
+      [[" ", "plain"], [" ", "plain"], ["a", "plain"], ["b", "plain"]],
+      [["c", "plain"], ["d", "plain"], [" ", "plain"], [" ", "plain"]]
+    ]
+  },
+  {
+    "name": "words: a word of two styles is one word",
+    "kind": "wrap",
+    "law": "wrapWords_unbroken",
+    "text": [
+      {"text": "ab c", "widths": [1, 1, 1, 1], "style": "blue"},
+      {"text": "de", "widths": [1, 1], "style": "plain"},
+      {"text": " f", "widths": [1, 1], "style": "blue"}
+    ],
+    "break": "word",
+    "width": 4,
+    "line": "red",
+    "expect": [
+      [["a", "blue"], ["b", "blue"], [" ", "red"], [" ", "red"]],
+      [["c", "blue"], ["d", "red"], ["e", "red"], [" ", "red"]],
+      [["f", "blue"], [" ", "red"], [" ", "red"], [" ", "red"]]
+    ]
+  },
+  {
+    "name": "words: a link goes on across a break",
+    "kind": "wrap",
+    "law": "wrapWords_broken",
+    "text": [
+      {"text": "a ", "widths": [1, 1], "style": "plain"},
+      {"text": "b日 cd", "widths": [1, 2, 1, 1, 1], "style": "link"}
+    ],
+    "break": "word",
+    "width": 4,
+    "line": "plain",
+    "expect": [
+      [["a", "plain"], [" ", "plain"], [" ", "plain"], [" ", "plain"]],
+      [["b", "link"], ["日", "link"], ["", "link"], [" ", "plain"]],
+      [["c", "link"], ["d", "link"], [" ", "plain"], [" ", "plain"]]
+    ]
+  }
+]

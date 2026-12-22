@@ -43,7 +43,7 @@ new = '''
 id = "W4"
 promise = "exact width"
 what = "wrapped rows are padded with default style, not pad_style"
-open = "no test notices"
+caught_by = ["tests/integration/test_vectors.py::test_vector"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -1790,7 +1790,7 @@ new = '''
 id = "X4"
 promise = "private-helper behaviour"
 what = "word split across two runs breaks between them"
-open = "no test notices"
+caught_by = ["tests/integration/test_vectors.py::test_vector"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''

@@ -129,6 +129,9 @@ EXPECTED_FAILURES: dict[str, dict[str, list[str]]] = {
         "paint: a tab between two styles": ["Line.paint"],
         "paint: a carriage return covers what was under it": ["Line.paint", "Buffer.put_text"],
     },
+    "word wrap drops the spaces that start a text, though no row ends there": {
+        "wrap: words: spaces that start the text are kept": ["Line.wrap", "Block.text"],
+    },
 }
 
 LINK, URI = "doc:a", "https://x/a"
@@ -260,6 +263,7 @@ def text_paths(case: Case) -> Iterator[tuple[str, Check]]:
         yield "Line.truncate", only_row(case, lambda: line.truncate(width).to_block(width))
     if one := one_style(case):
         yield "Block.text", only_row(case, lambda: Block.text(*one, width=width))
+        yield "Block.column", only_row(case, lambda: Block.column([one], width=width))
 
 
 def ellipsis_paths(case: Case) -> Iterator[tuple[str, Check]]:
@@ -280,6 +284,17 @@ def ellipsis_paths(case: Case) -> Iterator[tuple[str, Check]]:
 
     for name, make in ways.items():
         yield name, only_row(case, marked(make))
+
+
+def wrap_paths(case: Case) -> Iterator[tuple[str, Check]]:
+    line, width = line_of(case["text"], case["line"]), case["width"]
+    wrap = {"character": Wrap.CHAR, "word": Wrap.WORD}[case["break"]]
+    yield "Line.wrap", lambda case: answers(case, rows_of(line.wrap(width, wrap=wrap)))
+    if one := one_style(case):
+        yield (
+            "Block.text",
+            lambda case: answers(case, rows_of(Block.text(*one, width=width, wrap=wrap))),
+        )
 
 
 # --- Paint -------------------------------------------------------------------
@@ -392,6 +407,7 @@ def terminal_paths(case: Case) -> Iterator[tuple[str, Check]]:
 KINDS = {
     "text": text_paths,
     "ellipsis": ellipsis_paths,
+    "wrap": wrap_paths,
     "paint": paint_paths,
     "diff": diff_paths,
     "terminal": terminal_paths,

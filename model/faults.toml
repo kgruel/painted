@@ -168,6 +168,88 @@ new = "if true then"
 claim = "place false [(⟨'e', .one, 0⟩ : Ch Nat), ⟨'\\u0301', .zero, 0⟩] = place false [⟨'e', .one, 0⟩]"
 by_law = "mark_dropped [_] [] _ (by decide)"
 
+[[fault]]
+law = "fit_row"
+what = "a full row loses its last character"
+file = "Floor/Text.lean"
+old = "padTo n pad (cells (take n gs))"
+new = "padTo n pad (cells (take (n - 1) gs))"
+claim = "fit 2 0 [⟨⟨'a', []⟩, false, 0⟩, ⟨⟨'b', []⟩, false, 0⟩] = cells [⟨⟨'a', []⟩, false, 0⟩, ⟨⟨'b', []⟩, false, 0⟩]"
+by_law = "by rw [fit_row _ _ _ (by decide)]; rfl"
+
+# --- Wrapping ----------------------------------------------------------------
+
+[[fault]]
+law = "wrapChars_fits"
+what = "the character that starts a row is not counted"
+file = "Floor/Wrap.lean"
+old = "match fill n (n - g.cells.length) rest with"
+new = "match fill n n rest with"
+claim = "∀ row ∈ wrapChars 2 [⟨⟨'a', []⟩, false, 0⟩, ⟨⟨'b', []⟩, false, 0⟩, ⟨⟨'c', []⟩, false, 0⟩, ⟨⟨'d', []⟩, false, 0⟩, ⟨⟨'e', []⟩, false, 0⟩], (cells row).length ≤ 2"
+by_law = "wrapChars_fits _ _"
+
+[[fault]]
+law = "wrapChars_keeps"
+what = "the character at each break is lost"
+file = "Floor/Wrap.lean"
+old = "| row :: rows => [] :: (g :: row) :: rows"
+new = "| row :: rows => [] :: row :: rows"
+claim = "(wrapChars 2 [⟨⟨'a', []⟩, false, 0⟩, ⟨⟨'b', []⟩, false, 0⟩, ⟨⟨'c', []⟩, false, 0⟩]).flatten = [⟨⟨'a', []⟩, false, 0⟩, ⟨⟨'b', []⟩, false, 0⟩, ⟨⟨'c', []⟩, false, 0⟩]"
+by_law = "wrapChars_keeps _ _"
+
+[[fault]]
+law = "wrapChars_greedy"
+what = "a row ends one column early"
+file = "Floor/Wrap.lean"
+old = "if g.cells.length ≤ room then"
+new = "if g.cells.length < room then"
+claim = "Greedy 2 2 (wrapChars 2 [⟨⟨'a', []⟩, false, 0⟩, ⟨⟨'b', []⟩, false, 0⟩])"
+by_law = "wrapChars_greedy _ _"
+refuted = "fun ⟨⟨_, _, e, h⟩, _⟩ => by cases e; exact absurd h (by decide)"
+
+[[fault]]
+law = "words_spec"
+what = "spaces at the end make an empty word"
+file = "Floor/Wrap.lean"
+old = "| true, [] => []"
+new = "| true, [] => [([g], [])]"
+claim = "∀ p ∈ words [⟨⟨'a', []⟩, false, 0⟩, ⟨⟨' ', []⟩, false, 0⟩], p.2 ≠ []"
+by_law = "fun p h => ((words_spec _).2.1 p h).2.1"
+
+[[fault]]
+law = "wrapWords_fits"
+what = "the spaces before a word are not counted"
+file = "Floor/Wrap.lean"
+old = "if (cells (row ++ gap ++ word)).length ≤ n then"
+new = "if (cells (row ++ word)).length ≤ n then"
+claim = "∀ row ∈ wrapWords 3 [⟨⟨'a', []⟩, false, 0⟩, ⟨⟨'a', []⟩, false, 0⟩, ⟨⟨' ', []⟩, false, 0⟩, ⟨⟨'b', []⟩, false, 0⟩], (cells row).length ≤ 3"
+by_law = "wrapWords_fits _ _"
+
+[[fault]]
+law = "wrapWords_broken"
+what = "spaces that start the text are lost"
+file = "Floor/Wrap.lean"
+old = "then layWords n (row ++ gap ++ word) more"
+new = "then layWords n (if row.isEmpty then word else row ++ gap ++ word) more"
+claim = "Broken 4 (wrapWords 4 [⟨⟨' ', []⟩, false, 0⟩, ⟨⟨'a', []⟩, false, 0⟩]) [⟨⟨' ', []⟩, false, 0⟩, ⟨⟨'a', []⟩, false, 0⟩]"
+by_law = "wrapWords_broken _ _"
+refuted = """fun h => by
+  change Broken 4 [[⟨⟨'a', []⟩, false, 0⟩]] _ at h
+  generalize e : ([⟨⟨' ', []⟩, false, 0⟩, ⟨⟨'a', []⟩, false, 0⟩] : List (Placed Nat)) = text at h
+  cases h with
+  | ends _ => simp at e
+  | between _ _ _ _ h => cases h
+  | inside _ h => cases h"""
+
+[[fault]]
+law = "wrapWords_unbroken"
+what = "a word that needs a new row is broken at every character"
+file = "Floor/Wrap.lean"
+old = "let broken := fill n n word"
+new = "let broken := fill 1 1 word"
+claim = "∃ row ∈ wrapWords 2 [⟨⟨'a', []⟩, false, 0⟩, ⟨⟨'a', []⟩, false, 0⟩, ⟨⟨' ', []⟩, false, 0⟩, ⟨⟨'b', []⟩, false, 0⟩, ⟨⟨'b', []⟩, false, 0⟩], [⟨⟨'b', []⟩, false, 0⟩, ⟨⟨'b', []⟩, false, 0⟩] <:+: row"
+by_law = "wrapWords_unbroken _ _ ([⟨⟨' ', []⟩, false, 0⟩], [⟨⟨'b', []⟩, false, 0⟩, ⟨⟨'b', []⟩, false, 0⟩]) (by decide) (by decide)"
+
 # --- Paint -------------------------------------------------------------------
 
 [[fault]]

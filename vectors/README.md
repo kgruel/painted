@@ -1,7 +1,7 @@
 # Vectors
 
 What painted promises at its floor, as cases any implementation can run: text
-becoming cells, blocks painted onto a buffer, and the writes that bring a terminal
+becoming cells, lines wrapped into rows, blocks painted onto a buffer, and the writes that bring a terminal
 from one buffer to the next. The Lean model in [`../model`](../model) works out every
 answer. Nothing here knows about Python.
 
@@ -21,7 +21,7 @@ case. All cases have:
 | Key | Meaning |
 |---|---|
 | `name` | Unique within its file |
-| `kind` | `text`, `ellipsis`, `paint`, `diff` or `terminal`: which section below |
+| `kind` | `text`, `ellipsis`, `wrap`, `paint`, `diff` or `terminal`: which section below |
 | `law` | The theorem in `model/Laws` that the case is an instance of |
 | `expect` | The one right answer |
 
@@ -80,6 +80,19 @@ that many columns. If it is null, use as many as the text takes. Compare the row
 
 The same with a `width`, but text that doesn't fit ends in the run `marker`, in the line's
 own style. Compare the row with `expect`.
+
+### `wrap`
+
+Break the line in `text` into rows of exactly `width` columns, and compare the rows with
+`expect`. `break` says where a row may end:
+
+- `character`: anywhere. A row ends where the next character doesn't fit.
+- `word`: at spaces, which are left out where a row ends and nowhere else. A row ends
+  where the next word doesn't fit. A word wider than a whole row starts a row of its own
+  and is broken at characters.
+
+A character wider than a whole row is left out. No case has a control character here:
+whether a tab ends a word is not settled.
 
 ### `paint`
 

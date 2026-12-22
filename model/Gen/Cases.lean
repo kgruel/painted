@@ -1,4 +1,5 @@
 import Laws.Text
+import Laws.Wrap
 import Laws.Paint
 import Laws.Diff
 import Gen.Json
@@ -172,6 +173,47 @@ def ellipsisCases : List Made := [
   ellipsis "the marker is in the line's style, not the text's" ``ellipsize_cuts "abcdef" "…" 4
     "blue" "red",
   ellipsis "a marker in the style that everything has" ``ellipsize_cuts "日本語" "…" 5 "plain" "red"]
+
+/-! ## Wrapping -/
+
+def wrapped (by' name : String) (law : Lean.Name) (runs : List Run) (width : Nat)
+    (line : Style := "plain") : Made :=
+  settled "wrap" name law
+    [("text", runsJ runs), ("break", .str by'), ("width", .num width), ("line", .str line)]
+    fun r =>
+      let gs := place r.keepMarks (chars (worn line runs))
+      let rows := if by' = "word" then wrapWords width gs else wrapChars width gs
+      bufferJ (rows.map (fit width line))
+
+def wrapCases : List Made := [
+  wrapped "character" "characters: empty text is one blank row" ``fit_row (plain "") 3,
+  wrapped "character" "characters: text that fits is one row" ``wrapChars_greedy (plain "abc") 3,
+  wrapped "character" "characters: rows are filled to the edge" ``wrapChars_greedy (plain "abcdefg") 3,
+  wrapped "character" "characters: spaces are kept at a break" ``wrapChars_keeps (plain "ab  cd") 3,
+  wrapped "character" "characters: a wide character goes to the next row whole" ``fit_whole
+    (plain "a日本b") 4,
+  wrapped "character" "characters: a wide character too wide for any row is left out" ``wrapChars_keeps
+    (plain "a日b") 1,
+  wrapped "character" "characters: styles and padding" ``wrapChars_keeps
+    [("ab", "blue"), ("cd", "plain"), ("e", "blue")] 3 "red",
+  wrapped "character" "characters: a link goes on across a break" ``wrapChars_keeps
+    [("a", "plain"), ("b日cd", "link")] 4,
+  wrapped "word" "words: empty text is one blank row" ``fit_row (plain "") 3,
+  wrapped "word" "words: text that fits is one row, spaces and all" ``wrapWords_broken (plain "ab  cd") 6,
+  wrapped "word" "words: a row ends between words, without its spaces" ``wrapWords_broken
+    (plain "ab  cd ef") 5,
+  wrapped "word" "words: a word that would fit is not broken" ``wrapWords_unbroken (plain "ab cde") 5,
+  wrapped "word" "words: a word that fills the row" ``wrapWords_fits (plain "abc de") 3,
+  wrapped "word" "words: a word too long starts a row and is broken" ``wrapWords_broken
+    (plain "ab cdefgh ij") 4,
+  wrapped "word" "words: wide words" ``wrapWords_fits (plain "日本 語a 日") 5,
+  wrapped "word" "words: a wide character too wide for any row is left out" ``wrapWords_broken
+    (plain "a 日 b") 1,
+  wrapped "word" "words: spaces that start the text are kept" ``wrapWords_broken (plain "  ab cd") 4,
+  wrapped "word" "words: a word of two styles is one word" ``wrapWords_unbroken
+    [("ab c", "blue"), ("de", "plain"), (" f", "blue")] 4 "red",
+  wrapped "word" "words: a link goes on across a break" ``wrapWords_broken
+    [("a ", "plain"), ("b日 cd", "link")] 4]
 
 /-! ## Paint -/
 
@@ -387,7 +429,7 @@ def questionCases : List Made := [
   ellipsisCase (unsettled noRoom "ellipsis") "two columns, and a marker three columns wide" "abcd" "..." 2]
 
 def files : List (String × List Made) := [
-  ("text", textCases), ("ellipsis", ellipsisCases),
+  ("text", textCases), ("ellipsis", ellipsisCases), ("wrap", wrapCases),
   ("paint", paintCases), ("regions", regionCases), ("diff", diffCases),
   ("terminal", terminalCases), ("questions", questionCases)]
 
