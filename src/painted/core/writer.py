@@ -37,6 +37,12 @@ class ColorDepth(Enum):
     TRUECOLOR = 16_777_216
 
 
+def _basic_code(idx: int, foreground: bool) -> str:
+    """SGR parameter for one of the 16 colors: 30-37 or 90-97, and 40-47 or 100-107."""
+    base = 30 if foreground else 40
+    return str(base + idx if idx < 8 else base + 60 + idx - 8)
+
+
 class Writer:
     """Converts cell writes to ANSI escape sequences and outputs to terminal.
 
@@ -161,7 +167,7 @@ class Writer:
         color: str | int,
         foreground: bool,
         *,
-        depth: ColorDepth | None = None,
+        depth: ColorDepth,
     ) -> list[str]:
         """Convert a color value to SGR parameter strings.
 
@@ -169,19 +175,12 @@ class Writer:
         - Hex RGB -> truecolor / 256-color / 16-color, as needed
         - 256-color index -> 16-color, as needed
         - Named colors always emit as basic SGR (already safe)
-
-        ``depth`` is optional so direct callers can continue using the helper
-        without duplicating capability detection.
         """
-        if depth is None:
-            depth = self.detect_color_depth()
-        base = 30 if foreground else 40
-
         if isinstance(color, int):
             if depth.value >= ColorDepth.EIGHT_BIT.value:
                 prefix = "38" if foreground else "48"
                 return [prefix, "5", str(color)]
-            return [str(base + _nearest_basic(color))]
+            return [_basic_code(_nearest_basic(color), foreground)]
 
         if isinstance(color, str):
             if color.startswith("#") and len(color) == 7:
@@ -194,11 +193,11 @@ class Writer:
                 if depth == ColorDepth.EIGHT_BIT:
                     prefix = "38" if foreground else "48"
                     return [prefix, "5", str(_rgb_to_256(r, g, b))]
-                return [str(base + _rgb_to_basic(r, g, b))]
+                return [_basic_code(_rgb_to_basic(r, g, b), foreground)]
 
             idx = NAMED_COLORS.get(color.lower())
             if idx is not None:
-                return [str(base + idx)]
+                return [_basic_code(idx, foreground)]
 
         return []
 
@@ -311,6 +310,7 @@ class Writer:
                 parts.append(self.reset_scroll_region())
                 cursor_x = -1
                 cursor_y = -1
+                covered.clear()
                 continue
 
             # CellWrite
@@ -472,9 +472,12 @@ def render_row_ansi(block: Block, row_idx: int, writer: Writer, *, clear_eol: bo
 
     With clear_eol, the row ends in erase-to-end-of-line (CSI 0K) so it
     cleanly overwrites a longer previous line — the in-place overwrite
-    discipline, where a region is never blanked ahead of its redraw.
+    discipline, where a region is never blanked ahead of its redraw. A row that
+    fills the terminal has nothing after it, and must not erase: the cursor is
+    still on the last column, so that character would go.
     """
     out: list[str] = []
+    end = 0
     last_style: Style | None = None
     last_ref: str | None = None  # ref of the open OSC 8 link (None ⇒ none open)
     resolved: dict[str, str | None] = {}  # memo: resolve each distinct ref once
@@ -498,13 +501,14 @@ def render_row_ansi(block: Block, row_idx: int, writer: Writer, *, clear_eol: bo
             last_ref = target_ref
 
         out.append(cell.char)
+        end = span.start + span.width
 
     # Close any open link BEFORE reset_style — an OSC 8 must never leak across
     # the newline the caller appends after this row.
     if last_ref is not None:
         out.append(writer.close_hyperlink())
     out.append(writer.reset_style())
-    if clear_eol:
+    if clear_eol and end < writer.size()[0]:
         out.append("\x1b[0K")
     return "".join(out)
 

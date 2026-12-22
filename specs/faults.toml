@@ -122,7 +122,7 @@ width - gutter_cols'''
 id = "C1"
 promise = "wide chars"
 what = "Buffer.put_text writes half a wide glyph at the right edge"
-caught_by = ["tests/unit/test_buffer_extended.py::TestBufferPutText::test_put_text_wide_char_does_not_overflow_narrow_buffer"]
+caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
 [[fault.edits]]
 file = "core/buffer.py"
 old = '''
@@ -134,7 +134,7 @@ new = '''
 id = "C2"
 promise = "wide chars"
 what = "BufferView.put_text writes half a wide glyph at the view edge"
-caught_by = ["tests/unit/test_buffer_extended.py::TestBufferView::test_view_put_text_wide_char_fully_clips_at_edge"]
+caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
 [[fault.edits]]
 file = "core/buffer.py"
 old = '''
@@ -158,7 +158,7 @@ new = '''
 id = "C4"
 promise = "wide chars"
 what = "Writer re-writes the placeholder over the wide glyph (covered set dropped)"
-caught_by = ["tests/unit/test_writer_extended.py::TestWriteOpsScroll::test_covered_trailing_cell_of_wide_char_skipped"]
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
@@ -170,7 +170,7 @@ new = '''
 id = "C5"
 promise = "wide chars"
 what = "Writer thinks the cursor advanced one column after a wide glyph"
-caught_by = ["tests/unit/test_writer_coalescing.py::TestWideCellCoalescing::test_wide_char_advances_by_two"]
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
@@ -284,7 +284,7 @@ new = '''
 id = "F4"
 promise = "frozen state"
 what = "Buffer.clone shares cells with its source"
-caught_by = ["tests/unit/test_buffer_extended.py::TestBufferClone::test_clone_is_independent"]
+caught_by = ["tests/property/test_buffer.py::test_a_clone_is_equal_and_then_goes_its_own_way"]
 [[fault.edits]]
 file = "core/buffer.py"
 old = '''
@@ -296,7 +296,7 @@ new = '''
 id = "F5"
 promise = "frozen state"
 what = "Buffer.clone shares refs with its source"
-caught_by = ["tests/unit/test_buffer_extended.py::TestBufferClone::test_clone_copies_refs"]
+caught_by = ["tests/property/test_buffer.py::test_a_clone_is_equal_and_then_goes_its_own_way"]
 [[fault.edits]]
 file = "core/buffer.py"
 old = '''
@@ -336,7 +336,7 @@ new = '''
 id = "D1"
 promise = "Buffer diff"
 what = "dimension mismatch ignores height"
-open = "no test notices"
+caught_by = ["tests/property/test_buffer.py::test_a_diff_holds_each_changed_cell_once_or_every_cell_if_the_size_changed"]
 [[fault.edits]]
 file = "core/buffer.py"
 old = '''
@@ -348,7 +348,7 @@ new = '''
 id = "D2"
 promise = "Buffer diff"
 what = "a ref-only change emits no write"
-caught_by = ["tests/unit/test_buffer_extended.py::TestBufferDiff::test_diff_same_glyph_different_ref_emits_write_with_new_ref"]
+caught_by = ["tests/property/test_buffer.py::test_a_diff_holds_each_changed_cell_once_or_every_cell_if_the_size_changed"]
 [[fault.edits]]
 file = "core/buffer.py"
 old = '''
@@ -360,7 +360,7 @@ new = '''
 id = "D3"
 promise = "Buffer diff"
 what = "only the new buffer's ref grid is consulted (cleared ref stays linked)"
-caught_by = ["tests/unit/test_buffer_extended.py::TestBufferDiff::test_diff_ref_cleared_emits_write_with_none"]
+caught_by = ["tests/property/test_buffer.py::test_a_diff_holds_each_changed_cell_once_or_every_cell_if_the_size_changed"]
 [[fault.edits]]
 file = "core/buffer.py"
 old = '''
@@ -372,7 +372,7 @@ new = '''
 id = "D4"
 promise = "Buffer diff"
 what = "resize diff drops refs"
-caught_by = ["tests/unit/test_buffer_extended.py::TestBufferDiff::test_diff_dimension_mismatch_carries_new_refs"]
+caught_by = ["tests/property/test_buffer.py::test_a_diff_holds_each_changed_cell_once_or_every_cell_if_the_size_changed"]
 [[fault.edits]]
 file = "core/buffer.py"
 old = '''
@@ -388,7 +388,7 @@ new = '''
 id = "D5"
 promise = "Buffer diff"
 what = "Surface keeps the live buffer as `prev` (no clone)"
-open = "no test notices"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
 [[fault.edits]]
 file = "tui/surface.py"
 old = '''
@@ -402,7 +402,7 @@ new = '''
 id = "D6"
 promise = "Buffer diff"
 what = "resize does not request a clear"
-caught_by = ["tests/unit/test_resize.py::TestSurfaceNeedsClear::test_needs_clear_set_on_resize_and_consumed_on_flush"]
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
 [[fault.edits]]
 file = "tui/surface.py"
 old = '''
@@ -416,7 +416,7 @@ new = '''
 id = "D7"
 promise = "Buffer diff"
 what = "resize keeps the stale previous buffer"
-open = "no test notices"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
 [[fault.edits]]
 file = "tui/surface.py"
 old = '''
@@ -431,7 +431,7 @@ new = '''
 id = "D8"
 promise = "Buffer diff"
 what = "line_hashes ignores refs (stale link after scroll)"
-caught_by = ["tests/unit/test_scroll_optimization.py::TestScrollOptimizationRefs::test_ref_only_change_on_overlap_row_repaints"]
+caught_by = ["tests/property/test_screen.py::test_scrolling_the_terminal_shows_the_same_as_drawing"]
 [[fault.edits]]
 file = "core/buffer.py"
 old = '''
@@ -443,7 +443,7 @@ new = '''
 id = "D9"
 promise = "Buffer diff"
 what = "scroll flush skips changed lines below the region"
-open = "no test notices"
+caught_by = ["tests/property/test_screen.py::test_scrolling_the_terminal_shows_the_same_as_drawing"]
 [[fault.edits]]
 file = "tui/surface.py"
 old = '''
@@ -458,7 +458,7 @@ new = '''
 id = "D10"
 promise = "Buffer diff"
 what = "scroll flush compares the overlap against the unshifted old row"
-caught_by = ["tests/unit/test_scroll_optimization.py::TestSurfaceScrollOptimization::test_surface_flush_uses_scroll_op_for_vertical_shift"]
+caught_by = ["tests/property/test_screen.py::test_a_scrolled_screen_sends_only_its_new_row"]
 [[fault.edits]]
 file = "tui/surface.py"
 old = '''
@@ -470,7 +470,7 @@ new = '''
 id = "D11"
 promise = "Buffer diff"
 what = "scroll flush drops the ref on repainted cells"
-caught_by = ["tests/unit/test_scroll_optimization.py::TestScrollOptimizationRefs::test_scroll_repaint_lines_carry_refs"]
+caught_by = ["tests/property/test_screen.py::test_scrolling_the_terminal_shows_the_same_as_drawing"]
 [[fault.edits]]
 file = "tui/surface.py"
 old = '''
@@ -482,7 +482,7 @@ CellWrite(x, y, cells[idx])'''
 id = "D12"
 promise = "Buffer diff"
 what = "scroll flush leaves `prev` stale"
-open = "no test notices"
+caught_by = ["tests/property/test_screen.py::test_scrolling_the_terminal_shows_the_same_as_drawing"]
 [[fault.edits]]
 file = "tui/surface.py"
 old = '''
@@ -509,7 +509,7 @@ new = '''
 id = "N2"
 promise = "colour depth / NO_COLOR"
 what = "NO_COLOR suppresses fg but not bg"
-open = "no test notices"
+caught_by = ["tests/property/test_color.py::test_without_color_only_the_color_goes"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
@@ -531,7 +531,7 @@ new = '''
 id = "N3"
 promise = "colour depth / NO_COLOR"
 what = "ColorDepth.NONE still emits colour"
-caught_by = ["tests/unit/test_color_downconversion.py::TestWriterNone::test_none_suppresses_hex_fg"]
+caught_by = ["tests/property/test_color.py::test_without_color_only_the_color_goes"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
@@ -545,7 +545,7 @@ new = '''
 id = "N4"
 promise = "colour depth / NO_COLOR"
 what = "COLORTERM=truecolor ignored when TERM says 256color"
-caught_by = ["tests/unit/test_writer_extended.py::TestColorDepthDetection::test_tty_truecolor_env"]
+caught_by = ["tests/unit/test_writer.py::test_the_environment_says_how_many_colors_a_terminal_has"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
@@ -557,7 +557,7 @@ new = '''
 id = "N5"
 promise = "colour depth / NO_COLOR"
 what = "TERM=*-256color detected as BASIC"
-caught_by = ["tests/unit/test_writer_extended.py::TestColorDepthDetection::test_tty_256color_term"]
+caught_by = ["tests/unit/test_writer.py::test_the_environment_says_how_many_colors_a_terminal_has"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
@@ -571,7 +571,7 @@ new = '''
 id = "N6"
 promise = "colour depth / NO_COLOR"
 what = "256-colour index down-converted on a 256-colour terminal"
-caught_by = ["tests/unit/test_color_downconversion.py::TestWriter256::test_int_passthrough"]
+caught_by = ["tests/property/test_color.py::test_a_terminal_with_more_colors_gets_indexes_and_names_unchanged"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
@@ -597,7 +597,7 @@ new = '''
 id = "N9"
 promise = "colour depth / NO_COLOR"
 what = "alt-screen deposit re-reads NO_COLOR"
-open = "no test notices"
+caught_by = ["tests/integration/test_capability_brackets.py::TestOneSnapshot::test_the_frame_left_after_the_alt_screen_keeps_the_color_it_had"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
@@ -611,7 +611,7 @@ new = '''
 id = "N10"
 promise = "writer"
 what = "frame leaves the last style active (no final reset)"
-caught_by = ["tests/unit/test_writer_hyperlinks.py::TestWriteOpsHyperlinks::test_stream_end_closes_link_before_final_reset"]
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
@@ -624,7 +624,7 @@ new = '''
 id = "N11"
 promise = "writer"
 what = "an open link bleeds across a cursor jump"
-caught_by = ["tests/unit/test_writer_hyperlinks.py::TestWriteOpsHyperlinks::test_cursor_jump_closes_link"]
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
@@ -639,7 +639,7 @@ new = '''
 id = "N12"
 promise = "writer"
 what = "resolver URI is not percent-encoded"
-caught_by = ["tests/unit/test_writer_hyperlinks.py::TestResolverOutputTolerated::test_control_bytes_in_uri_are_percent_encoded"]
+caught_by = ["tests/property/test_screen.py::test_no_uri_ends_its_link_early_or_changes_where_it_goes"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
@@ -651,7 +651,7 @@ new = '''
 id = "N13"
 promise = "writer"
 what = "ANSI rows keep trailing padding (last-column auto-wrap)"
-caught_by = ["tests/unit/test_writer_extended.py::TestPrintBlock::test_print_block_ansi_trims_trailing_pad_spaces"]
+caught_by = ["tests/property/test_screen.py::test_a_printed_block_is_read_back_without_the_blanks_at_line_ends"]
 [[fault.edits]]
 file = "core/_row_ops.py"
 old = '''
@@ -1100,7 +1100,7 @@ new = '''
 id = "T5"
 promise = "terminal restore"
 what = "disable_mouse leaves any-motion mode (1003) on"
-caught_by = ["tests/unit/test_writer_extended.py::TestMouseTracking::test_disable_mouse"]
+caught_by = ["tests/unit/test_writer.py::test_what_is_switched_on_is_switched_off"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
@@ -1184,7 +1184,7 @@ new = '''
 id = "T13"
 promise = "terminal restore"
 what = "clear() keeps diffing against the erased frame"
-open = "no test notices"
+caught_by = ["tests/property/test_screen.py::test_in_place_the_terminal_shows_the_last_frame_or_nothing_once_cleared"]
 [[fault.edits]]
 file = "inplace.py"
 old = '''
@@ -1656,21 +1656,21 @@ new = '''
 id = "K1"
 promise = "colour depth / NO_COLOR"
 what = "256-cube index decoded with red and blue swapped"
-caught_by = ["tests/unit/test_color_downconversion.py::TestIdxToRgb::test_cube_colors"]
+caught_by = ["tests/property/test_color.py::test_every_xterm_color_is_sent_and_shown_as_itself"]
 [[fault.edits]]
 file = "core/_color.py"
 old = '''
-        return (r, g, b)
+        return (_CUBE_LEVELS[r], _CUBE_LEVELS[g], _CUBE_LEVELS[b])
     gray'''
 new = '''
-        return (b, g, r)
+        return (_CUBE_LEVELS[b], _CUBE_LEVELS[g], _CUBE_LEVELS[r])
     gray'''
 
 [[fault]]
 id = "K2"
 promise = "colour depth / NO_COLOR"
 what = "nearest-256 search stops at the cube (no grays)"
-open = "no test notices"
+caught_by = ["tests/property/test_color.py::test_a_hex_color_becomes_its_xterm_index"]
 [[fault.edits]]
 file = "core/_color.py"
 old = '''
@@ -1682,7 +1682,7 @@ new = '''
 id = "K3"
 promise = "colour depth / NO_COLOR"
 what = "nearest-256 always answers 16+first match below distance 5000"
-open = "no test notices"
+caught_by = ["tests/property/test_color.py::test_every_xterm_color_is_sent_and_shown_as_itself"]
 [[fault.edits]]
 file = "core/_color.py"
 old = '''
@@ -1706,25 +1706,47 @@ def _rgb_to_basic'''
 id = "K4"
 promise = "colour depth / NO_COLOR"
 what = "a 256-colour index always down-converts to white at BASIC"
-open = "no test notices"
+caught_by = ["tests/property/test_color.py::test_on_sixteen_colors_an_index_is_sent_as_the_color_it_stands_for"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
-            return [str(base + _nearest_basic(color))]'''
+            return [_basic_code(_nearest_basic(color), foreground)]'''
 new = '''
-            return [str(base + 7)]'''
+            return [_basic_code(7, foreground)]'''
 
 [[fault]]
 id = "K5"
 promise = "colour depth / NO_COLOR"
 what = "hex background down-converted as a foreground at BASIC"
-caught_by = ["tests/unit/test_color_downconversion.py::TestWriter16::test_background_codes"]
+caught_by = ["tests/property/test_color.py::test_sixteen_colors_have_these_codes"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
-                return [str(base + _rgb_to_basic(r, g, b))]'''
+                return [_basic_code(_rgb_to_basic(r, g, b), foreground)]'''
 new = '''
-                return [str(30 + _rgb_to_basic(r, g, b))]'''
+                return [_basic_code(_rgb_to_basic(r, g, b), True)]'''
+
+[[fault]]
+id = "K6"
+promise = "colour depth / NO_COLOR"
+what = "a bright colour is numbered on from the normal ones, so white is sent as a magenta background"
+caught_by = ["tests/property/test_color.py::test_sixteen_colors_have_these_codes"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+    return str(base + idx if idx < 8 else base + 60 + idx - 8)'''
+new = '''
+    return str(base + idx)'''
+
+[[fault]]
+id = "K7"
+promise = "colour depth / NO_COLOR"
+what = "the 256-colour cube taken as evenly spaced"
+caught_by = ["tests/property/test_color.py::test_a_hex_color_becomes_its_xterm_index"]
+[[fault.edits]]
+file = "core/_color.py"
+old = "(0, 95, 135, 175, 215, 255)"
+new = "(0, 51, 102, 153, 204, 255)"
 
 [[fault]]
 id = "X1"
@@ -2312,3 +2334,311 @@ old = '''
 new = '''
             else:'''
 
+
+id = "N15"
+promise = "writer"
+what = "a frame is not marked as one, so half of it can be seen"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+        parts.append("\x1b[?2026h")  # synchronized output begin
+'''
+new = '''
+'''
+
+[[fault]]
+id = "N16"
+promise = "writer"
+what = "links are sent although the writer was told not to"
+caught_by = ["tests/property/test_screen.py::test_a_printed_block_is_read_back_without_the_blanks_at_line_ends"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+        if not self._hyperlinks or ref is None:'''
+new = '''
+        if ref is None:'''
+
+[[fault]]
+id = "N17"
+promise = "writer"
+what = "a ref that resolves to an empty URI opens a link"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+        if not uri:
+            return (None, None)
+        return (ref, uri)'''
+new = '''
+        if uri is None:
+            return (None, None)
+        return (ref, uri)'''
+
+[[fault]]
+id = "N18"
+promise = "writer"
+what = "a link is still open where a printed row ends"
+caught_by = ["tests/property/test_screen.py::test_a_printed_block_is_read_back_without_the_blanks_at_line_ends"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+    if last_ref is not None:
+        out.append(writer.close_hyperlink())
+    out.append(writer.reset_style())
+'''
+new = '''
+    out.append(writer.reset_style())
+'''
+
+[[fault]]
+id = "N19"
+promise = "writer"
+what = "after a scroll the cursor is thought to be where it was"
+caught_by = ["tests/property/test_screen.py::test_after_a_scroll_a_frame_draws_where_it_did_before"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+                cursor_x = -1
+                cursor_y = -1
+'''
+new = '''
+'''
+
+[[fault]]
+id = "N20"
+promise = "writer"
+what = "after a scroll the right half of a wide character is still skipped"
+caught_by = ["tests/property/test_screen.py::test_after_a_scroll_a_frame_draws_where_it_did_before"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+                covered.clear()
+'''
+new = '''
+'''
+
+[[fault]]
+id = "N21"
+promise = "writer"
+what = "a scroll uncovers rows in the last colour"
+caught_by = ["tests/property/test_screen.py::test_a_buffer_scrolls_as_a_terminal_does"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+                parts.append(self.reset_style())
+                last_style = None
+'''
+new = '''
+'''
+
+[[fault]]
+id = "D13"
+promise = "Buffer diff"
+what = "the screen is cleared again on every frame after a resize"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "tui/surface.py"
+old = '''
+        needs_clear = self._needs_clear
+        self._needs_clear = False
+'''
+new = '''
+        needs_clear = self._needs_clear
+'''
+
+[[fault]]
+id = "D14"
+promise = "Buffer diff"
+what = "text written over a link stays linked"
+caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+        refs = self._ensure_refs() if ref is not None else self._refs
+'''
+new = '''
+        refs = self._ensure_refs() if ref is not None else None
+'''
+
+[[fault]]
+id = "D15"
+promise = "Buffer diff"
+what = "a fill leaves the refs of what it covers"
+caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+                    self._cells[idx] = cell
+                    if self._refs is not None:
+                        self._refs[idx] = None
+'''
+new = '''
+                    self._cells[idx] = cell
+'''
+
+[[fault]]
+id = "D16"
+promise = "Buffer diff"
+what = "scrolled rows leave their refs behind"
+caught_by = ["tests/property/test_screen.py::test_a_buffer_scrolls_as_a_terminal_does"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+                    self._refs[dst : dst + w] = self._refs[src : src + w]
+            for y in range(bottom - n + 1, bottom + 1):'''
+new = '''
+                    pass
+            for y in range(bottom - n + 1, bottom + 1):'''
+
+[[fault]]
+id = "D17"
+promise = "Buffer diff"
+what = "TestSurface hands out the buffer the app goes on painting"
+caught_by = ["tests/unit/test_surface_harness.py::test_each_input_gives_a_frame_until_the_app_quits"]
+[[fault.edits]]
+file = "tui/testing.py"
+old = '''
+CapturedFrame(buffer=buf.clone(),'''
+new = '''
+CapturedFrame(buffer=buf,'''
+
+[[fault]]
+id = "M1"
+promise = "html"
+what = "a character is written unescaped"
+caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
+[[fault.edits]]
+file = "core/html.py"
+old = '''
+                out.append(_html.escape(cell.char))
+                continue'''
+new = '''
+                out.append(cell.char)
+                continue'''
+
+[[fault]]
+id = "M2"
+promise = "html"
+what = "a URI is written unescaped"
+caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
+[[fault.edits]]
+file = "core/html.py"
+old = '''
+{_html.escape(href, quote=True)}'''
+new = '''
+{href}'''
+
+[[fault]]
+id = "M3"
+promise = "html"
+what = "reverse does not swap the colours"
+caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
+[[fault.edits]]
+file = "core/html.py"
+old = '''
+    if style.reverse:'''
+new = '''
+    if False and style.reverse:'''
+
+[[fault]]
+id = "M4"
+promise = "html"
+what = "an anchor runs on into the next ref"
+caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
+[[fault.edits]]
+file = "core/html.py"
+old = '''
+            if target_ref != open_ref:'''
+new = '''
+            if (target_ref is None) != (open_ref is None):'''
+
+[[fault]]
+id = "M5"
+promise = "html"
+what = "an anchor is still open where a row ends"
+caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
+[[fault.edits]]
+file = "core/html.py"
+old = '''
+        if open_ref is not None:
+            out.append("</a>")
+        out.append("\n")'''
+new = '''
+        out.append("\n")
+        if open_ref is not None:
+            out.append("</a>")'''
+
+[[fault]]
+id = "M6"
+promise = "html"
+what = "the right half of a wide character is written as a space"
+caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
+[[fault.edits]]
+file = "core/html.py"
+old = '''
+        for row_span in iter_row_spans(block.row(row_idx), refs_row):
+            cell = row_span.cells[0]
+            ref = row_span.refs[0] if row_span.refs is not None else None'''
+new = '''
+        row = block.row(row_idx)
+        for x, cell in enumerate(row):
+            ref = refs_row[x] if refs_row is not None else None'''
+
+[[fault]]
+id = "M7"
+promise = "html"
+what = "the resolver is asked for every cell"
+caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
+[[fault.edits]]
+file = "core/html.py"
+old = '''
+        if ref not in resolved:'''
+new = '''
+        if True:'''
+
+[[fault]]
+id = "M8"
+promise = "html"
+what = "a ref that resolves to an empty URI links to the page itself"
+caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
+[[fault.edits]]
+file = "core/html.py"
+old = '''
+resolve_ref(ref) or None'''
+new = '''
+resolve_ref(ref)'''
+
+[[fault]]
+id = "C12"
+promise = "wide chars"
+what = "text put in a buffer or a view loses an accent typed apart"
+caught_by = ["tests/property/test_buffer.py::test_an_accent_typed_apart_is_kept_and_takes_no_column"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+        refs = self._ensure_refs() if ref is not None else self._refs
+        for ch in compose_marks(text):'''
+new = '''
+        refs = self._ensure_refs() if ref is not None else self._refs
+        for ch in text:'''
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+        blank = blank_cell(style)
+        for ch in compose_marks(text):'''
+new = '''
+        blank = blank_cell(style)
+        for ch in text:'''
+
+[[fault]]
+id = "N22"
+promise = "writer"
+what = "a live row as wide as the terminal erases its own last character"
+caught_by = ["tests/property/test_screen.py::test_in_place_the_terminal_shows_the_last_frame_or_nothing_once_cleared"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+    if clear_eol and end < writer.size()[0]:'''
+new = '''
+    if clear_eol:'''

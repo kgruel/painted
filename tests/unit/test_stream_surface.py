@@ -27,7 +27,7 @@ TestSurface, whose _render_and_capture() mirrors Surface.run()'s own
 call in a test would stay green even if that production wiring were deleted,
 which is exactly what TestSurface exercises for real. A renderer/flush
 exception and a real cancellation need the actual async loop (TestSurface is
-synchronous and never calls the real _flush()), so those three drive
+synchronous), so those three drive
 asyncio.run(surf.run()) directly, against a Writer over an in-memory stream —
 still the production bracket at tui/surface.py, never a manual re-entry.
 Evaluation itself (fetch-time, in _consume()) is exercised directly via
@@ -472,9 +472,9 @@ def test_frame_scope_never_calls_the_resolver():
 # hand: commenting out the `with` in testing.py turns these red).
 #
 # A renderer/flush exception and a real cancellation need the actual async
-# loop — TestSurface is synchronous and never calls the real _flush() — so
-# those three drive asyncio.run(surf.run()) against an in-memory Writer,
-# which is Surface.run()'s own bracket, not a re-implementation of it.
+# loop — TestSurface is synchronous — so those three drive
+# asyncio.run(surf.run()) against an in-memory Writer, which is
+# Surface.run()'s own bracket, not a re-implementation of it.
 
 
 def _stub_run_surface(surf: StreamSurface) -> None:
@@ -579,8 +579,8 @@ def test_frame_scope_releases_cleanly_when_quit_is_triggered_mid_run():
 def test_scope_releases_on_a_real_flush_exception():
     """An exception that genuinely propagates through Surface.run()'s own
     `with self._frame_scope(): render(); _flush()` (unlike a renderer fault,
-    which render() swallows) still releases — TestSurface never calls the
-    real _flush(), so this drives the actual async loop instead. The
+    which render() swallows) still releases. This drives the actual async
+    loop, whose finally clause runs too. The
     renderer itself observes the installed scope before the flush ever
     fires, so the assertion is sensitive to the bracket's *presence*, not
     just the absence of a post-exit leak (an unscoped block downstream would

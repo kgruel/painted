@@ -130,6 +130,14 @@ breaking changes.
   nothing. The exit code is still 0.
 - **`table()` reads only the visible rows when no column is sized to its content.** With
   fixed or `Fill` columns, 200,000 rows took over 200 ms a frame and now take about 2.
+- **Bright colors on a 16-color terminal.** They went out as the wrong escape code:
+  white text got a magenta background, and red fell back to the default color. This
+  covers hex colors and indexes above 7; named colors were right.
+- **Hex colors on a 256-color terminal get the nearest color.** `#5f0000`, which the
+  terminal has, came out as `#870000`. `render_html` now shows an index as xterm does.
+- **A live view as wide as the terminal keeps its last column.** Each row erased to the
+  end of the line after its last character. Some terminals, GNU screen among them, still
+  have the cursor on that character, so a full-width border lost its right side.
 
 ## [0.15.0] — 2026-09-28
 

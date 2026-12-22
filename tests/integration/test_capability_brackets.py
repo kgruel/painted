@@ -13,11 +13,20 @@ ColorDepth.NONE writer correction; this tier proves the host wires the bracket.
 
 from __future__ import annotations
 
+import asyncio
 import io
 import sys
 
-from painted import ASCII_ICONS, Block, Capabilities, Style, current_capabilities, current_icons
-from painted.cli import CliContext, CliRunner, Fidelity, OutputMode, Zoom
+from painted import (
+    ASCII_ICONS,
+    Block,
+    Capabilities,
+    Style,
+    Writer,
+    current_capabilities,
+    current_icons,
+)
+from painted.cli import CliContext, CliRunner, Fidelity, OutputMode, Zoom, run_cli
 
 
 class _FakeStdout:
@@ -284,3 +293,40 @@ class TestOneSnapshot:
         # Every stdout serializer in the delivery — here just the error writer —
         # received the pre-resolved snapshot (True), never the post-pop env (False).
         assert all(nc is True for nc in seen_no_color)
+
+    def test_the_frame_left_after_the_alt_screen_keeps_the_color_it_had(self, monkeypatch):
+        """A stream that sets NO_COLOR for its children must not recolor the last print."""
+
+        class Keys:
+            """Types q once the stream is done."""
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args): ...
+
+            def get_input(self):
+                return "q" if done else None
+
+        done: list[bool] = []
+
+        async def stream():
+            yield "hello"
+            await asyncio.sleep(0.02)
+            monkeypatch.setenv("NO_COLOR", "1")
+            done.append(True)
+
+        out = _FakeStdout(encoding="utf-8", isatty=True)
+        monkeypatch.setattr(sys, "stdout", out)
+        monkeypatch.setattr("painted.tui.surface.KeyboardInput", Keys)
+        monkeypatch.setattr("painted.tui.surface.Writer", lambda **kw: Writer(io.StringIO(), **kw))
+        monkeypatch.setenv("TERM", "xterm")
+        code = run_cli(
+            ["--live"],
+            renderer=lambda data, fidelity, width: Block.text(data, Style(fg="red")),
+            fetch=lambda: "hello",
+            fetch_stream=stream,
+            live_delivery="surface",
+        )
+        assert code == 0
+        assert "\x1b[31mhello" in out.getvalue()
