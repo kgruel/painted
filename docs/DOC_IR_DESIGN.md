@@ -230,10 +230,10 @@ as a "lens" beside `shape_lens`/`tree_lens` — but those interpret *arbitrary d
 data* (dicts, lists, unknown trees), while `doc_lens` interprets a *fixed vocabulary
 painted defines* (`Doc`/`Section`/`Def`/…).** That makes it a *document compositor* —
 a peer of `compose.py` (which lays out raw Blocks) — and it lives in `core`, not
-`views`. The forcing function was the dissolution: help (`cli/`) must consume it, and
-the gated `cli ↛ views` peer boundary forbids importing a views lens; `core` is below
-both. `doc.py` imports only `core` and nothing under `views` imported it, so the move
-was edge-free and the "it's a lens" identity was conceptual, not structural.
+`views`. The forcing function was the dissolution: help (`cli/`) and `publish.py` must
+both consume it, and `doc.py` imports only `core`, so the lowest layer that can hold it
+does. Nothing under `views` imported it: the "it's a lens" identity was conceptual, not
+structural.
 
 `to_html` emits web semantics the renderer has no type for → it leaves the renderer's
 world → publisher. **Home (amended 0.10):** the category boundary is the *codomain*,

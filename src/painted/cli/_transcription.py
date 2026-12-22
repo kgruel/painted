@@ -7,13 +7,8 @@ The renderer contract is ``(data, fidelity, width) → Block``; painted's
 transcription lens is ``(content, zoom, width, *, fidelity)``. This module is
 the small bridge between the two.
 
-It lives at the **root**, not in ``cli/``: the CLI layer may import ``core`` and
-root but not ``views`` (the layer boundary and its two-seam tripwire,
-tests/unit/test_architecture_rules.py), while a root module may compose
-``core`` + ``views`` — the same layering ``paint()`` uses (``display.py`` →
-``transcribe``). The runner references this root function and installs it as the
-default renderer, so no cli→views crossing is minted. The renderer stays private
-(§4): a public "reference renderer" name waits for a composing consumer.
+The renderer stays private (§4): a public "reference renderer" name waits for a
+composing consumer.
 """
 
 from __future__ import annotations
@@ -21,8 +16,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from .core.block import Block
-    from .core.fidelity import Fidelity
+    from ..core.block import Block
+    from ..core.fidelity import Fidelity
 
 
 def transcription_renderer(state: object, fidelity: Fidelity, width: int | None) -> Block:
@@ -36,8 +31,8 @@ def transcription_renderer(state: object, fidelity: Fidelity, width: int | None)
     zoom argument and passes the compiled spec through the existing ``fidelity=``
     keyword *intact*, never decomposed into loose facet kwargs (§1).
     ``transcribe`` already carries the ``width: int | None`` law, so a ``None``
-    offer (a pipe) transcribes natural. The import is lazy so ``import painted``
+    offer (a pipe) transcribes natural. The import is lazy so ``import painted.cli``
     never pays for the views layer on this account."""
-    from .views.lens.shape import transcribe
+    from ..views.lens.shape import transcribe
 
     return transcribe(state, fidelity.depth, width, fidelity=fidelity)

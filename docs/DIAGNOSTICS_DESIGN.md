@@ -49,13 +49,10 @@ runtime surface (the `logging` machinery, `sys.excepthook`) to the renderer.
 That is the same shape as `run_cli` connecting argv to the renderer — so the
 instinct is to put it under `cli/`. **It does not go there.**
 
-`painted/cli/` is held to a frozen tripwire: `_CLI_SEAMS` is fixed at two, and
-nothing in `cli/` may import `views` (`docs/LIVE_DELIVERY_DESIGN.md` §9 ratified
-"re-layer, never relax" — a third seam triggers extracting a named delivery
-layer, never a third entry in the allowlist). Diagnostics glue *must* import
-`views` (it renders `render_traceback`), so putting it in `cli/` would either
-break the tripwire or force a premature delivery-layer extraction for a surface
-that is not a CLI at all — a log handler and an excepthook are not argv-driven.
+A log handler and an excepthook are not argv-driven, and `cli` is the top layer:
+nothing in painted may import it (`docs/LIVE_DELIVERY_DESIGN.md` §8). Diagnostics
+under `cli/` would be out of reach of every program that renders with painted and
+parses its own arguments.
 
 The resolution: the glue lives at the package **root** (`painted/diagnostics.py`),
 which may import `views` and `core` freely — the standing precedent is
@@ -63,8 +60,7 @@ which may import `views` and `core` freely — the standing precedent is
 `install` / `DEFAULT_THRESHOLDS` export through the root `painted.__init__`
 facade (`__all__` + `_LAZY_IMPORTS`), **not** the `views` snapshot, so they are
 part of the evolving surface, not the semver-stable `core`/`views` contract. The
-smoke tier auto-verifies the facade resolves. No CLI involvement, `_CLI_SEAMS`
-untouched.
+smoke tier auto-verifies the facade resolves. No CLI involvement.
 
 ## 4. `render_traceback` — the zoom ladder
 

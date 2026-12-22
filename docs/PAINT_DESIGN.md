@@ -370,8 +370,7 @@ was **explicitly rejected** in the ratifying discussion:
 ### Why a fifth channel keeps not happening
 
 The channel set is *closed at the channel level, open at the value level*
-(`design/meaning-channels`) — closing it is the `paint()` equivalent of
-freezing `_CLI_SEAMS` at two. When a fifth candidate appeared in the same
+(`design/meaning-channels`). When a fifth candidate appeared in the same
 session — *standing*, where a datum sits on an ordered normative scale — it
 was **absorbed, not appended**: standing became *what a mark has when its
 vocabulary is ordered*, and *"the channel count doesn't move."* The

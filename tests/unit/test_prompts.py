@@ -1100,7 +1100,7 @@ def test_run_cli_line_prompt_reads_from_injected_stdin(
 import io  # noqa: E402
 import os  # noqa: E402
 
-from painted._prompt_cell import (  # noqa: E402
+from painted.cli._prompt_cell import (  # noqa: E402
     _confirm_block,
     _hard_confirm_block,
     _input_block,
@@ -1309,8 +1309,8 @@ def test_cell_abort_restores_cbreak_before_settling(monkeypatch: pytest.MonkeyPa
         def clear(self):
             order.append("clear")
 
-    monkeypatch.setattr("painted._prompt_cell.KeyboardInput", _FakeKB)
-    monkeypatch.setattr("painted._prompt_cell.InPlaceRenderer", _FakeRenderer)
+    monkeypatch.setattr("painted.cli._prompt_cell.KeyboardInput", _FakeKB)
+    monkeypatch.setattr("painted.cli._prompt_cell.InPlaceRenderer", _FakeRenderer)
     with pytest.raises(KeyboardInterrupt):
         resolve_cell(Confirm("go", "Go?"), stdin=io.StringIO(), stderr=io.StringIO())
     assert order.index("kb_exit") < order.index("clear") < order.index("r_exit")
@@ -1331,7 +1331,7 @@ def _rung_session(prompt, *, stdin_tty, stderr_tty):
 
 def _stub_rungs(monkeypatch, *, cbreak):
     monkeypatch.setattr("painted.keyboard.cbreak_supported", lambda s=None: cbreak)
-    monkeypatch.setattr("painted._prompt_cell.resolve_cell", lambda p, **k: "CELL")
+    monkeypatch.setattr("painted.cli._prompt_cell.resolve_cell", lambda p, **k: "CELL")
     monkeypatch.setattr("painted.cli._prompt_line.resolve_line", lambda p, **k: "LINE")
 
 
@@ -1361,7 +1361,7 @@ def test_rung_declared_when_stdin_not_a_tty(monkeypatch: pytest.MonkeyPatch) -> 
     def _boom(*a, **k):
         raise AssertionError("interactive rung reached with stdin not a TTY")
 
-    monkeypatch.setattr("painted._prompt_cell.resolve_cell", _boom)
+    monkeypatch.setattr("painted.cli._prompt_cell.resolve_cell", _boom)
     monkeypatch.setattr("painted.cli._prompt_line.resolve_line", _boom)
     sess = PromptSession(
         [Select("s", "w", values=("a", "b"), default="a")],
@@ -1409,7 +1409,7 @@ def test_cell_answer_collapses_to_the_record_line(
     # With CELL selected and the region drawn+cleared by resolve_cell, the only
     # thing left on stderr is the one static record line (§7 collapse).
     monkeypatch.setattr("painted.keyboard.cbreak_supported", lambda s=None: True)
-    monkeypatch.setattr("painted._prompt_cell.resolve_cell", lambda p, **k: "config")
+    monkeypatch.setattr("painted.cli._prompt_cell.resolve_cell", lambda p, **k: "config")
     sess = PromptSession(
         [Select("scope", "w", values=("local", "config", "all"))],
         {"scope": _UNSET},
@@ -1623,7 +1623,7 @@ class _RecordingRenderer:
 
 
 def test_cell_paint_clamps_wide_block_to_terminal_width(monkeypatch: pytest.MonkeyPatch) -> None:
-    import painted._prompt_cell as pc
+    import painted.cli._prompt_cell as pc
 
     monkeypatch.setattr(
         pc.shutil, "get_terminal_size", lambda fallback=(80, 24): os.terminal_size((10, 24))
@@ -1636,7 +1636,7 @@ def test_cell_paint_clamps_wide_block_to_terminal_width(monkeypatch: pytest.Monk
 
 
 def test_cell_paint_leaves_a_narrow_block_untouched(monkeypatch: pytest.MonkeyPatch) -> None:
-    import painted._prompt_cell as pc
+    import painted.cli._prompt_cell as pc
 
     monkeypatch.setattr(
         pc.shutil, "get_terminal_size", lambda fallback=(80, 24): os.terminal_size((80, 24))
@@ -1689,8 +1689,8 @@ def test_cell_stderr_raising_during_clear_still_exits_cbreak(
             order.append("clear")
             raise OSError("stderr gone")
 
-    monkeypatch.setattr("painted._prompt_cell.KeyboardInput", _FakeKB)
-    monkeypatch.setattr("painted._prompt_cell.InPlaceRenderer", _FakeRenderer)
+    monkeypatch.setattr("painted.cli._prompt_cell.KeyboardInput", _FakeKB)
+    monkeypatch.setattr("painted.cli._prompt_cell.InPlaceRenderer", _FakeRenderer)
     with pytest.raises(OSError):
         resolve_cell(Confirm("go", "Go?"), stdin=io.StringIO(), stderr=io.StringIO())
     # cbreak exit ran before the failing clear, and the renderer still exited

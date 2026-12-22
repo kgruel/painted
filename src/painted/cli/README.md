@@ -36,14 +36,17 @@ the way you would to `Block`.
 Two hard rules govern this folder. Both are gate-enforced, and breaking either
 is the fastest way to fail `./dev check`.
 
-1. **`cli/` must not import `views/` (or anything that pulls the renderer) at
-   module top.** The framework reaches the renderer only through **lazy imports
-   inside functions**. This is why two modules that *look* like they belong here
-   live at the package root instead:
-   - `_transcription.py` — `run_cli`'s default renderer. It imports `views`, so
-     it can't live in `cli/`; `runner.py` imports it lazily at dispatch.
-   - `_prompt_cell.py` — the raw-mode (CELL rung) prompt renderer. Same reason:
-     it imports `views`, so it sits at root and `prompts.py` reaches it lazily.
+1. **`cli/` is the top layer.** It may import anything in painted: `core/`,
+   `views/`, `tui/`, the library modules at the package root. Nothing in painted
+   may import `cli/`, except painted's own command. If the library needs
+   something that lives here, it belongs a layer down. Gated by
+   `test_layers_import_only_downward`; the reasoning is in
+   `docs/LIVE_DELIVERY_DESIGN.md` §8.
+
+   Import the renderer **lazily, inside functions**, all the same. That is about
+   cost, not layering: `import painted.cli` should not load views or the TUI for
+   a command that never uses them. A module that imports them at the top
+   (`_prompt_cell.py`, `stream_surface.py`) is itself imported lazily.
 
 2. **The no-renderer-on-TAB guarantee.** Completion must disclose nothing and
    deliver nothing, so the completion path imports *none* of `core.block` /
@@ -52,9 +55,6 @@ is the fastest way to fail `./dev check`.
    `complete.py`, `completion_shell.py`, and `_argwalk.py` are **render-free by
    construction** — keep them that way. `help.py` and `runner.py` *do* pull
    `core.doc`, so they are imported lazily, never at package top.
-
-If you add a module here, ask first: does it need the renderer? If yes, it
-either belongs at root (like `_transcription.py`) or must be pulled lazily.
 
 **Don't reach for yet**: the dispatch internals, the prompt rungs.
 
@@ -159,9 +159,8 @@ host rung mounts *any* binding, `-i` is now honest on every command and
 `_get_parser` offers it unconditionally — the `docs/MODE_RESOLUTION.md` filtering
 rationale (hide `-i` when it is a no-op) is satisfied by the capability existing,
 not by gating. The runner reaches the tui `HostSurface` through the *existing*
-`stream_surface.py` cli→tui seam (a thin `run_host_surface` launcher) — the arch
-tripwire caps that crossing at two seam files, so `runner.py` itself stays tui-
-free.
+`stream_surface.py` module (a thin `run_host_surface` launcher), imported lazily,
+so a command that never goes interactive never loads `tui`.
 
 Two local seams worth knowing before you touch delivery:
 
@@ -224,14 +223,14 @@ Grammar rationale is `docs/FIDELITY_DESIGN.md`. Don't restate the ladder here.
 
 **Trigger**: I'm modifying the inline-prompt subsystem or shell completion.
 
-**Prompts** (`prompts.py`, `_prompt_line.py`, root `_prompt_cell.py`) — a
+**Prompts** (`prompts.py`, `_prompt_line.py`, `_prompt_cell.py`) — a
 declared prompt is a CLI flag and an interactive question at two fidelities of
 the same declaration. `Confirm`/`Select`/`Input` are three domain shapes over
 one `Prompt[T]`; `ctx.ask(name)` is the single, memoized door an answer comes
 through. Resolution never hangs and never invents an answer (flag → interactive
 at a TTY → declared `default=` → `ContractError` naming the flag). The prompt
 *render* has a two-rung split: LINE (cooked mode, `_prompt_line.py`, here) and
-CELL (raw mode, `_prompt_cell.py`, at root because it imports `views`). Stdin's
+CELL (raw mode, `_prompt_cell.py`, imported lazily because it loads `views`). Stdin's
 TTY-ness is the gate; stderr's is the render fidelity. Full design:
 `docs/PROMPTS_DESIGN.md`.
 

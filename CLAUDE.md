@@ -50,7 +50,7 @@ Below painted in the monorepo: `libs/atoms/` defines Facts and Specs; `libs/engi
 
 2. **The CLI Framework** — argument parsing, context detection, mode dispatch, lifecycle management. Sits on top of the renderer. Connects user intent (`-v`, `--json`, pipe detection) to rendering.
 
-They live in one package because CLI and TUI are fidelity levels of the same lens — not different apps. But the boundary is real: the framework reaches the renderer only through lazy imports inside functions; `core/fidelity.py` holds just the `Fidelity` spec (shared rendering vocabulary), while the grammar that compiles into it lives in `cli/`.
+They live in one package because CLI and TUI are fidelity levels of the same lens — not different apps. But the boundary is real: `cli` is the top layer, so it may import anything in painted and nothing in painted may import it (`test_layers_import_only_downward`), and it reaches the renderer through lazy imports so an unused view costs nothing; `core/fidelity.py` holds just the `Fidelity` spec (shared rendering vocabulary), while the grammar that compiles into it lives in `cli/`.
 
 **The Renderer** (bottom to top):
 
@@ -89,13 +89,13 @@ Surface + Layer             # alt-screen TUI with keyboard + diff rendering
 | Renderer | `core/doc.py` | Doc-IR node vocabulary (Doc, Section, Def, Link, …) + doc_lens (the document compositor) |
 | Renderer | `core/writer.py` | Writer, ColorDepth, print_block |
 | Renderer | `publish.py` | to_html, published_fidelity — the doc-IR publisher (root, beside display.py) |
-| Framework | `_transcription.py` | transcription_renderer — run_cli's default renderer (the `(data, fidelity, width)` contract over `transcribe`); at root so `cli` needn't import `views` (§4) |
+| Framework | `cli/_transcription.py` | transcription_renderer — run_cli's default renderer (the `(data, fidelity, width)` contract over `transcribe`) |
 | Renderer | `inplace.py` | InPlaceRenderer |
 | Host rung | `host.py` | ViewportAdapter + RenderKey/Plan/Frame/FrameToken/Hit — the omitted arm's host adapter: ticketed cache generations, resize matrix, anchor policy, frame identity, hit testing (HOST_RUNG_DESIGN §6); plus the inward host-event seam (`HostEvent` union + `HostEventSink`, §7) and `HostViewport`, the shared stateful controller both interactive surfaces compose (tui-independent, so cli's `StreamSurface` reaches it without a private cross-package import) (root, imports `views.assemble_frame` like `diagnostics.py`) |
 | Diagnostics | `diagnostics.py` | PaintedHandler, install, DEFAULT_THRESHOLDS (logging + excepthook glue; root, imports views) |
 | Renderer | `keyboard.py` | KeyboardInput, cbreak_supported, read_key — the delivery layer's key-reading primitive (root; `tui/` re-exports) |
 | Renderer | `mouse.py` | MouseEvent — mouse protocol primitives (root; `tui/` re-exports) |
-| Prompts | `_prompt_cell.py` | CELL rung: raw-mode prompt rendering via `ListState`/`TextInputState` (root, imports views — `cli` may not) |
+| Framework | `cli/_prompt_cell.py` | CELL rung: raw-mode prompt rendering via `ListState`/`TextInputState` (imported lazily) |
 | Renderer | `palette.py` | Palette (5 semantic Style roles + `series` categorical ramp), presets |
 | Renderer | `refs.py` | RefScheme, use_refs, resolve_ref (the denotation channel's resolver seam) |
 | Renderer | `icon_set.py` | IconSet (glyph vocabulary), ASCII fallback |

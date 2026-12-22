@@ -1,6 +1,6 @@
 """CELL — raw-in-place interactive prompt rendering, the top rung.
 
-Delivery-layer machinery, beside ``inplace.py`` and ``keyboard.py``. A CELL
+A CELL
 prompt is one of the frozen-state view components the TUI side already grew —
 ``ListState`` (selection, scroll-into-view) for a choice, ``TextInputState``
 (cursor editing) for free text — delivered through ``InPlaceRenderer`` on stderr
@@ -8,13 +8,8 @@ and driven by ``KeyboardInput``'s blocking read (docs/PROMPTS_DESIGN.md §5). Th
 prompt subsystem and the ``Surface`` batteries consume the *same* components;
 nothing is duplicated across the two interactive rungs.
 
-**Why this lives at the package root, not ``cli/``.** The CELL rung composes the
-``painted.views`` components, and ``cli`` may not import ``views`` (the two
-sanctioned ``cli`` seams are full). §5's own prescription for a delivery seam is
-to extract it *below* the cli boundary — so the loop lives here, at the delivery
-layer (root → views is the same edge ``painted``/``display``/``diagnostics``
-already take), and ``cli/prompts.py`` reaches it lazily through
-``resolve_cell``. This module never imports ``tui/``.
+``cli/prompts.py`` imports this module lazily, through ``resolve_cell``, so declaring a
+prompt never loads the view components. This module never imports ``tui/``.
 
 Lifecycle (§7): the live region repaints while open and, on answer, is cleared
 so the caller's one static record line lands where it was — the interactive
@@ -28,17 +23,17 @@ from __future__ import annotations
 import shutil
 from typing import Any, Callable, TextIO
 
-from .core.block import Block
-from .core.cell import Style
-from .core.compose import join_horizontal, join_vertical, truncate
-from .core.span import Line, Span
-from .icon_set import current_icons
-from .inplace import InPlaceRenderer
-from .keyboard import KeyboardInput
-from .palette import current_palette
-from .vocabulary import vocab_style
-from .views import ListState, TextInputState, list_view, text_input
-from .cli.prompts import MISSING, Confirm, Danger, Input, Prompt, PromptAbort, Select
+from ..core.block import Block
+from ..core.cell import Style
+from ..core.compose import join_horizontal, join_vertical, truncate
+from ..core.span import Line, Span
+from ..icon_set import current_icons
+from ..inplace import InPlaceRenderer
+from ..keyboard import KeyboardInput
+from ..palette import current_palette
+from ..vocabulary import vocab_style
+from ..views import ListState, TextInputState, list_view, text_input
+from .prompts import MISSING, Confirm, Danger, Input, Prompt, PromptAbort, Select
 
 __all__ = ["resolve_cell"]
 

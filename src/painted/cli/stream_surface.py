@@ -429,11 +429,8 @@ def run_host_surface(
     """Mount a renderer binding into the interactive host rung and run it
     (HOST_RUNG_DESIGN §6 — the fourth delivery).
 
-    The cli→tui seam for the host rung lives *here*, in the same file that already
-    crosses to ``painted.tui.surface`` for ``StreamSurface`` — the architecture
-    tripwire caps that crossing at the two existing seam files, so the runner
-    reaches ``HostSurface`` through this cli-internal launcher rather than a third
-    ``cli → tui`` import (``runner`` stays tui-free). The launcher is thin: it
+    ``runner`` imports this module lazily, so a command that never goes interactive
+    never loads ``painted.tui``. The launcher is thin: it
     constructs the ``HostSurface`` from the runner's already-built render closure
     and runs the alt-screen loop, translating ``KeyboardInterrupt`` to a clean
     exit like every other delivery path. Exactness, the offer rule, and error

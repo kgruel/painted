@@ -566,12 +566,10 @@ def diagnostics_doc() -> Doc:
                 tag="rationale",
                 body=(
                     Prose(
-                        "The delivery glue lives at the package root, not in painted.cli. "
-                        "A log handler and an excepthook are not argv-driven, and the CLI "
-                        "layer holds a frozen tripwire — nothing in cli/ may import the "
-                        "renderer. Root modules may (the precedent is inplace.py), so "
-                        "diagnostics mounts render_traceback there without touching the "
-                        "CLI seam. Full design: docs/DIAGNOSTICS_DESIGN.md."
+                        "The delivery glue belongs to the library, not to painted.cli: a log "
+                        "handler and an excepthook are not argv-driven, and a program that "
+                        "parses its own arguments still wants both. "
+                        "Full design: docs/DIAGNOSTICS_DESIGN.md."
                     ),
                     Prose(
                         "The three surfaces share one substrate. render_traceback's "

@@ -26,7 +26,7 @@ import pytest
 if sys.version_info < (3, 12):
     pytest.skip("archpin needs Python 3.12", allow_module_level=True)
 
-from archpin import ALL, Allow, Exempt, Matcher, Report, Scope, Tree, imports, sites
+from archpin import ALL, Allow, Exempt, Matcher, Report, Scope, Tree, imports, layers, sites
 
 _REPO = Path(__file__).resolve().parents[2]
 _SRC = _REPO / "src"
@@ -39,53 +39,73 @@ def tree() -> Tree:
 
 # --- Layers -------------------------------------------------------------------------
 #
-# Each layer may use core/ and the modules at the package root. The rules select modules
-# inside a layer, so they say nothing about what a root module imports.
-#
-# TRIPWIRE (ratified 2026-06-10, docs/LIVE_DELIVERY_DESIGN.md §9): this ledger never
-# grows past two. A third seam means a delivery layer exists and wants a name; the
-# response is to extract it, never to add an entry.
-_CLI_SEAMS = Allow(
-    pin=2,
+# Every module belongs to one layer, root modules included, and imports only the layers
+# listed for it. ``cli`` is on top of the library: it may use all of painted, and nothing
+# in painted may use it (docs/LIVE_DELIVERY_DESIGN.md §9, amended 2026-12-21).
+_LAYERS = {
+    "core": ["painted.core.*", "painted.icon_set", "painted.palette", "painted.refs"],
+    "library": [
+        "painted.views.*",
+        "painted._sparkline_core",
+        "painted._timer",
+        "painted.capabilities",
+        "painted.cursor",
+        "painted.diagnostics",
+        "painted.display",
+        "painted.host",
+        "painted.inplace",
+        "painted.keyboard",
+        "painted.mouse",
+        "painted.publish",
+        "painted.theme",
+        "painted.viewport",
+        "painted.vocabulary",
+    ],
+    "tui": ["painted.tui.*", "painted.focus", "painted.search"],
+    "cli": ["painted.cli.*"],
+    # painted's own command, docs and demo launcher, plus the root facade.
+    "app": [
+        "painted",
+        "painted.__main__",
+        "painted._demo_cli",
+        "painted._demo_discovery",
+        "painted._doc_pages",
+        "painted._docs_cli",
+    ],
+}
+_MAY_IMPORT = {
+    "core": [],
+    "library": ["core"],
+    "tui": ["core", "library"],
+    "cli": ["core", "library", "tui"],
+    "app": ["core", "library", "tui", "cli"],
+}
+_FACADE = Exempt("lazy facade: resolves names from its own table of painted modules")
+_COMPUTED_IMPORTS = Allow(
+    pin=7,
     entries={
-        "painted.cli.stream_surface -> painted.tui.surface": Exempt(
-            "StreamSurface hosts a fetch_stream on tui's Surface",
-            ref="docs/LIVE_DELIVERY_DESIGN.md",
+        "painted::<module>[import_module]": _FACADE,
+        "painted.cli::<module>[import_module]": _FACADE,
+        "painted.core::<module>[import_module]": _FACADE,
+        "painted.views::__getattr__[import_module]": _FACADE,
+        "painted.views.lens::__getattr__[import_module]": _FACADE,
+        "painted.__main__::_tour_dispatch[spec_from_file_location]": Exempt(
+            "loads the demo tour by path"
         ),
-        "painted.cli.live_meter -> painted.views": Exempt(
-            "both live tiers dress their frames with views' cost_meter",
-            ref="docs/LIVE_DELIVERY_DESIGN.md",
-        ),
+        "painted._demo_cli::run_demo[spec_from_file_location]": Exempt("loads a demo by path"),
     },
 )
 
 
-def _layer(tree: Tree, name: str, *forbid: str, allow: Allow = Allow()) -> Report:
-    return imports(
+def layer_order(tree: Tree) -> Report:
+    return layers(
         tree,
-        rule=f"{name}/ stays below {', '.join(forbid)}",
-        within=[f"painted.{name}.*"],
-        forbid=[f"painted.{layer}" for layer in forbid],
+        rule="core < library < tui < cli < app",
+        groups=_LAYERS,
+        may_import=_MAY_IMPORT,
         kinds=ALL,
-        allow=allow,
-        fix="move the shared piece below the boundary",
+        unresolved=_COMPUTED_IMPORTS,
     )
-
-
-def core_layer(tree: Tree) -> Report:
-    return _layer(tree, "core", "views", "cli", "tui")
-
-
-def views_layer(tree: Tree) -> Report:
-    return _layer(tree, "views", "cli", "tui")
-
-
-def cli_layer(tree: Tree) -> Report:
-    return _layer(tree, "cli", "tui", "views", allow=_CLI_SEAMS)
-
-
-def tui_layer(tree: Tree) -> Report:
-    return _layer(tree, "tui", "views", "cli")
 
 
 def flag_free(tree: Tree) -> Report:
@@ -102,21 +122,6 @@ def flag_free(tree: Tree) -> Report:
 
 
 # --- Runtime dependencies -----------------------------------------------------------
-_FACADE = Exempt("lazy facade: resolves names from its own table of painted modules")
-_COMPUTED_IMPORTS = Allow(
-    pin=7,
-    entries={
-        "painted::<module>[import_module]": _FACADE,
-        "painted.cli::<module>[import_module]": _FACADE,
-        "painted.core::<module>[import_module]": _FACADE,
-        "painted.views::__getattr__[import_module]": _FACADE,
-        "painted.views.lens::__getattr__[import_module]": _FACADE,
-        "painted.__main__::_tour_dispatch[spec_from_file_location]": Exempt(
-            "loads the demo tour by path"
-        ),
-        "painted._demo_cli::run_demo[spec_from_file_location]": Exempt("loads a demo by path"),
-    },
-)
 
 
 def runtime_deps(tree: Tree) -> Report:
@@ -289,20 +294,8 @@ def len_guardrail(tree: Tree) -> Report:
 # One named test per rule: the design docs cite these names.
 
 
-def test_core_is_self_contained(tree: Tree) -> None:
-    core_layer(tree).check()
-
-
-def test_views_do_not_import_cli_or_tui(tree: Tree) -> None:
-    views_layer(tree).check()
-
-
-def test_cli_does_not_import_tui(tree: Tree) -> None:
-    cli_layer(tree).check()
-
-
-def test_tui_does_not_import_views_or_cli(tree: Tree) -> None:
-    tui_layer(tree).check()
+def test_layers_import_only_downward(tree: Tree) -> None:
+    layer_order(tree).check()
 
 
 def test_vocabulary_and_refs_do_not_import_cli_or_argparse(tree: Tree) -> None:
@@ -335,14 +328,11 @@ def test_no_len_on_text_in_display_modules(tree: Tree) -> None:
 
 # --- The rules, tested --------------------------------------------------------------
 #
-# Plant one violation per rule, all in one copy of the real source. Each rule must report
-# exactly the key its own plant adds, so a rule that misses its plant fails, and so does
-# one that objects to a plant belonging to another rule.
+# Plant violations in one copy of the real source. Each rule must report exactly the keys
+# its own plants add, so a rule that misses a plant fails, and so does one that objects to
+# a plant belonging to another rule.
 _RULES: tuple[Callable[[Tree], Report], ...] = (
-    core_layer,
-    views_layer,
-    cli_layer,
-    tui_layer,
+    layer_order,
     flag_free,
     runtime_deps,
     private_symbols,
@@ -352,77 +342,85 @@ _RULES: tuple[Callable[[Tree], Report], ...] = (
     len_guardrail,
 )
 
-_PLANTS: dict[Callable[[Tree], Report], tuple[str, str, str]] = {
-    core_layer: (
+# (rule, file, code appended to it, key the rule must report)
+_PLANTS: tuple[tuple[Callable[[Tree], Report], str, str, str], ...] = (
+    (
+        layer_order,
         "painted/core/borders.py",
-        "from painted.views import lens",
-        "painted.core.borders -> painted.views.lens",
+        "from painted.views import record_line",
+        "painted.core.borders -> painted.views",
     ),
-    views_layer: (
-        "painted/views/lens/shape.py",
-        "def late():\n    from ...cli import runner",
-        "painted.views.lens.shape -> painted.cli.runner",
+    (
+        layer_order,
+        "painted/host.py",
+        "def late():\n    from .tui import Surface",
+        "painted.host -> painted.tui",
     ),
-    cli_layer: (
-        "painted/cli/help.py",
-        "from ..tui.surface import Surface",
-        "painted.cli.help -> painted.tui.surface",
-    ),
-    tui_layer: (
+    (
+        layer_order,
         "painted/tui/region.py",
         "if TYPE_CHECKING:\n    from painted.cli import runner",
         "painted.tui.region -> painted.cli.runner",
     ),
-    flag_free: ("painted/refs.py", "import argparse", "painted.refs -> argparse"),
-    runtime_deps: (
+    (
+        layer_order,
+        "painted/cli/help.py",
+        "from ..__main__ import main",
+        "painted.cli.help -> painted.__main__",
+    ),
+    (flag_free, "painted/refs.py", "import argparse", "painted.refs -> argparse"),
+    (
+        runtime_deps,
         "painted/tui/region.py",
         "def late():\n    import requests",
         "painted.tui.region -> requests",
     ),
-    private_symbols: (
+    (
+        private_symbols,
         "painted/cli/help.py",
         "from painted._timer import _clock",
         "painted.cli.help[painted._timer:_clock]",
     ),
-    block_rows: (
+    (
+        block_rows,
         "painted/views/lens/shape.py",
         "def peek(block):\n    return block._rows",
         "painted.views.lens.shape::peek[._rows]",
     ),
-    frozen_dataclasses: (
+    (
+        frozen_dataclasses,
         "painted/tui/region.py",
         "@dataclass(frozen=False)\nclass Loose:\n    n: int = 0",
         "painted.tui.region[Loose]",
     ),
-    raise_sites: (
+    (
+        raise_sites,
         "painted/core/compose.py",
         "def bad():\n    raise ValueError('x')",
         "painted.core.compose[ValueError]",
     ),
-    len_guardrail: (
+    (
+        len_guardrail,
         "painted/core/compose.py",
         "def width(title):\n    return len(title)",
         "painted.core.compose::width[len(title)]",
     ),
-}
+)
 
 
 @pytest.fixture(scope="module")
 def planted() -> Tree:
     files = (_SRC / "painted").rglob("*.py")
     sources = {f.relative_to(_SRC).as_posix(): f.read_text(encoding="utf-8") for f in files}
-    for path, code, _key in _PLANTS.values():
+    for _rule, path, code, _key in _PLANTS:
         sources[path] += f"\n{code}\n"
     return Tree.from_sources(sources)
 
 
-def test_every_rule_has_a_plant() -> None:
-    assert set(_PLANTS) == set(_RULES)
-
-
 @pytest.mark.parametrize("rule", _RULES, ids=lambda rule: rule.__name__)
-def test_rule_reports_its_planted_violation_and_nothing_else(
+def test_rule_reports_its_planted_violations_and_nothing_else(
     rule: Callable[[Tree], Report], planted: Tree
 ) -> None:
-    _path, _code, key = _PLANTS[rule]
-    assert rule(planted).keys() == {key}
+    expected = {key for owner, _path, _code, key in _PLANTS if owner is rule}
+    assert expected, f"{rule.__name__} has no planted violation"
+    assert rule(planted).keys() == expected
