@@ -79,8 +79,8 @@ def _next_key(read: Callable[[], str | None]) -> str:
     """Block for the next key; a ``None`` (EOF) or an abort key raises.
 
     EOF and Ctrl-D are the same abort path as Ctrl-C (which raises on its own, and
-    which the session turns into the same signal): never an answer, never a silent fall-through to the default
-    (§7). ``PromptAbort`` (a ``KeyboardInterrupt`` subclass) is the shared abort
+    which the session turns into the same signal): never an answer, never a silent
+    fall-through to the default (§7). ``PromptAbort`` (a ``KeyboardInterrupt`` subclass) is the shared abort
     signal the loops let propagate to ``resolve_cell``'s restore-then-raise
     handler — and, past there, out of the runner's graceful-stop catches (§7).
     """

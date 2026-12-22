@@ -2852,3 +2852,17 @@ new = '''
 
         return 0'''
 
+
+[[fault]]
+id = "P17"
+promise = "prompts"
+what = "a question wider than the terminal is drawn whole, so clearing it leaves some behind"
+caught_by = ["tests/property/test_prompt_typing.py::test_an_answered_question_leaves_one_line"]
+[[fault.edits]]
+file = "cli/_prompt_cell.py"
+old = '''
+    renderer.render(truncate(block, width) if block.width > width else block)
+'''
+new = '''
+    renderer.render(block)
+'''

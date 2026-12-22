@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 import pytest
@@ -172,14 +173,16 @@ def test_the_end_of_input_is_no_answer(prompt, keys):
 @fewer_examples
 @given(st.integers(12, 60), st.integers(0, 90), st.integers(1, 14), st.sampled_from("jk"))
 def test_an_answered_question_leaves_one_line(columns, length, choices, move):
-    """However wide the question, and however many the choices."""
+    """Every frame fits the terminal, however long the question, and all of it is cleared.
+    The line is printed whole, so a narrow terminal wraps it like any other."""
     question = "?" + "x" * length
     prompt = Select("it", question, values=tuple(f"choice-{n}" for n in range(choices)))
     ran = _ask(prompt, move * 3 + "\r", **AT_KEYS, env={"COLUMNS": str(columns)})
+    drawn, done, record = ran.err.rpartition("\x1b[?25h")
     screen = Terminal(columns, 24)
-    screen.feed(ran.err)
-    assert screen.screen[0].startswith("✓ it: choice-"[:columns])
-    assert not any(screen.screen[1:]) and not screen.scrollback
+    screen.feed(drawn + done)
+    assert not any(screen.screen) and not screen.scrollback
+    assert re.fullmatch(r"✓ it: choice-\d+\n", text(record))
 
 
 @fewer_examples
