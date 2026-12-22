@@ -236,6 +236,135 @@
     "expect": [["s", "plain"], ["e", "plain"], ["e", "plain"], [" ", "plain"], ["日", "link"], ["", "link"], ["本", "link"], ["", "link"], [".", "plain"]]
   },
   {
+    "name": "a mark with no composed form stays on its letter",
+    "kind": "text",
+    "law": "place_reads",
+    "text": [{"text": "fax\u0301!", "widths": [1, 1, 1, 0, 1], "style": "plain"}],
+    "width": null,
+    "line": "plain",
+    "expect": [["f", "plain"], ["a", "plain"], ["x\u0301", "plain"], ["!", "plain"]]
+  },
+  {
+    "name": "a mark on the last character that fits",
+    "kind": "text",
+    "law": "fit_keeps",
+    "text": [{"text": "x\u0301a", "widths": [1, 0, 1], "style": "plain"}],
+    "width": 1,
+    "line": "plain",
+    "expect": [["x\u0301", "plain"]]
+  },
+  {
+    "name": "a mark on a wide character",
+    "kind": "text",
+    "law": "cells_whole",
+    "text": [{"text": "日\u0301a", "widths": [2, 0, 1], "style": "plain"}],
+    "width": 4,
+    "line": "plain",
+    "expect": [["日\u0301", "plain"], ["", "plain"], ["a", "plain"], [" ", "plain"]]
+  },
+  {
+    "name": "a mark on a space",
+    "kind": "text",
+    "law": "place_reads",
+    "text": [{"text": "a \u0301b", "widths": [1, 1, 0, 1], "style": "plain"}],
+    "width": null,
+    "line": "plain",
+    "expect": [["a", "plain"], [" \u0301", "plain"], ["b", "plain"]]
+  },
+  {
+    "name": "a mark that starts a run is on the character before it, in its style",
+    "kind": "text",
+    "law": "place_reads",
+    "text": [
+      {"text": "x", "widths": [1], "style": "bold"},
+      {"text": "\u0301a", "widths": [0, 1], "style": "red"}
+    ],
+    "width": null,
+    "line": "plain",
+    "expect": [["x\u0301", "bold"], ["a", "red"]]
+  },
+  {
+    "name": "a mark with nothing before it is not shown",
+    "kind": "text",
+    "law": "place_reads",
+    "text": [{"text": "\u0301a", "widths": [null, 1], "style": "plain"}],
+    "width": null,
+    "line": "plain",
+    "expect": [["a", "plain"]]
+  },
+  {
+    "name": "Thai: two marks on each letter",
+    "kind": "text",
+    "law": "place_width",
+    "text": [{"text": "ที่นี่", "widths": [1, 0, 0, 1, 0, 0], "style": "plain"}],
+    "width": null,
+    "line": "plain",
+    "expect": [["ที่", "plain"], ["นี่", "plain"]]
+  },
+  {
+    "name": "Hindi: a vowel sign makes its letter wide",
+    "kind": "text",
+    "law": "place_width",
+    "text": [{"text": "हिन्दी", "widths": [2, 0, 2, 0, 0, 0], "style": "plain"}],
+    "width": 5,
+    "line": "plain",
+    "expect": [["हि", "plain"], ["", "plain"], ["न्दी", "plain"], ["", "plain"], [" ", "plain"]]
+  },
+  {
+    "name": "a wide letter with its vowel sign does not fit in the last column",
+    "kind": "text",
+    "law": "fit_keeps",
+    "text": [{"text": "aका", "widths": [1, 2, 0], "style": "plain"}],
+    "width": 2,
+    "line": "plain",
+    "expect": [["a", "plain"], [" ", "plain"]]
+  },
+  {
+    "name": "two flags",
+    "kind": "text",
+    "law": "place_width",
+    "text": [{"text": "🇺🇸🇫🇷", "widths": [2, 0, 2, 0], "style": "plain"}],
+    "width": null,
+    "line": "plain",
+    "expect": [["🇺🇸", "plain"], ["", "plain"], ["🇫🇷", "plain"], ["", "plain"]]
+  },
+  {
+    "name": "a zero width space is not shown",
+    "kind": "text",
+    "law": "place_reads",
+    "text": [{"text": "a\u200bb", "widths": [1, null, 1], "style": "plain"}],
+    "width": null,
+    "line": "plain",
+    "expect": [["a", "plain"], ["b", "plain"]]
+  },
+  {
+    "name": "an order of right to left is not shown",
+    "kind": "text",
+    "law": "place_reads",
+    "text": [{"text": "a\u202eb", "widths": [1, null, 1], "style": "plain"}],
+    "width": null,
+    "line": "plain",
+    "expect": [["a", "plain"], ["b", "plain"]]
+  },
+  {
+    "name": "joined emoji are shown apart",
+    "kind": "text",
+    "law": "place_width",
+    "text": [{"text": "👩\u200d💻", "widths": [2, null, 2], "style": "plain"}],
+    "width": null,
+    "line": "plain",
+    "expect": [["👩", "plain"], ["", "plain"], ["💻", "plain"], ["", "plain"]]
+  },
+  {
+    "name": "an emoji is shown without a variation or a skin tone",
+    "kind": "text",
+    "law": "place_width",
+    "text": [{"text": "a\ufe0f👍🏽", "widths": [1, null, 2, null], "style": "plain"}],
+    "width": null,
+    "line": "plain",
+    "expect": [["a", "plain"], ["👍", "plain"], ["", "plain"]]
+  },
+  {
     "name": "a line's own style fills its padding",
     "kind": "text",
     "law": "fit_keeps",

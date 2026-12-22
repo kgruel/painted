@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from enum import Enum
 
-from ...core._text_width import char_width, compose_marks, display_width
+from ...core._text_width import clusters, display_width
 from ...core.cell import Style
 from ...core.span import Line, Span
 
@@ -44,26 +44,14 @@ def truncate_keep_end(line: Line, max_width: int) -> Line:
     left-ellipsis case where the tail (a path leaf) is the part worth keeping.
     Display-width aware; preserves each span's style across the cut.
     """
-    remaining = max_width
-    kept: list[Span] = []
-    for span in reversed(line.spans):
-        sw = span.width
-        if sw <= remaining:
-            kept.append(span)
-            remaining -= sw
-        else:
-            chars: list[str] = []
-            used = 0
-            for ch in reversed(compose_marks(span.text)):
-                cw = char_width(ch)
-                if used + cw > remaining:
-                    break
-                chars.append(ch)
-                used += cw
-            if chars:
-                kept.append(Span("".join(reversed(chars)), span.style))
+    text = "".join([span.text for span in line.spans])
+    start = len(text)
+    for _, columns, at in reversed(clusters(text)):
+        max_width -= columns
+        if max_width < 0:
             break
-    return Line(spans=tuple(reversed(kept)), style=line.style)
+        start = at
+    return line._between(start, len(text))
 
 
 def ellipsize_line(line: Line, max_width: int, side: EllipsisSide, style: Style) -> Line:

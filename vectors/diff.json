@@ -126,6 +126,38 @@
     "expect": {"touches": [[0, 0], [0, 1]]}
   },
   {
+    "name": "a mark appears",
+    "kind": "diff",
+    "law": "diff_shows",
+    "before": [[["x", "plain"], ["a", "plain"]]],
+    "after": [[["x\u0301", "plain"], ["a", "plain"]]],
+    "expect": {"touches": [[0, 0]]}
+  },
+  {
+    "name": "a letter changes under its vowel sign",
+    "kind": "diff",
+    "law": "diff_shows",
+    "before": [[["का", "plain"], ["", "plain"], ["a", "plain"]]],
+    "after": [[["खा", "plain"], ["", "plain"], ["a", "plain"]]],
+    "expect": {"touches": [[0, 0], [0, 1]]}
+  },
+  {
+    "name": "a flag changes",
+    "kind": "diff",
+    "law": "diff_shows",
+    "before": [[["🇺🇸", "plain"], ["", "plain"], ["a", "plain"]]],
+    "after": [[["🇫🇷", "plain"], ["", "plain"], ["a", "plain"]]],
+    "expect": {"touches": [[0, 0], [0, 1]]}
+  },
+  {
+    "name": "a letter after one with marks",
+    "kind": "diff",
+    "law": "diff_shows",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "after": [[["x\u0301", "plain"], ["a", "plain"], ["b", "plain"], ["c", "plain"]]],
+    "expect": {"touches": [[0, 0], [0, 1], [0, 2], [0, 3]]}
+  },
+  {
     "name": "a letter and a blank where a wide character was",
     "kind": "diff",
     "law": "diff_shows",

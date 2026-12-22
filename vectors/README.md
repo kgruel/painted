@@ -31,10 +31,11 @@ A case in `questions.json` has `question` and `answers` in place of `law` and
 **A cell** is `[character, style]`, one for each column. A wide character takes two:
 its left half `["日", "plain"]`, then its right half, whose character is the empty
 string, `["", "plain"]`. A right half is not a blank, `[" ", "plain"]`: a diff that can't
-tell them apart leaves half of a character on the screen. A character
-that carries marks is one string, such as `"x\u0301"`. Where a letter and its mark have
-one composed character, as `e` and U+0301 have `é`, compose them before you start: no
-case here has such a pair.
+tell them apart leaves half of a character on the screen. **A character** is everything shown together: a letter with its marks (`"x\u0301"`), a
+syllable with its vowel signs (`"हि"`), a flag (`"🇺🇸"`). In Unicode's terms it is a
+grapheme cluster. Where a letter and its mark have one composed character, as `e` and
+U+0301 have `é`, compose them before you start: no case here has such a pair. Two marks a
+run apart still make one character, in the style and with the link of the run it starts in.
 
 **A row** is a list of cells, and **a buffer** is a list of rows of one width.
 
@@ -46,8 +47,11 @@ can differ in nothing else.
 **A line's own style** is `line`, where a case has it. The line's padding takes it, and so
 does any run that is `plain`. A run with a style of its own keeps that.
 
-**A run** is `{"text", "widths", "style"}`. `widths` has the columns each character
-takes: 0, 1 or 2. Use these widths, or check that yours agree before you run the
+**A run** is `{"text", "widths", "style"}`. `widths` has one entry for each code point: 1
+or 2, the columns of the character it starts, 0 if it joins the one before, or null if it is
+never shown. Never shown are skin tones, variation selectors, and format characters without
+a column, such as the joiner in `👩‍💻` and the marks that reverse text; and a mark
+with no character before it. Use these widths, or check that yours agree before you run the
 case, so that a different table of widths is not mistaken for a broken promise. A
 control character (U+0000 to U+001F, U+007F to U+009F) has width 1 here, because it
 becomes one space.

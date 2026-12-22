@@ -165,10 +165,13 @@ theorem ellipsize_whole (r : Rulings) (n : Nat) (pad : σ) (marker gs : List (Pl
 
 /-! ## Every character, in order -/
 
-def Ch.isMark (c : Ch σ) : Bool := c.shown.width = .zero
+theorem shown_style (p : Placed σ) : p.shown.style = p.style := by
+  unfold Placed.shown
+  repeat' split
+  all_goals rfl
 
 theorem reads_cells (gs : List (Placed σ)) :
-    reads (cells gs) = gs.map fun g => (g.glyph.char, g.style) := by
+    reads (cells gs) = gs.map fun g => (g.glyph, g.style) := by
   induction gs with
   | nil => rfl
   | cons g rest ih =>
@@ -176,63 +179,21 @@ theorem reads_cells (gs : List (Placed σ)) :
     rw [ih]
     cases h : g.wide <;> simp [Placed.cells, h]
 
-/-- Every character of the text that is not a mark is shown once, in order, in
-its own style, with control characters shown as spaces. -/
-theorem place_reads (k : Bool) (text : List (Ch σ)) :
-    reads (cells (place k text)) =
-      (text.filter (!·.isMark)).map fun c => (c.shown.char, c.style) := by
-  rw [reads_cells]
+/-- Every glyph of the text is shown once, in order, in its own style, with control
+characters shown as spaces. -/
+theorem place_reads (text : List (Placed σ)) :
+    reads (cells (place text)) = text.map fun p => (p.shown.glyph, p.style) := by
+  simp [reads_cells, place, shown_style]
+
+/-- Text is as wide as the widths of its glyphs added up. -/
+theorem place_width (text : List (Placed σ)) :
+    (cells (place text)).length = (text.map fun p => if p.shown.wide then 2 else 1).sum := by
   unfold place
   induction text with
   | nil => rfl
-  | cons c rest ih =>
-    cases h : c.shown.width <;> simp [gather, h, Ch.isMark] <;>
-      simpa [Ch.isMark] using ih
-
-def Width.columns : Width → Nat
-  | .zero => 0
-  | .one => 1
-  | .two => 2
-
-/-- Text is as wide as the widths of its characters added up. -/
-theorem place_width (k : Bool) (text : List (Ch σ)) :
-    (cells (place k text)).length = (text.map (·.shown.width.columns)).sum := by
-  unfold place
-  induction text with
-  | nil => rfl
-  | cons c rest ih =>
-    cases h : c.shown.width <;>
-      simp [gather, h, ih, cells_cons, Placed.cells, Width.columns] <;> omega
-
-/-- Kept marks stay on the character they follow; only marks with no character
-before them are lost. -/
-theorem place_keeps_marks (text : List (Ch σ)) :
-    readsMarks (cells (place true text)) = (text.dropWhile (·.isMark)).map (·.shown.char) := by
-  have e : ∀ gs : List (Placed σ),
-      readsMarks (cells gs) = gs.flatMap fun g => g.glyph.char :: g.glyph.marks := by
-    intro gs
-    induction gs with
-    | nil => rfl
-    | cons g rest ih =>
-      simp only [cells_cons, readsMarks, List.flatMap_append, List.flatMap_cons] at *
-      rw [ih]
-      cases h : g.wide <;> simp [Placed.cells, h]
-  rw [e]
-  have all : ∀ t : List (Ch σ), (gather true t).1 ++
-      (gather true t).2.flatMap (fun g => g.glyph.char :: g.glyph.marks) =
-        t.map (·.shown.char) := by
-    intro t
-    induction t with
-    | nil => rfl
-    | cons c rest ih => cases h : c.shown.width <;> simp [gather, h, ← ih]
-  unfold place
-  induction text with
-  | nil => rfl
-  | cons c rest ih =>
-    have := all rest
-    cases h : c.shown.width <;> simp [gather, h, Ch.isMark] <;> first
-      | simpa [Ch.isMark] using ih
-      | simpa using this
+  | cons p rest ih =>
+    simp only [List.map_cons, cells_cons, List.length_append, List.sum_cons, ih]
+    cases h : p.shown.wide <;> simp [Placed.cells, h]
 
 /-- U+0000 to U+001F and U+007F to U+009F, said apart from the model. -/
 def InControlRange (c : Char) : Prop :=
@@ -242,60 +203,24 @@ theorem control_iff (c : Char) : control c ↔ InControlRange c := by
   simp only [control, InControlRange, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
   omega
 
-/-- Any other character is shown as it came. -/
-theorem others_shown (c : Ch σ) (h : ¬ InControlRange c.char) : c.shown = c := by
-  simp [Ch.shown, mt (control_iff _).1 h]
-
-theorem gather_congr (k : Bool) (a b b' : List (Ch σ)) (h : gather k b = gather k b') :
-    gather k (a ++ b) = gather k (a ++ b') := by
-  induction a with
-  | nil => exact h
-  | cons c rest ih => simp [gather, ih]
+/-- Any other glyph is shown as it came. -/
+theorem others_shown (p : Placed σ) (h : ∀ c, p.glyph = [c] → ¬ InControlRange c) :
+    p.shown = p := by
+  unfold Placed.shown
+  split
+  · next c e => simp [mt (control_iff _).1 (h c e)]
+  · rfl
 
 /-- Anywhere in a text, a control character and a space give the same cells. -/
-theorem control_is_space (k : Bool) (a b : List (Ch σ)) (c : Ch σ)
-    (h : InControlRange c.char) :
-    place k (a ++ c :: b) = place k (a ++ ⟨' ', .one, c.style⟩ :: b) := by
-  unfold place
-  rw [gather_congr k a _ (⟨' ', .one, c.style⟩ :: b)]
+theorem control_is_space (a b : List (Placed σ)) (c : Char) (wide : Bool) (s : σ)
+    (h : InControlRange c) :
+    place (a ++ ⟨[c], wide, s⟩ :: b) = place (a ++ ⟨[' '], false, s⟩ :: b) := by
   have : control ' ' = false := by decide
-  simp [gather, Ch.shown, (control_iff _).2 h, this]
+  simp [place, Placed.shown, (control_iff _).2 h, this]
 
 /-- A control character alone is one blank in its own style. -/
-theorem control_is_blank (k : Bool) (c : Ch σ) (h : InControlRange c.char) :
-    cells (place k [c]) = [blank c.style] := by
-  have := control_is_space k [] [] c h
-  rw [List.nil_append, List.nil_append] at this
-  rw [this]; rfl
-
-/-- A zero-width character takes no column and moves nothing: apart from marks,
-the cells are those of the text without it. -/
-theorem mark_takes_no_column (k : Bool) (a b : List (Ch σ)) (c : Ch σ) (h : c.isMark) :
-    (cells (place k (a ++ c :: b))).map Cell.unmarked =
-      (cells (place k (a ++ b))).map Cell.unmarked := by
-  have e : ∀ gs : List (Placed σ), (cells gs).map Cell.unmarked =
-      cells (gs.map fun g => ⟨⟨g.glyph.char, []⟩, g.wide, g.style⟩) := by
-    intro gs
-    induction gs with
-    | nil => rfl
-    | cons g rest ih =>
-      simp only [cells_cons, List.map_append, List.map_cons, ih]
-      cases h : g.wide <;> simp [Placed.cells, h, Cell.unmarked]
-  rw [e, e]
-  congr 1
-  unfold place
-  induction a with
-  | nil =>
-    have : c.shown.width = .zero := by simpa [Ch.isMark] using h
-    simp [gather, this]
-  | cons d rest ih => cases h : d.shown.width <;> simp [gather, h, ih]
-
-/-- Dropped marks leave no trace. -/
-theorem mark_dropped (a b : List (Ch σ)) (c : Ch σ) (h : c.isMark) :
-    place false (a ++ c :: b) = place false (a ++ b) := by
-  unfold place
-  rw [gather_congr false a (c :: b) b]
-  have : c.shown.width = .zero := by simpa [Ch.isMark] using h
-  simp [gather, this]
+theorem control_is_blank (c : Char) (wide : Bool) (s : σ) (h : InControlRange c) :
+    cells (place [⟨[c], wide, s⟩]) = [blank s] := by
+  simp [place, Placed.shown, (control_iff _).2 h, cells, Placed.cells, blank]
 
 end Floor

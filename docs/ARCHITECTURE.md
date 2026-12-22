@@ -208,7 +208,7 @@ The source is organized into four subsystems. Each imports only from the ones be
 | **core/** | `buffer.py` | Buffer, BufferView, CellWrite |
 | **core/** | `borders.py` | BorderChars presets, current_borders(), use_borders() |
 | **core/** | `html.py` | render_html(block) → str |
-| **core/** | `_text_width.py` | display_width, char_width, truncate, truncate_ellipsis |
+| **core/** | `_text_width.py` | clusters, display_width, truncate, truncate_ellipsis |
 | **cli/** | `runner.py` | CliRunner, run_cli |
 | **cli/** | `types.py` | OutputMode, Format, CliContext, resolve_mode, detect_context, add_cli_args, parse_* |
 | **cli/** | `app_runner.py` | AppCommand, AppRunner, run_app |

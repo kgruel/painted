@@ -16,7 +16,7 @@ inductive J where
 def hidden (c : Char) : Bool :=
   let n := c.toNat
   n < 0x20 || (0x7f ≤ n && n ≤ 0x9f) || (0x300 ≤ n && n ≤ 0x36f) || (0x200b ≤ n && n ≤ 0x200f) ||
-    (0xfe00 ≤ n && n ≤ 0xfe0f)
+    (0x202a ≤ n && n ≤ 0x202e) ||    (0xfe00 ≤ n && n ≤ 0xfe0f)
 
 def quote (s : String) : String :=
   let hex (n : Nat) : String :=

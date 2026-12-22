@@ -19,26 +19,50 @@ open Floor
 abbrev Style := String
 abbrev Run := String × Style
 
-/-! ## Characters, with the widths a terminal gives them -/
+/-! ## Glyphs, with the widths a terminal gives them -/
 
-def widthOf (c : Char) : Width :=
-  if "日本語한Ａ🎉".toList.contains c then .two
-  else if ['\u0301', '\u200b', '\u200d'].contains c then .zero
-  else .one
+/-- The glyphs of more than one code point that the cases use, and whether each is wide. -/
+def joined : List (String × Bool) := [
+  ("x\u0301", false), ("日\u0301", true), ("ที่", false), ("นี่", false), ("हि", true), ("न्दी", true),
+  ("का", true), ("खा", true), ("🇺🇸", true), ("🇫🇷", true), (" \u0301", false)]
 
-def chars (runs : List Run) : List (Ch Style) :=
-  runs.flatMap fun (text, style) => text.toList.map fun c => ⟨c, widthOf c, style⟩
+/-- Code points that are not shown. An accent is one of them only with nothing before it. -/
+def unseen : List Char := ['\u0301', '\u200b', '\u200d', '\u202e', '\ufe0f', '🏽']
+
+def wide : List Char := "日本語한Ａ🎉👩💻👍".toList
+
+/-- A line's glyphs, each with the style of its first code point, and whether it is wide.
+`none` for a code point that is not shown. -/
+partial def divide : List (Char × Style) → List (Glyph × Style × Option Bool)
+  | [] => []
+  | (c, s) :: rest =>
+    let text := (c, s) :: rest
+    match joined.find? fun (g, _) => g.toList.isPrefixOf (text.map (·.1)) with
+    | some (g, w) => (g.toList, s, some w) :: divide (text.drop g.toList.length)
+    | none => ([c], s, if unseen.contains c then none else some (wide.contains c)) :: divide rest
+
+def divided (runs : List Run) : List (Glyph × Style × Option Bool) :=
+  divide (runs.flatMap fun (text, style) => text.toList.map (·, style))
+
+def glyphs (runs : List Run) : List (Placed Style) :=
+  (divided runs).filterMap fun (g, s, w) => w.map (⟨g, ·, s⟩)
+
+/-- For each code point the columns of the glyph it starts, 0 if it joins the one before,
+or null if it is not shown. -/
+def widths (runs : List Run) : List J :=
+  (divided runs).flatMap fun
+    | (g, _, some w) => .num (if w then 2 else 1) :: List.replicate (g.length - 1) (.num 0)
+    | (g, _, none) => List.replicate g.length .null
 
 /-! ## Rulings -/
 
 def rulings : List Rulings :=
   let bools := [false, true]
-  bools.flatMap fun keepMarks => bools.flatMap fun markerAtEdge => bools.map fun markerWins =>
-    { keepMarks, markerAtEdge, markerWins }
+  bools.flatMap fun markerAtEdge => bools.map fun markerWins => { markerAtEdge, markerWins }
 
 /-! ## To JSON -/
 
-def glyphJ (g : Glyph) : J := .str (String.ofList (g.char :: g.marks))
+def glyphJ (g : Glyph) : J := .str (String.ofList g)
 
 def cellJ : Cell Style → J
   | .one g s | .left g s => .arr [glyphJ g, .str s]
@@ -47,11 +71,17 @@ def cellJ : Cell Style → J
 def rowJ (row : Row Style) : J := .arr (row.map cellJ)
 def bufferJ (buf : Buffer Style) : J := .arr (buf.map rowJ)
 
-def runJ : Run → J
-  | (text, style) => .obj [("text", .str text), ("widths", .arr (text.toList.map fun c =>
-      match widthOf c with | .zero => .num 0 | .one => .num 1 | .two => .num 2)), ("style", .str style)]
+def runsJ' (runs : List Run) : List J :=
+  let rec go : List Run → List J → List J
+    | [], _ => []
+    | (text, style) :: rest, ws =>
+      let n := text.toList.length
+      .obj [("text", .str text), ("widths", .arr (ws.take n)), ("style", .str style)] ::
+        go rest (ws.drop n)
+  go runs (widths runs)
 
-def runsJ (runs : List Run) : J := .arr (runs.map runJ)
+def runsJ (runs : List Run) : J := .arr (runsJ' runs)
+def runJ (run : Run) : J := (runsJ' [run]).headD .null
 def placeJ (y x : Nat) : J := .arr [.num y, .num x]
 
 /-! ## Making a case -/
@@ -63,7 +93,7 @@ def settled (kind name : String) (law : Lean.Name) (input : List (String × J)) 
     Made :=
   match (rulings.map answer).map J.compact |>.eraseDups with
   | [_] => .ok (.obj ([("name", .str name), ("kind", .str kind), ("law", .str (law.replacePrefix `Floor .anonymous).toString)] ++ input ++
-      [("expect", answer (rulings.headD ⟨false, false, false⟩))]))
+      [("expect", answer (rulings.headD ⟨false, false⟩))]))
   | _ => .error s!"{name}: the answer turns on an open question"
 
 structure Question where
@@ -96,10 +126,10 @@ def worn (line : Style) (runs : List Run) : List Run :=
 
 def textCase (make : Maker) (name : String) (runs : List Run) (width : Option Nat)
     (line : Style := "plain") : Made :=
-  let placed (r : Rulings) := place r.keepMarks (chars (worn line runs))
+  let placed := place (glyphs (worn line runs))
   make name
     [("text", runsJ runs), ("width", width.elim .null (.num ·)), ("line", .str line)]
-    fun r => rowJ (width.elim (cells (placed r)) (fit · line (placed r)))
+    fun _ => rowJ (width.elim (cells placed) (fit · line placed))
 
 def text (name : String) (law : Lean.Name) (runs : List Run) (width : Option Nat)
     (line : Style := "plain") : Made :=
@@ -134,6 +164,22 @@ def textCases : List Made := [
     [("a", "bold"), ("日", "reverse"), ("b", "bold")] (some 2),
   text "colors that differ only in the color" ``place_reads [("a", "red"), ("b", "blue")] none,
   text "a linked word" ``place_reads [("see ", "plain"), ("日本", "link"), (".", "plain")] none,
+  text "a mark with no composed form stays on its letter" ``place_reads (plain "fax\u0301!") none,
+  text "a mark on the last character that fits" ``fit_keeps (plain "x\u0301a") (some 1),
+  text "a mark on a wide character" ``cells_whole (plain "日\u0301a") (some 4),
+  text "a mark on a space" ``place_reads (plain "a \u0301b") none,
+  text "a mark that starts a run is on the character before it, in its style" ``place_reads
+    [("x", "bold"), ("\u0301a", "red")] none,
+  text "a mark with nothing before it is not shown" ``place_reads (plain "\u0301a") none,
+  text "Thai: two marks on each letter" ``place_width (plain "ที่นี่") none,
+  text "Hindi: a vowel sign makes its letter wide" ``place_width (plain "हिन्दी") (some 5),
+  text "a wide letter with its vowel sign does not fit in the last column" ``fit_keeps
+    (plain "aका") (some 2),
+  text "two flags" ``place_width (plain "🇺🇸🇫🇷") none,
+  text "a zero width space is not shown" ``place_reads (plain "a\u200bb") none,
+  text "an order of right to left is not shown" ``place_reads (plain "a\u202eb") none,
+  text "joined emoji are shown apart" ``place_width (plain "👩\u200d💻") none,
+  text "an emoji is shown without a variation or a skin tone" ``place_width (plain "a\ufe0f👍🏽") none,
   text "a line's own style fills its padding" ``fit_keeps (plain "ab") (some 4) "red",
   text "a run keeps its own color in a line that has one" ``place_reads
     [("a", "plain"), ("b", "blue"), ("c", "plain")] (some 4) "red",
@@ -144,11 +190,11 @@ def textCases : List Made := [
 
 def ellipsisCase (make : Maker) (name : String) (s marker : String) (width : Nat)
     (style line : Style := "plain") : Made :=
-  let shown (r : Rulings) (runs : List Run) := place r.keepMarks (chars (worn line runs))
+  let shown (runs : List Run) := place (glyphs (worn line runs))
   make name
     [("text", runsJ [(s, style)]), ("width", .num width), ("marker", runJ (marker, "plain")),
       ("line", .str line)]
-    fun r => rowJ (ellipsize r width line (shown r (plain marker)) (shown r [(s, style)]))
+    fun r => rowJ (ellipsize r width line (shown (plain marker)) (shown [(s, style)]))
 
 def ellipsis (name : String) (law : Lean.Name) (s marker : String) (width : Nat)
     (style line : Style := "plain") : Made :=
@@ -176,8 +222,8 @@ def wrapped (by' name : String) (law : Lean.Name) (runs : List Run) (width : Nat
     (line : Style := "plain") : Made :=
   settled "wrap" name law
     [("text", runsJ runs), ("break", .str by'), ("width", .num width), ("line", .str line)]
-    fun r =>
-      let gs := place r.keepMarks (chars (worn line runs))
+    fun _ =>
+      let gs := place (glyphs (worn line runs))
       let rows := if by' = "word" then wrapWords width gs else wrapChars width gs
       bufferJ (rows.map (fit width line))
 
@@ -195,6 +241,8 @@ def wrapCases : List Made := [
   wrapped "character" "characters: a link goes on across a break" ``wrapChars_keeps
     [("a", "plain"), ("b日cd", "link")] 4,
   wrapped "character" "characters: a tab is a space" ``control_is_space (plain "ab\tcd") 4,
+  wrapped "character" "characters: a letter is not parted from its marks" ``wrapChars_keeps
+    (plain "ax\u0301का") 2,
   wrapped "word" "words: empty text is one blank row" ``fit_row (plain "") 3,
   wrapped "word" "words: text that fits is one row, spaces and all" ``wrapWords_broken (plain "ab  cd") 6,
   wrapped "word" "words: a row ends between words, without its spaces" ``wrapWords_broken
@@ -216,6 +264,9 @@ def wrapCases : List Made := [
   wrapped "word" "words: a tab ends a word" ``control_is_space (plain "ab\tcd") 4,
   wrapped "word" "words: a tab at a break is left out with the spaces" ``control_is_space
     (plain "ab \tcd\t\tef") 5,
+  wrapped "word" "words: a mark on a space makes it part of a word" ``wrapWords_unbroken
+    (plain "a b \u0301c") 3,
+  wrapped "word" "words: Hindi" ``wrapWords_fits (plain "का हिन्दी") 4,
   wrapped "word" "words: a word of two styles is one word" ``wrapWords_unbroken
     [("ab c", "blue"), ("de", "plain"), (" f", "blue")] 4 "red",
   wrapped "word" "words: a link goes on across a break" ``wrapWords_broken
@@ -223,7 +274,7 @@ def wrapCases : List Made := [
 
 /-! ## Paint -/
 
-def rowOf (runs : List Run) : Row Style := cells (place false (chars runs))
+def rowOf (runs : List Run) : Row Style := cells (place (glyphs runs))
 
 /-- A buffer from text. Its rows must already be the same width. -/
 def bufferOf (rows : List (List Run)) : Except String (Buffer Style) :=
@@ -240,8 +291,7 @@ def paintCase (make : Maker) (name : String) (before : List (List Run)) (block :
     ([("before", bufferJ old), ("block", .arr (block.map runsJ)), ("line", .str line),
       ("at", .arr [.num y, .num x])] ++ (region.map fun a =>
         ("region", J.arr [.num a.y, .num a.x, .num a.height, .num a.width])).toList)
-    fun r => bufferJ (paint old area
-      (block.map fun runs => cells (place r.keepMarks (chars (worn line runs))))
+    fun _ => bufferJ (paint old area (block.map fun runs => cells (place (glyphs (worn line runs))))
       (area.x + x) (area.y + y))
 
 def painted (name : String) (law : Lean.Name) (before block : List (List Run)) (y x : Int)
@@ -289,6 +339,8 @@ def paintCases : List Made := [
     [[("日", "link")]] 0 (-1),
   painted "half of a linked wide character is left" ``paintRow_beside
     [[("日", "link"), ("..", "plain")]] [plain "x"] 0 1,
+  painted "over the vowel sign of a letter" ``paintRow_beside [plain "काa"] [plain "x"] 0 1,
+  painted "over a letter with marks" ``paintRow_under [plain "x\u0301a"] [plain "b"] 0 0,
   painted "a wide row cut at both edges" ``paintRow_under [plain "...."] [plain "日本語"] 0 (-1),
   painted "a tab covers what was under it" ``control_is_space [plain "....."] [plain "a\tb"] 0 0,
   painted "a tab between two styles" ``control_is_space [plain "......"]
@@ -363,6 +415,10 @@ def diffCases : List Made := [
   diffCase "a wide character moves left by one" ``diff_shows [plain " 日"] [plain "日 "],
   diffCase "a wide character over halves of two others" ``diff_shows [plain "日本"] [plain " 語 "],
   diffCase "a wide character is cleared" ``diff_shows [plain "日"] [plain "  "],
+  diffCase "a mark appears" ``diff_shows [plain "xa"] [plain "x\u0301a"],
+  diffCase "a letter changes under its vowel sign" ``diff_shows [plain "काa"] [plain "खाa"],
+  diffCase "a flag changes" ``diff_shows [plain "🇺🇸a"] [plain "🇫🇷a"],
+  diffCase "a letter after one with marks" ``diff_shows [plain "...."] [plain "x\u0301abc"],
   diffCase "a letter and a blank where a wide character was" ``diff_shows [plain "日"] [plain "x "],
   diffCase "a blank and a letter where a wide character was" ``diff_shows [plain "日"] [plain " x"],
   diffCase "a letter and a blank in the wide character's style" ``diff_shows [[("日", "reverse")]]
@@ -392,7 +448,7 @@ def writeCase (name : String) (law : Lean.Name) (before : List (List Run))
   let old ← bufferOf before
   let columns := (bounds old).width
   let ws : List (Write Style) := writes.flatMap fun (y, x, run) =>
-    (place false (chars [run])).map fun p => ⟨y, x, p⟩
+    (place (glyphs [run])).map fun p => ⟨y, x, p⟩
   let after := run columns (screen old) ws
   settled "terminal" name law
     [("before", bufferJ old), ("writes", .arr (ws.map fun w =>
@@ -417,10 +473,6 @@ def terminalCases : List Made := [
 
 /-! ## What is not settled -/
 
-def marks : Question := ⟨"marks", [
-  ("dropped", fun r => { r with keepMarks := false }),
-  ("kept", fun r => { r with keepMarks := true })]⟩
-
 def spare : Question := ⟨"spare column", [
   ("after the marker", fun r => { r with markerAtEdge := false }),
   ("before the marker", fun r => { r with markerAtEdge := true })]⟩
@@ -430,10 +482,6 @@ def noRoom : Question := ⟨"no room", [
   ("marker", fun r => { r with markerWins := true })]⟩
 
 def questionCases : List Made := [
-  textCase (unsettled marks "text") "a mark with no composed form" (plain "fax\u0301!") none,
-  textCase (unsettled marks "text") "a mark on the last character that fits" (plain "x\u0301a") (some 1),
-  textCase (unsettled marks "text") "a mark on a wide character" (plain "日\u0301a") (some 4),
-  textCase (unsettled marks "text") "a zero width space" (plain "a\u200bb") (some 3),
   ellipsisCase (unsettled spare "ellipsis") "a wide character leaves a spare column" "日本語" "…" 4,
   ellipsisCase (unsettled noRoom "ellipsis") "one column, and a marker one column wide" "abc" "…" 1,
   ellipsisCase (unsettled noRoom "ellipsis") "two columns, and a marker three columns wide" "abcd" "..." 2]

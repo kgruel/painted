@@ -3,19 +3,19 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from unicodedata import normalize
 
 from hypothesis import example, given
 from hypothesis import strategies as st
 
 from painted import Block, Style
 from painted.core import display_width
+from painted.core._text_width import clusters
 from painted.views import TextInputState, text_input
 
 CURSOR = Style(reverse=True)
 
 texts = st.lists(
-    st.sampled_from(["a", "b", " ", "漢", "語", "é", "e\u0301", "\n"]), max_size=8
+    st.sampled_from(["a", "b", " ", "漢", "é", "e\u0301", "\n", "हि", "🇺🇸", "👍🏽"]), max_size=8
 ).map("".join)
 edits = st.one_of(
     st.tuples(st.sampled_from(["insert", "set_text"]), texts),
@@ -29,8 +29,8 @@ edits = st.one_of(
 
 
 def letters(text: str) -> str:
-    """What the cells of ``text`` hold: marks joined to their letter, a blank for a break."""
-    return normalize("NFC", text).replace("\n", " ").replace("\u0301", "")
+    """What the cells of ``text`` hold."""
+    return "".join(char for char, _, _ in clusters(text))
 
 
 def read(block: Block) -> tuple[str, str, str]:
@@ -71,15 +71,17 @@ def test_the_cursor_is_in_the_field_between_what_is_before_and_after_it(
         assert (block.width, block.height) == (width, 1)
         assert text_input(scrolled, width, cursor_style=CURSOR).row(0) == block.row(0)
         left, under, right = read(block)
-        assert len(under) == 1
-        if after.startswith("\u0301"):
+        assert len(clusters(under)) == 1
+        starts = [start for _, _, start in clusters(before + after)]
+        if len(before) not in [*starts, len(before + after)]:
             continue  # inside a character: before or after it, but in the field
         assert letters(before).endswith(left)
         ahead = letters(after)
-        if display_width(ahead[:1]) > width - display_width(left):
+        next_one, columns, _ = (clusters(ahead) or [(" ", 1, 0)])[0]
+        if columns > width - display_width(left):
             assert (under, right) == (" ", "")
         else:
-            assert under == (ahead or " ")[0]
+            assert under == next_one
             assert ahead.startswith((under + right).rstrip())
 
 

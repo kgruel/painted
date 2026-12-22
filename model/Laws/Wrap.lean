@@ -18,7 +18,7 @@ theorem cells_append (a b : List (Placed σ)) : cells (a ++ b) = cells a ++ cell
 /-- A row that fits is shown whole, then blanks. -/
 theorem fit_row (n : Nat) (pad : σ) (row : List (Placed σ)) (h : (cells row).length ≤ n) :
     fit n pad row = cells row ++ List.replicate (n - (cells row).length) (blank pad) := by
-  have := ellipsize_fits ⟨false, false, false⟩ n pad [] row h
+  have := ellipsize_fits ⟨false, false⟩ n pad [] row h
   simpa [ellipsize, h] using this
 
 /-! ## At any character -/

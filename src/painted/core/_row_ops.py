@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from ._text_width import char_width, compose_marks
+from ._text_width import clusters, display_width
 from .cell import Cell, Style
 from .errors import ContractError
 
@@ -16,6 +16,7 @@ from .errors import ContractError
 # computed: then every frame brings new styles, so it starts again when it is full.
 _style_cell_maps: dict[Style, dict[str, Cell]] = {}
 _STYLES_KEPT = 1024
+_CHARS_KEPT = 4096
 
 
 def _cells_in(style: Style) -> dict[str, Cell]:
@@ -32,7 +33,9 @@ def cell_of(char: str, style: Style) -> Cell:
     cells = _cells_in(style)
     cell = cells.get(char)
     if cell is None:
-        cell = cells[char] = Cell(char, style)
+        cell = Cell(char, style)
+        if len(cells) < _CHARS_KEPT:
+            cells[char] = cell
     return cell
 
 
@@ -49,10 +52,8 @@ def ascii_cells(text: str, style: Style) -> list[Cell]:
 
 
 def cells_from_text(text: str, style: Style, *, max_width: int | None = None) -> list[Cell]:
-    """One line of text as cells, no more than ``max_width`` of them.
-
-    A combining mark is composed into its base; one with no composed form is dropped, as is
-    every other zero-width character. A wide character that does not fit ends the row.
+    """One line of text as cells, no more than ``max_width`` of them: one for each cluster,
+    and a right half for each wide one. A wide one that does not fit ends the row.
     """
     if text.isascii():
         return ascii_cells(text if max_width is None else text[: max(max_width, 0)], style)
@@ -60,14 +61,11 @@ def cells_from_text(text: str, style: Style, *, max_width: int | None = None) ->
     seen = _cells_in(style)
     room = len(text) * 2 if max_width is None else max_width
     cells: list[Cell] = []
-    for ch in compose_marks(text):
-        width = char_width(ch)
-        if width == 0:
-            continue
+    for cluster, width, _ in clusters(text):
         room -= width
         if room < 0:
             break
-        cells.append(seen.get(ch) or cell_of(ch, style))
+        cells.append(seen.get(cluster) or cell_of(cluster, style))
         if width == 2:
             cells.append(seen.get("") or cell_of("", style))
     return cells
@@ -78,7 +76,7 @@ def char_cells(char: str, style: Style) -> list[Cell]:
     cell = cell_of(char, style)
     if not char:
         raise ContractError("the right half of a wide character can't be put down by itself")
-    return [cell, cell_of("", style)] if char_width(char) == 2 else [cell]
+    return [cell, cell_of("", style)] if display_width(cell.char) == 2 else [cell]
 
 
 def tiled(char: str, columns: int, style: Style) -> list[Cell]:
@@ -135,7 +133,7 @@ def check_row(row: Sequence[Cell], refs: Sequence[str | None] | None = None) -> 
             left = None
         elif left is not None:
             raise _half(x - 1, left)
-        elif char_width(cell.char) == 2:
+        elif display_width(cell.char) == 2:
             left = cell
     if left is not None:
         raise _half(len(row) - 1, left)
@@ -160,7 +158,7 @@ def paired(
     for x, cell in enumerate(cells):
         if cell.char == "":
             continue  # settled with the character before it
-        if char_width(cell.char) == 2:
+        if display_width(cell.char) == 2:
             if x + 1 < len(cells) and cells[x + 1].char in ("", " "):
                 cells[x + 1] = cell_of("", cell.style)
                 if lane is not None:

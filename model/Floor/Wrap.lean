@@ -31,7 +31,7 @@ def fill (n : Nat) : Nat → List (Placed σ) → List (List (Placed σ))
 def wrapChars (n : Nat) (gs : List (Placed σ)) : List (List (Placed σ)) :=
   fill n n (fitting n gs)
 
-def Placed.isSpace (g : Placed σ) : Bool := g.glyph.char = ' '
+def Placed.isSpace (g : Placed σ) : Bool := g.glyph = [' ']
 
 /-- A line as its words, each with the spaces before it. Spaces at the end are left out. -/
 def words : List (Placed σ) → List (List (Placed σ) × List (Placed σ))

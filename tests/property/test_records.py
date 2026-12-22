@@ -85,7 +85,7 @@ def squeezed(text: str) -> str:
 
 
 def cells_of(text: str) -> str:
-    return squeezed(row_text(Block.text(" ".join(text.splitlines()), Style()), 0))
+    return squeezed("".join(lines(Block.text("\n".join(text.splitlines()), Style()))))
 
 
 @given(

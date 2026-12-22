@@ -321,16 +321,13 @@ def len_guardrail(tree: Tree) -> Report:
             "painted.views.components._data_explorer",
         ],
         allow=Allow(
-            pin=10,
+            pin=5,
             entries={
-                "painted.core.block::_take_runs_prefix[len(text)]": Exempt(_CURSOR, count=2),
-                "painted.core.block::_rest_runs[len(text)]": Exempt(_CURSOR),
                 f"{_TEXT_INPUT}.insert[len(ch)]": Exempt(_CURSOR),
                 f"{_TEXT_INPUT}.delete_forward[len(self.text)]": Exempt(_CURSOR),
                 f"{_TEXT_INPUT}.move_right[len(self.text)]": Exempt(_CURSOR),
                 f"{_TEXT_INPUT}.move_end[len(self.text)]": Exempt(_CURSOR),
                 f"{_TEXT_INPUT}.set_text[len(text)]": Exempt(_CURSOR),
-                f"{_TEXT_INPUT}._ensure_visible[len(text)]": Exempt(_CURSOR, count=2),
             },
         ),
         fix="measure with painted.core._text_width",
@@ -354,8 +351,8 @@ _RENDERS = [
 ]
 _WRITER = "painted.core.writer"  # the one module of the renderer that meets the terminal
 _PURE = """
-    __future__ collections contextlib contextvars dataclasses enum hashlib html importlib math
-    os.path.basename re sys.maxsize types typing unicodedata urllib.parse warnings wcwidth
+    __future__ bisect collections contextlib contextvars dataclasses enum functools hashlib html
+    importlib itertools math os.path.basename re sys.maxsize types typing unicodedata urllib.parse warnings wcwidth
     painted.mouse
 """.split()
 _LOOKS_INTO_PYTHON = Allow(

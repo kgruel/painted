@@ -22,7 +22,8 @@ from __future__ import annotations
 
 from typing import Any, TextIO
 
-from ..core.cell import Style, scrub_control
+from ..core._text_width import shown
+from ..core.cell import Style
 from ..core.span import Span
 from ..core.writer import Writer
 from ..icon_set import current_icons
@@ -102,22 +103,21 @@ def _read_line(stdin: TextIO, stderr: TextIO) -> str:
 def _render(spans: tuple[Span, ...], writer: Writer | None) -> str:
     """Spans to a plain or SGR-styled string, no trailing newline.
 
-    Every span's text is scrubbed of C0/C1 control characters through the same
-    :func:`scrub_control` a ``Cell`` applies (§8, the 0.4.0 hardening). This
-    writer emits ``Span.text`` straight to stderr — it never builds ``Cell``s —
-    so a hostile declaration string (``Confirm("go", "Go?\\x1b[2J")``) would
-    otherwise issue raw escapes; the CELL rung is already covered because it
-    composes Blocks, whose cells neutralize on construction.
+    The text is what cells would show (``shown``): a control character is a
+    space, and marks that reverse text are left out. This writer emits text
+    straight to stderr — it never builds ``Cell``s — so a hostile declaration
+    string (``Confirm("go", "Go?\\x1b[2J")``) would otherwise issue raw escapes.
     """
+    texts = shown([span.text for span in spans])
     if writer is None:
-        return "".join(scrub_control(s.text) for s in spans)
+        return "".join(texts)
     palette = current_palette()
     out: list[str] = []
-    for span in spans:
+    for span, text in zip(spans, texts, strict=True):
         sgr = writer.apply_style(palette.resolve_style(span.style))
         if sgr:
             out.append(sgr)
-        out.append(scrub_control(span.text))
+        out.append(text)
         if sgr:
             out.append(writer.reset_style())
     return "".join(out)

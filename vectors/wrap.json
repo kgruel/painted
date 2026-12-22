@@ -113,6 +113,16 @@
     ]
   },
   {
+    "name": "characters: a letter is not parted from its marks",
+    "kind": "wrap",
+    "law": "wrapChars_keeps",
+    "text": [{"text": "ax\u0301का", "widths": [1, 1, 0, 2, 0], "style": "plain"}],
+    "break": "character",
+    "width": 2,
+    "line": "plain",
+    "expect": [[["a", "plain"], ["x\u0301", "plain"]], [["का", "plain"], ["", "plain"]]]
+  },
+  {
     "name": "words: empty text is one blank row",
     "kind": "wrap",
     "law": "fit_row",
@@ -289,6 +299,32 @@
       [["a", "plain"], ["b", "plain"], [" ", "plain"], [" ", "plain"], [" ", "plain"]],
       [["c", "plain"], ["d", "plain"], [" ", "plain"], [" ", "plain"], [" ", "plain"]],
       [["e", "plain"], ["f", "plain"], [" ", "plain"], [" ", "plain"], [" ", "plain"]]
+    ]
+  },
+  {
+    "name": "words: a mark on a space makes it part of a word",
+    "kind": "wrap",
+    "law": "wrapWords_unbroken",
+    "text": [{"text": "a b \u0301c", "widths": [1, 1, 1, 1, 0, 1], "style": "plain"}],
+    "break": "word",
+    "width": 3,
+    "line": "plain",
+    "expect": [
+      [["a", "plain"], [" ", "plain"], [" ", "plain"]],
+      [["b", "plain"], [" \u0301", "plain"], ["c", "plain"]]
+    ]
+  },
+  {
+    "name": "words: Hindi",
+    "kind": "wrap",
+    "law": "wrapWords_fits",
+    "text": [{"text": "का हिन्दी", "widths": [2, 0, 1, 2, 0, 2, 0, 0, 0], "style": "plain"}],
+    "break": "word",
+    "width": 4,
+    "line": "plain",
+    "expect": [
+      [["का", "plain"], ["", "plain"], [" ", "plain"], [" ", "plain"]],
+      [["हि", "plain"], ["", "plain"], ["न्दी", "plain"], ["", "plain"]]
     ]
   },
   {

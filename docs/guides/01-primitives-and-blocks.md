@@ -70,20 +70,16 @@ class Style:
 
 ## Cell
 
-`Cell` is the atom: one character + one style. Most code manipulates `Block`s rather than individual cells.
+`Cell` is the atom: one character + one style. A character is all that is shown together, such as a letter with its accents or a flag, and a wide one takes two cells. Most code manipulates `Block`s rather than individual cells.
 
 <!-- docgen:begin py:painted.cell:Cell#definition -->
 ```python
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Cell:
-    """Atomic display unit: a single character with style."""
+    """One column of the screen: a character and its style."""
 
-    char: str
+    char: str  # "" for the right half of a wide character
     style: Style
-
-    def __post_init__(self):
-        if len(self.char) != 1:
-            raise ValueError(f"Cell char must be a single character, got {self.char!r}")
 ```
 <!-- docgen:end -->
 

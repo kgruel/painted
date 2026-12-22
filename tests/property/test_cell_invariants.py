@@ -11,6 +11,7 @@ from hypothesis import strategies as st
 
 from painted import Block, Cell, Style, Wrap
 from painted.core import ContractError, display_width
+from painted.core._text_width import clusters
 
 from tests.property.strategies import any_styles
 
@@ -23,14 +24,16 @@ def test_a_control_character_becomes_a_space_and_nothing_else_changes(
 ) -> None:
     for ch in LOW + char:
         expected = " " if unicodedata.category(ch) == "Cc" else ch
-        if display_width(ch):
+        if expected == " " or display_width(ch):
             assert (Cell(ch, style).char, Cell(ch, style).style) == (expected, style)
 
 
-@given(text=st.text(max_size=3) | st.sampled_from(["\u0301", "\u200b"]))
+@given(text=st.text(max_size=3) | st.sampled_from(["\u0301", "\u200b", "e\u0301", "🇺🇸", "👍🏽"]))
 def test_a_cell_holds_one_character_that_takes_a_column_or_a_right_half(text: str) -> None:
-    if text == "" or (len(text) == 1 and display_width(text)):
-        Cell(text, Style())
+    characters = [char for char, _, _ in clusters(text)] or [text]
+    if characters == [""] or (len(characters) == 1 and display_width(text)):
+        assert Cell(text, Style()).char == characters[0]
+        assert Cell(characters[0], Style()) == Cell(text, Style())
     else:
         with pytest.raises(ContractError, match="single character"):
             Cell(text, Style())

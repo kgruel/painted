@@ -171,11 +171,9 @@ caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
-            cursor_x = w.x + char_width(w.cell.char)
-'''
+display_width(w.cell.char) if sure else -1'''
 new = '''
-            cursor_x = w.x + 1
-'''
+1 if sure else -1'''
 
 [[fault]]
 id = "C6"
@@ -216,26 +214,28 @@ new = '''
 [[fault]]
 id = "C9"
 promise = "wide chars"
-what = "index_for_col lets a wide char straddle the column"
+what = "a cut lets a wide character straddle the column"
 caught_by = ["tests/property/test_text.py::test_measuring_finds_the_longest_start_that_fits"]
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-        if used + w > col:'''
+        max_width -= columns
+'''
 new = '''
-        if used + 1 > col:'''
+        max_width -= 1
+'''
 
 [[fault]]
 id = "C10"
 promise = "wide chars"
-what = "Line.truncate counts characters, not columns"
+what = "a cut line loses the style of the spans it cuts"
 caught_by = ["tests/property/test_text.py::test_a_cut_line_is_its_longest_start_that_fits"]
 [[fault.edits]]
 file = "core/span.py"
 old = '''
-                    cw = char_width(ch)'''
+replace(span, text=text)'''
 new = '''
-                    cw = 1'''
+Span(text)'''
 
 [[fault]]
 id = "F1"
@@ -1885,20 +1885,6 @@ old = "(0, 95, 135, 175, 215, 255)"
 new = "(0, 51, 102, 153, 204, 255)"
 
 [[fault]]
-id = "X1"
-promise = "private-helper behaviour"
-what = "CHAR wrap emits a phantom row for combining-only takes"
-caught_by = ["tests/property/test_text.py::test_char_wrap_fills_each_row_before_the_next"]
-[[fault.edits]]
-file = "core/block.py"
-old = '''
-        if not cells:
-            # A combining'''
-new = '''
-        if False:
-            # A combining'''
-
-[[fault]]
 id = "X2"
 promise = "private-helper behaviour"
 what = "take cursor loses the ref on a split run"
@@ -1918,9 +1904,9 @@ caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_o
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-        rest.append((text[pos:] if pos else text, style, ref))'''
+for char, _, _ in _divided(text)[pos:]'''
 new = '''
-        rest.append((text, style, ref))'''
+for char, _, _ in _divided(text)'''
 
 [[fault]]
 id = "X4"
@@ -2026,9 +2012,9 @@ caught_by = ["tests/property/test_text_input.py::test_the_cursor_is_in_the_field
 [[fault.edits]]
 file = "views/components/_text_input.py"
 old = '''
-        while display_width(text[offset_idx:cursor_idx]) >= width:'''
+first, room = cursor, width - 1'''
 new = '''
-        while display_width(text[offset_idx:cursor_idx]) > width:'''
+first, room = cursor, width'''
 
 [[fault]]
 id = "X13"
@@ -2620,13 +2606,16 @@ resolve_ref(ref)'''
 id = "C12"
 promise = "wide chars"
 what = "text loses an accent typed apart"
-caught_by = ["tests/property/test_buffer.py::test_an_accent_typed_apart_is_kept_and_takes_no_column"]
+caught_by = ["tests/property/test_clusters.py::test_what_text_is_divided_into"]
 [[fault.edits]]
-file = "core/_row_ops.py"
+file = "core/_text_width.py"
 old = '''
-    for ch in compose_marks(text):'''
+            columns = _columns(cluster)
+        for part'''
 new = '''
-    for ch in text:'''
+            columns = _columns(cluster)
+        cluster = cluster[0]
+        for part'''
 
 [[fault]]
 id = "N22"
@@ -2683,7 +2672,6 @@ new = '''
 
         return 0'''
 
-
 [[fault]]
 id = "P17"
 promise = "prompts"
@@ -2721,18 +2709,6 @@ old = '''
         if (line or not lines) and line_w + sp_w + word_w <= width:'''
 new = '''
         if (line or not lines) and line_w + sp_w + word_w < width:'''
-
-[[fault]]
-id = "W13"
-promise = "exact width"
-what = "a zero-width character alone between spaces takes a row to itself"
-caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
-[[fault.edits]]
-file = "core/block.py"
-old = '''
-        if not word_w:'''
-new = '''
-        if is_sp:'''
 
 [[fault]]
 id = "F8"
@@ -2939,9 +2915,9 @@ caught_by = ["tests/integration/test_vectors.py::test_vector"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
-            if w.x != cursor_x or w.y != cursor_y:'''
+w.x != cursor_x or w.y != cursor_y or not'''
 new = '''
-            if w.x != cursor_x:'''
+w.x != cursor_x or not'''
 
 [[fault]]
 id = "W17"
@@ -2977,25 +2953,21 @@ caught_by = ["tests/property/test_text_input.py::test_the_cursor_is_in_the_field
 [[fault.edits]]
 file = "views/components/_text_input.py"
 old = '''
-        offset_idx = min(offset_idx, cursor_idx)
-'''
+min(bisect_left(starts, state.scroll_offset), cursor)'''
 new = '''
-        pass
-'''
+bisect_left(starts, state.scroll_offset)'''
 
 [[fault]]
 id = "V3"
 promise = "selection in view"
-what = "the cursor inside a combined character is not drawn"
+what = "the cursor inside a character is not drawn"
 caught_by = ["tests/property/test_text_input.py::test_the_cursor_is_in_the_field_between_what_is_before_and_after_it"]
 [[fault.edits]]
 file = "views/components/_text_input.py"
 old = '''
-focused and len(cells) == cursor_col
-'''
+cursor = bisect_left(starts, state.cursor)'''
 new = '''
-focused and len(cells) == cursor_col - 1
-'''
+cursor = starts.index(state.cursor) if state.cursor in starts else -1'''
 
 [[fault]]
 id = "V4"
@@ -3427,14 +3399,14 @@ pairs = [(row, lane) for'''
 [[fault]]
 id = "G11"
 promise = "whole characters"
-what = "a cell may hold a character that takes no column"
+what = "a cell may hold two characters, or none"
 caught_by = ["tests/property/test_cell_invariants.py::test_a_cell_holds_one_character_that_takes_a_column_or_a_right_half"]
 [[fault.edits]]
 file = "core/cell.py"
 old = '''
-        if len(self.char) > 1 or (self.char and char_width(self.char) == 0):'''
+        if len(found) != 1:'''
 new = '''
-        if len(self.char) > 1:'''
+        if not found:'''
 
 [[fault]]
 id = "G12"
@@ -3442,11 +3414,11 @@ promise = "control characters"
 what = "DEL and the C1 controls get into a cell"
 caught_by = ["tests/property/test_cell_invariants.py::test_a_control_character_becomes_a_space_and_nothing_else_changes"]
 [[fault.edits]]
-file = "core/cell.py"
+file = "core/_text_width.py"
 old = '''
-< 0x20 or 0x7F <= o <= 0x9F else'''
+ch < " " or "\x7f" <= ch <= "\x9f"'''
 new = '''
-< 0x20 else'''
+ch < " "'''
 
 [[fault]]
 id = "G13"
@@ -3454,11 +3426,11 @@ promise = "control characters"
 what = "the last C1 control gets into a cell"
 caught_by = ["tests/property/test_cell_invariants.py::test_a_control_character_becomes_a_space_and_nothing_else_changes"]
 [[fault.edits]]
-file = "core/cell.py"
+file = "core/_text_width.py"
 old = '''
-0x7F <= o <= 0x9F else'''
+"\x7f" <= ch <= "\x9f"'''
 new = '''
-0x7F <= o < 0x9F else'''
+"\x7f" <= ch < "\x9f"'''
 
 [[fault]]
 id = "G14"
@@ -3466,11 +3438,11 @@ promise = "control characters"
 what = "a tab gets into a cell"
 caught_by = ["tests/property/test_cell_invariants.py::test_a_control_character_becomes_a_space_and_nothing_else_changes"]
 [[fault.edits]]
-file = "core/cell.py"
+file = "core/_text_width.py"
 old = '''
-(o := ord(c)) < 0x20 or'''
+return ch < " " or'''
 new = '''
-(o := ord(c)) < 0x20 and o != 9 or'''
+return ch < " " and ch != "\t" or'''
 
 [[fault]]
 id = "L22"
@@ -3504,7 +3476,7 @@ new = '''
 id = "W19"
 promise = "control characters"
 what = "a tab does not end a word"
-caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+caught_by = ["tests/integration/test_vectors.py::test_vector"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -3637,6 +3609,178 @@ caught_by = ["tests/property/test_text_input.py::test_a_field_with_no_columns_sh
 [[fault.edits]]
 file = "views/components/_text_input.py"
 old = '''
-len(cells) == cursor_col < width:'''
+i == cursor and len(cells) < width:'''
 new = '''
-len(cells) == cursor_col:'''
+i == cursor:'''
+
+[[fault]]
+id = "K1"
+promise = "characters"
+what = "the writer trusts the cursor after a character of several code points"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+sure = len(w.cell.char) == 1 and stands_alone(w.cell.char)'''
+new = '''
+sure = True'''
+
+[[fault]]
+id = "K2"
+promise = "characters"
+what = "the writer draws a character right after one it can join"
+caught_by = ["tests/property/test_screen.py::test_what_joins_its_neighbors_is_placed_by_itself"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+ or not stands_alone(w.cell.char[0]):'''
+new = '''
+:'''
+
+[[fault]]
+id = "K3"
+promise = "characters"
+what = "a character wider than two columns is kept whole"
+caught_by = ["tests/property/test_clusters.py::test_characters_are_the_text_without_what_is_never_shown"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+(cluster,) if columns <= 2 else _apart(cluster)'''
+new = '''
+(cluster,)'''
+
+[[fault]]
+id = "K4"
+promise = "characters"
+what = "a cluster with no column is lost, not joined to the one before"
+caught_by = ["tests/property/test_clusters.py::test_characters_are_the_text_without_what_is_never_shown"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+        if not columns and out:'''
+new = '''
+        if False:'''
+
+[[fault]]
+id = "K5"
+promise = "characters"
+what = "a skin tone is shown"
+caught_by = ["tests/property/test_clusters.py::test_what_text_is_divided_into"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+ or 0x1F3FB <= code <= 0x1F3FF:'''
+new = '''
+:'''
+
+[[fault]]
+id = "K6"
+promise = "characters"
+what = "a variation selector is shown"
+caught_by = ["tests/property/test_clusters.py::test_characters_are_the_text_without_what_is_never_shown"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+0xFE00 <= code <= 0xFE0F or '''
+new = '''
+'''
+
+[[fault]]
+id = "K7"
+promise = "characters"
+what = "an order to reverse the text is shown"
+caught_by = ["tests/property/test_clusters.py::test_what_text_is_divided_into"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+category(ch) in ("Cf", "Zl", "Zp", "Cs")'''
+new = '''
+category(ch) in ("Zl", "Zp", "Cs")'''
+
+[[fault]]
+id = "K8"
+promise = "characters"
+what = "format characters that take a column are left out"
+caught_by = ["tests/property/test_clusters.py::test_characters_are_the_text_without_what_is_never_shown"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+"Cs") and wcwidth(ch) <= 0'''
+new = '''
+"Cs")'''
+
+[[fault]]
+id = "K9"
+promise = "characters"
+what = "an accent that starts a span is dropped"
+caught_by = ["tests/property/test_text.py::test_a_cut_line_is_its_longest_start_that_fits"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+    if len(runs) < 2 or all([text.isascii() for text, _, _ in runs]):
+        return runs
+'''
+new = '''
+    return runs
+'''
+
+[[fault]]
+id = "K10"
+promise = "characters"
+what = "a space with a mark on it is taken for a place to break"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+key=" ".__eq__'''
+new = '''
+key=lambda char: char[0] == " "'''
+
+[[fault]]
+id = "K11"
+promise = "characters"
+what = "a mark is not composed into its letter"
+caught_by = ["tests/property/test_clusters.py::test_what_text_is_divided_into"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+len(composed := normalize("NFC", part)) < whole'''
+new = '''
+len(composed := normalize("NFD", part)) < whole'''
+
+[[fault]]
+id = "K12"
+promise = "characters"
+what = "what a character is made of is split over two spans"
+caught_by = ["tests/property/test_clusters.py::test_a_character_is_whole_in_the_text_it_starts_in"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+        while start >= ends[at]:'''
+new = '''
+        while start > ends[at]:'''
+
+[[fault]]
+id = "K13"
+promise = "cost"
+what = "every cluster ever drawn is kept"
+caught_by = ["tests/property/test_buffer.py::test_characters_made_of_marks_are_not_all_kept"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+        if len(cells) < _CHARS_KEPT:
+            cells[char] = cell'''
+new = '''
+        cells[char] = cell'''
+
+[[fault]]
+id = "K14"
+promise = "control characters"
+what = "a prompt prints an order to reverse the text"
+caught_by = ["tests/integration/test_prompt_answers.py::test_a_prompt_prints_what_cells_would_show"]
+[[fault.edits]]
+file = "cli/_prompt_line.py"
+old = '''
+    texts = shown([span.text for span in spans])'''
+new = '''
+    texts = [span.text for span in spans]'''

@@ -135,8 +135,8 @@ Both encode the precedent *state the contract → encode it as a law → guard i
 a guarantee live only in prose.
 
 **Property strategies** (`tests/property/strategies.py`, `conftest.py`). The alphabet is
-heavily non-ASCII on purpose (wide chars, combining marks) — the teeth are 2-cell
-expansion and zero-width dropping, not re-testing wcwidth. The `painted` Hypothesis profile
+heavily non-ASCII on purpose (wide chars, marks, vowel signs, flags) — the teeth are 2-cell
+expansion and characters of several code points, not re-testing wcwidth. The `painted` Hypothesis profile
 is `derandomize=True` and `deadline=None` (the same suite runs under coverage, which trips
 per-example deadlines); `HYPOTHESIS_PROFILE=thorough` deepens the sweep.
 

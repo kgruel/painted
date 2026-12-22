@@ -8,9 +8,9 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from painted import Cell, Style
+from painted import Block, Cell, Style
 from painted.core import Buffer, BufferView, ContractError, display_width
-from painted.core._row_ops import _STYLES_KEPT, _style_cell_maps
+from painted.core._row_ops import _CHARS_KEPT, _STYLES_KEPT, _style_cell_maps
 
 Held = tuple[Cell, str | None]
 Place = tuple[int, int]
@@ -225,6 +225,15 @@ def test_styles_that_never_come_back_are_not_kept() -> None:
     for shade in range(3 * _STYLES_KEPT):
         buffer.put(0, 0, "x", Style(fg=f"#{shade:06x}"))
     assert len(_style_cell_maps) <= _STYLES_KEPT
+
+
+def test_characters_made_of_marks_are_not_all_kept() -> None:
+    marks, style = range(0x300, 0x34E), Style(fg="#0a0b0c")
+    shown = set()
+    for one in marks:
+        text = "".join(f"a{chr(one)}{chr(two)}" for two in marks)
+        shown |= {cell.char for cell in Block.text(text, style).row(0)}
+    assert len(_style_cell_maps[style]) <= _CHARS_KEPT < len(shown)
 
 
 def test_an_accent_typed_apart_is_kept_and_takes_no_column() -> None:

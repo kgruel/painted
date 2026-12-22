@@ -1,50 +1,5 @@
 [
   {
-    "name": "a mark with no composed form",
-    "kind": "text",
-    "question": "marks",
-    "text": [{"text": "fax\u0301!", "widths": [1, 1, 1, 0, 1], "style": "plain"}],
-    "width": null,
-    "line": "plain",
-    "answers": {
-      "dropped": [["f", "plain"], ["a", "plain"], ["x", "plain"], ["!", "plain"]],
-      "kept": [["f", "plain"], ["a", "plain"], ["x\u0301", "plain"], ["!", "plain"]]
-    }
-  },
-  {
-    "name": "a mark on the last character that fits",
-    "kind": "text",
-    "question": "marks",
-    "text": [{"text": "x\u0301a", "widths": [1, 0, 1], "style": "plain"}],
-    "width": 1,
-    "line": "plain",
-    "answers": {"dropped": [["x", "plain"]], "kept": [["x\u0301", "plain"]]}
-  },
-  {
-    "name": "a mark on a wide character",
-    "kind": "text",
-    "question": "marks",
-    "text": [{"text": "日\u0301a", "widths": [2, 0, 1], "style": "plain"}],
-    "width": 4,
-    "line": "plain",
-    "answers": {
-      "dropped": [["日", "plain"], ["", "plain"], ["a", "plain"], [" ", "plain"]],
-      "kept": [["日\u0301", "plain"], ["", "plain"], ["a", "plain"], [" ", "plain"]]
-    }
-  },
-  {
-    "name": "a zero width space",
-    "kind": "text",
-    "question": "marks",
-    "text": [{"text": "a\u200bb", "widths": [1, 0, 1], "style": "plain"}],
-    "width": 3,
-    "line": "plain",
-    "answers": {
-      "dropped": [["a", "plain"], ["b", "plain"], [" ", "plain"]],
-      "kept": [["a\u200b", "plain"], ["b", "plain"], [" ", "plain"]]
-    }
-  },
-  {
     "name": "a wide character leaves a spare column",
     "kind": "ellipsis",
     "question": "spare column",

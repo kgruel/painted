@@ -43,6 +43,8 @@ breaking changes.
   character with a `ContractError` that says so. `Block.row` and `Buffer.get` show it, so
   the characters of a row, joined, are its text. `Buffer.put` refuses `""`: to copy cells
   one by one, skip it, since `put` writes both halves. Older pickles still load.
+- **Breaking: `Cell.char` can be several code points**, such as `"🇺🇸"` or `"ที่"`, so
+  `ord(cell.char)` can fail. It is always one character as the reader sees it.
 - **Breaking: `border` refuses a glyph that is not one column wide**, and a `Cell` a
   character that takes no column. Both drew boxes and rows that did not line up.
 - **Painting past an edge, filling and printing are faster.** A 100×40 block painted partly
@@ -94,9 +96,10 @@ breaking changes.
 - **`--json` writes dataclasses as objects wherever they sit.** A list of rows came out
   as a list of repr strings, exit 0. Data JSON cannot encode, such as a tuple used as a
   dict key, now gives the `{"error": …}` object on stderr and exit 1, not a traceback.
-- **Accents typed as separate marks are kept.** `e` followed by a combining acute, as
-  macOS writes filenames, rendered as a bare `e`, and Korean text in that form lost its
-  vowels. A mark with no composed form is still dropped.
+- **Accents, vowel signs and flags are shown.** Thai, Hindi and Hebrew lost their vowels and
+  marks (`ที่นี่` printed `ทน`), a flag took four columns, and `é` as macOS writes it in file
+  names came out as `e`. A cell now holds one whole character, measured by wcwidth, which has
+  to be 0.8.4 or later. Skin tones and variation selectors are never shown.
 - **One missing metric no longer takes down a live view.** NaN and infinity raised in
   `chart_lens`, `sparkline` and `cost_meter`; they now show as a gap and leave the scale
   to the other values, as does a dict entry that is not a number, which used to be left

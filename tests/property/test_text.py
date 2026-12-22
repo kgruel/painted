@@ -1,7 +1,6 @@
 """Text becomes rows of cells: what is kept, where it is cut, and what rides along.
 
-A mark with no composed form may be kept or dropped (``vectors/questions.json``), so
-characters are compared without their marks.
+What a character is, with its marks, is `clusters`' to say, and has its own properties.
 """
 
 from __future__ import annotations
@@ -15,7 +14,7 @@ from hypothesis import strategies as st
 
 from painted import Block, IconSet, Line, Span, Style, Wrap, border, use_icons
 from painted.core import Buffer, display_width
-from painted.core._text_width import index_for_col, take_prefix, truncate_ellipsis
+from painted.core._text_width import clusters, fits_to, truncate, truncate_ellipsis
 from painted.views import (
     Column,
     EllipsisSide,
@@ -41,16 +40,11 @@ ZWJ = "\U0001f469\u200d\U0001f4bb"
 
 
 def source(line: Line) -> list[CellSeen]:
-    """The characters a line declares, each with the style and ref of its span."""
+    """The characters a line declares, each with the style and ref of the span it starts in."""
+    owner = [span for span in line.spans for _ in span.text]
     return [
-        (
-            " " if unicodedata.category(ch) == "Cc" else unicodedata.normalize("NFD", ch)[0],
-            line.style.merge(span.style),
-            span.ref,
-        )
-        for span in line.spans
-        for ch in span.text
-        if display_width(ch)
+        (char, line.style.merge(owner[at].style), owner[at].ref)
+        for char, _, at in clusters("".join(span.text for span in line.spans))
     ]
 
 
@@ -58,7 +52,7 @@ def shown(row: list[CellSeen]) -> list[CellSeen]:
     """The characters a row shows. After a wide one comes its right half, just like it."""
     out, cells = [], iter(row)
     for char, style, ref in cells:
-        out.append((unicodedata.normalize("NFD", char)[0], style, ref))
+        out.append((char, style, ref))
         if display_width(char) == 2:
             assert next(cells, None) == ("", style, ref)
     return out
@@ -219,19 +213,20 @@ def test_a_column_pads_each_row_in_its_own_style(
 
 @given(text=text_st(max_size=12), width=st.integers(-1, 12), marker=st.sampled_from(["…", "..."]))
 def test_measuring_finds_the_longest_start_that_fits(text: str, width: int, marker: str) -> None:
-    starts = [text[:n] for n in range(len(text) + 1)]
+    starts = [text[:at] for at in [*(at for _, _, at in clusters(text)), len(text)]]
 
     def longest(columns: int) -> str:
-        return max((s for s in starts if display_width(s) <= columns), key=len) if width > 0 else ""
+        return max((s for s in starts if display_width(s) <= max(columns, 0)), key=len)
 
-    assert take_prefix(text, width) == (longest(width), len(longest(width)))
-    assert index_for_col(text, width) == len(longest(width))
+    assert text[: fits_to(text, width)] == truncate(text, width) == longest(width)
     if width <= 0 or display_width(text) <= width:
-        assert truncate_ellipsis(text, width, ellipsis=marker) == longest(width)
+        assert truncate_ellipsis(text, width, ellipsis=marker) == (
+            longest(width) if width > 0 else ""
+        )
     elif width > len(marker):
         short = truncate_ellipsis(text, width, ellipsis=marker)
         assert short == longest(width - len(marker)) + marker
-    assert truncate_ellipsis(text, width, ellipsis="") == longest(width)
+    assert truncate_ellipsis(text, width, ellipsis="") == (longest(width) if width > 0 else "")
 
 
 @given(text=st.text(alphabet="a\u212b\u0958\uf900", max_size=5), marked=st.booleans())

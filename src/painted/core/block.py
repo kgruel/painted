@@ -6,6 +6,8 @@ import re
 import warnings
 from collections.abc import Sequence
 from enum import Enum
+from functools import lru_cache
+from itertools import groupby
 from typing import cast
 
 from ._row_ops import (
@@ -16,7 +18,7 @@ from ._row_ops import (
     pad_row,
     paired,
 )
-from ._text_width import char_width, display_width
+from ._text_width import clusters, display_width, is_plain, shown
 from .buffer import Buffer, BufferView
 from .cell import Cell, Style
 from .errors import ContractError
@@ -328,6 +330,15 @@ class Block:
 _StyledRuns = list[tuple[str, Style, str | None]]
 
 
+def _as_shown(runs: _StyledRuns) -> _StyledRuns:
+    """The runs with each character whole in the one it starts in: an accent that starts a
+    run goes to the letter before it, and takes its style and ref."""
+    if len(runs) < 2 or all([text.isascii() for text, _, _ in runs]):
+        return runs
+    texts = shown([text for text, _, _ in runs])
+    return [(text, style, ref) for text, (_, style, ref) in zip(texts, runs, strict=True)]
+
+
 def _runs_width(runs: _StyledRuns) -> int:
     """Display width of a styled-run stream — `display_width` is cell-accurate
     (it predicts exactly the cells `cells_from_text` produces)."""
@@ -372,6 +383,12 @@ def _pad_refs(refs: list[str | None], width: int) -> list[str | None]:
     return refs
 
 
+@lru_cache(maxsize=64)
+def _divided(text: str) -> list[tuple[str, int, int]]:
+    """``clusters``, kept while one long run is taken row by row."""
+    return clusters(text)
+
+
 def _take_runs_prefix(
     runs: _StyledRuns, width: int, start_run: int = 0, start_pos: int = 0
 ) -> tuple[_StyledRuns, int, int, int]:
@@ -382,8 +399,8 @@ def _take_runs_prefix(
     copied suffix, so repeated takes over a long run stay linear (a sliced
     ``rest`` would copy the remainder per row: quadratic). ``consumed`` counts
     display columns removed (taken plus dropped), so a caller measuring the
-    whole stream once can subtract instead of re-scanning. Zero-width chars
-    ride with the character before them; a char wider than the remaining
+    whole stream once can subtract instead of re-scanning. ``pos`` counts
+    characters as they are shown (``clusters``); one wider than the remaining
     budget ends the take before it. A lead char wider than ``width`` itself is
     unrepresentable at this width and dropped here, so the take always makes
     progress: an empty prefix means the stream is exhausted
@@ -397,9 +414,8 @@ def _take_runs_prefix(
     n = len(runs)
     while i < n:
         text, style, ref = runs[i]
-        if pos >= len(text):
+        if not text:
             i += 1
-            pos = 0
             continue
         if pos == 0:
             w = display_width(text)
@@ -411,42 +427,31 @@ def _take_runs_prefix(
                 if remaining == 0:
                     return prefix, i, 0, consumed
                 continue
-        # Boundary run: char-scan from the cursor. `pieces` collects the
-        # contiguous windows kept (a fresh-row drop splits the window).
+        # Boundary run: scan its characters from the cursor.
+        chars = _divided(text)
         pieces: list[str] = []
-        start = j = pos
-        text_len = len(text)
-        while j < text_len:
-            cw = char_width(text[j])
-            if cw == 0:
-                # Zero-width (combining) chars ride with the preceding prefix.
-                j += 1
-                continue
+        while pos < len(chars):
+            char, cw, _ = chars[pos]
             if cw > remaining:
                 if cw > width and remaining == width:
-                    # Fresh row (no columns taken, zero-width marks aside):
-                    # this char can never fit at this width — drop it here so
-                    # it can't force an empty take.
-                    if j > start:
-                        pieces.append(text[start:j])
+                    # Fresh row: this char can never fit at this width — drop
+                    # it here so it can't force an empty take.
                     consumed += cw
-                    j += 1
-                    start = j
+                    pos += 1
                     continue
                 break
+            pieces.append(char)
             remaining -= cw
             consumed += cw
-            j += 1
-        if j > start:
-            pieces.append(text[start:j])
+            pos += 1
         if pieces:
             prefix.append(("".join(pieces), style, ref))
-        pos = j
-        if pos >= text_len and remaining > 0:
-            i += 1
-            pos = 0
-            continue
-        return prefix, i, pos, consumed
+        if pos < len(chars):
+            return prefix, i, pos, consumed
+        i += 1
+        pos = 0
+        if remaining == 0:
+            return prefix, i, pos, consumed
     return prefix, i, pos, consumed
 
 
@@ -456,8 +461,9 @@ def _rest_runs(runs: _StyledRuns, i: int, pos: int) -> _StyledRuns:
         return []
     rest: _StyledRuns = []
     text, style, ref = runs[i]
-    if pos < len(text):
-        rest.append((text[pos:] if pos else text, style, ref))
+    if text:
+        kept = text if pos == 0 else "".join([char for char, _, _ in _divided(text)[pos:]])
+        rest.append((kept, style, ref))
     rest.extend(r for r in runs[i + 1 :] if r[0])
     return rest
 
@@ -486,10 +492,6 @@ def _char_wrap_runs(
         if not prefix:
             break  # stream exhausted (unrepresentable chars drop inside the take)
         cells, refs = _cells_from_runs(prefix)
-        if not cells:
-            # A combining-marks-only prefix materializes to nothing (zero-width
-            # chars occupy no cell) — emitting it would be a phantom blank row.
-            continue
         rows.append(pad_row(cells, width, pad_style))
         lanes.append(_pad_refs(refs, width) if refs is not None else None)
     if not rows:
@@ -500,6 +502,15 @@ def _char_wrap_runs(
 
 # A control character is shown as a space, so it is one here too.
 _SPACE_RE = re.compile(r"([ \x00-\x1f\x7f-\x9f]+)")
+
+
+def _tokens(text: str) -> list[tuple[bool, str]]:
+    """The spaces and the words of a run. A space with a mark on it is part of a word."""
+    if is_plain(text):
+        # Splitting by a group gives words and spaces in turn. A word at the end can be empty.
+        return [(i % 2 == 1, part) for i, part in enumerate(_SPACE_RE.split(text)) if part]
+    grouped = groupby([char for char, _, _ in clusters(text)], key=" ".__eq__)
+    return [(is_space, "".join(chars)) for is_space, chars in grouped]
 
 
 def _word_wrap_runs(runs: _StyledRuns, width: int) -> list[_StyledRuns]:
@@ -516,10 +527,7 @@ def _word_wrap_runs(runs: _StyledRuns, width: int) -> list[_StyledRuns]:
     # across run boundaries (a word split across two spans is one segment).
     segments: list[tuple[bool, _StyledRuns]] = []
     for text, style, ref in runs:
-        for token in _SPACE_RE.split(text):
-            if not token:
-                continue
-            sp = _SPACE_RE.match(token) is not None
+        for sp, token in _tokens(text):
             if segments and segments[-1][0] == sp:
                 segments[-1][1].append((token, style, ref))
             else:
@@ -531,12 +539,11 @@ def _word_wrap_runs(runs: _StyledRuns, width: int) -> list[_StyledRuns]:
     pending: _StyledRuns = []  # space segment awaiting a following word
 
     for is_sp, seg in segments:
-        word_w = 0 if is_sp else _runs_width(seg)
-        if not word_w:
-            # Spaces, and any zero-width characters alone between them.
+        if is_sp:
             pending = pending + seg
             continue
 
+        word_w = _runs_width(seg)
         sp_w = _runs_width(pending)
         # Spaces at the start of the text are its indentation, not a break.
         if (line or not lines) and line_w + sp_w + word_w <= width:
@@ -565,19 +572,13 @@ def _word_wrap_runs(runs: _StyledRuns, width: int) -> list[_StyledRuns]:
                 rest_w -= consumed
                 if not prefix:
                     break  # stream exhausted (unrepresentable chars drop inside)
-                if _runs_width(prefix) > 0:
-                    # A combining-marks-only prefix materializes to no cell —
-                    # never a phantom blank row.
-                    lines.append(prefix)
+                lines.append(prefix)
             line = _rest_runs(seg, i, pos)
             line_w = rest_w
 
-    # Emit the trailing line only if it carries *materializable* content or is
-    # the sole row. A final word that is entirely unrepresentable (a width-2
-    # char in a width-1 budget) or combining-marks-only (a stranded mark after
-    # a row-filling take) produces no cells; appending it unconditionally
-    # would add a phantom blank row, inflating height. Mirrors the guards in
-    # ``_char_wrap_runs`` and the long-word loop above.
+    # Emit the trailing line only if it has a column or is the sole row. What is
+    # left of a word can be all characters too wide for any row, and appending
+    # it would add a phantom blank row.
     if line_w > 0 or not lines:
         lines.append(line)
     return lines
@@ -667,7 +668,7 @@ def _wrap_runs(
     if any("\n" in run[0] for run in runs):
         from .compose import join_vertical
 
-        segments = _split_runs_newlines(runs)
+        segments = [_as_shown(segment) for segment in _split_runs_newlines(runs)]
         if width is None:
             width = max(_runs_width(segment) for segment in segments)
             if width <= 0:
@@ -679,6 +680,7 @@ def _wrap_runs(
             return stacked
         return Block._create(stacked._rows, stacked.width, ref=ref, refs=stacked._refs)
 
+    runs = _as_shown(runs)
     if width is None:
         # Natural sizing of one declared line: materialize in full — no
         # budget, so the wrap mode is moot.

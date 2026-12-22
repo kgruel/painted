@@ -8,6 +8,7 @@ import re
 from unittest.mock import patch
 from urllib.parse import unquote
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -39,8 +40,19 @@ Run = tuple[str, Style, str | None]
 Rows = tuple[tuple[Run, ...], ...]
 
 refs = st.sampled_from(REFS)
-runs = st.tuples(st.text("ab é─漢語", min_size=1, max_size=4), st.sampled_from([*LOOKS]), refs)
-rows = st.lists(runs, max_size=3).map(tuple)
+CHARS = [*"ab é─漢語", "x\u0315", "हि", "🇺🇸"]
+JOINERS = ["\u0e33", "\uff9e", "🇺", "🇸"]  # a terminal may join them to what is before them
+
+
+def rows_of(chars: list[str]) -> st.SearchStrategy[tuple[Run, ...]]:
+    texts = st.lists(st.sampled_from(chars), min_size=1, max_size=4).map("".join)
+    runs = st.tuples(texts, st.sampled_from([*LOOKS]), refs)
+    return st.lists(runs, max_size=3).map(tuple)
+
+
+rows = rows_of(CHARS + JOINERS)
+# In a frame each cell has its place. A row that is printed only follows the one before.
+printed = st.lists(rows_of(CHARS), max_size=4).map(tuple)
 
 
 def meant(buffer: Buffer) -> list[Row]:
@@ -100,7 +112,7 @@ class Shows:
         with use_refs(SCHEME):
             (frame,) = self.harness.run_to_completion()
         assert self.terminal.grid == meant(frame.buffer)
-        assert self.terminal.idle_moves == 0
+        assert self.terminal.idle_moves == self.terminal.guesses == 0
         bytes_ = self.terminal.getvalue()[sent:]
         assert not bytes_ or WHOLE_FRAME.fullmatch(bytes_)
         return frame.buffer, bytes_
@@ -223,7 +235,16 @@ def trimmed(row: Row) -> Row:
     return row[:end]
 
 
-@given(screen=screens, width=st.integers(1, 9), whole=st.booleans(), hyperlinks=st.booleans())
+@pytest.mark.parametrize("joiner", JOINERS + ["हि", "x\u0315"])
+def test_what_joins_its_neighbors_is_placed_by_itself(joiner: str) -> None:
+    for before in ["a", "漢", "🇺", joiner]:
+        row = tuple((text, Style(), None) for text in (before, joiner, "b", "c"))
+        shows = Shows(9, 1)
+        shows.draw((row,))
+        shows.draw(((*row[:2], ("d", Style(), None), row[3]),))
+
+
+@given(screen=printed, width=st.integers(1, 9), whole=st.booleans(), hyperlinks=st.booleans())
 def test_a_printed_block_is_read_back_without_the_blanks_at_line_ends(
     screen: Rows, width: int, whole: bool, hyperlinks: bool
 ) -> None:
@@ -252,7 +273,7 @@ def colorless(grid: list[Row]) -> list[Row]:
     return [trimmed([cell and cell._replace(look=Look()) for cell in row]) for row in grid]
 
 
-@given(frames=st.lists(st.none() | screens, max_size=5))
+@given(frames=st.lists(st.none() | printed, max_size=5))
 def test_in_place_the_terminal_shows_the_last_frame_or_nothing_once_cleared(
     frames: list[Rows | None],
 ) -> None:

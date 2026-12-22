@@ -9,19 +9,10 @@ default ``st.text()`` would silently skip the very code these properties guard.
 
 The alphabet deliberately spans every display-width regime painted handles:
 ASCII (width 1) · width-1 non-ASCII (em-dash, arrow) · wide CJK/emoji (width 2,
-two cells: its own, then its right half) · combining marks (width 0, composed
-into the character before them or dropped when building cells) · Hangul jamo (the
-vowel and final consonant are width 0 too).
-
-It deliberately INCLUDES the zero-width joiner (U+200D). This alphabet once
-excluded it because ``display_width`` used sequence-aware ``wcswidth``, whose
-emoji-ZWJ-join heuristic measured "x\\u200dy" as one glyph while painted keeps
-x and y as two cells — making ``len(cells) == display_width`` falsely fail.
-The wrap-engine-unification arc inverted that: ``display_width`` now measures
-in the cell model (per-char, summed), the exact divergence that once forced
-the exclusion is the P1 bug class these laws exist to catch (a sequence-aware
-measure under-counting the per-char grid crashed the wrap engine on ZWJ
-emoji), so the joiner is load-bearing here, not a quirk to dodge.
+two cells: its own, then its right half) · combining marks (width 0, in the cell of
+the character before them) · Hangul jamo, which join into one syllable · letters with
+vowel signs, some of which make them wide · flags, of two code points · what is never
+shown, such as the zero-width joiner (U+200D).
 
 `no_ref_blocks()` — Blocks with NO ``ref`` and NO ``refs``. This is what forces the
 compose ops (join/pad/border) onto their ``Block._create`` fast path, which SKIPS
@@ -51,7 +42,14 @@ _WIDE = "世界日本\U0001f600\U0001f389"  # 世 界 日 本 😀 🎉
 _COMBINING = "́̈"  # combining acute, combining diaeresis
 _JAMO = "\u1112\u1161\u11ab"  # the separate letters of U+D55C
 _JOINER = "‍"  # ZWJ — zero-width, splices emoji into clusters
-MIXED_ALPHABET = _ASCII + _NARROW_NONASCII + _WIDE + _COMBINING + _JAMO + _JOINER
+# Letters of two scripts whose vowel signs have no composed form, two halves of a flag, and
+# what is never shown: a skin tone, a variation selector and an order to reverse the text.
+_SCRIPTS = "\u0915\u093f\u0902\u0e17\u0e35"
+_FLAG = "\U0001f1fa\U0001f1f8"
+_UNSEEN = "\U0001f3fd\ufe0f\u202e"
+MIXED_ALPHABET = (
+    _ASCII + _NARROW_NONASCII + _WIDE + _COMBINING + _JAMO + _JOINER + _SCRIPTS + _FLAG + _UNSEEN
+)
 
 
 def text_st(*, max_size: int = 30) -> st.SearchStrategy[str]:

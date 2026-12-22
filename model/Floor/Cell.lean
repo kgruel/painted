@@ -8,16 +8,10 @@ included; the model only ever compares two of them.
 
 namespace Floor
 
-/-- The columns a character takes. Measured outside the model and handed in. -/
-inductive Width where
-  | zero | one | two
-  deriving DecidableEq
-
-/-- A character and the marks that sit on it. -/
-structure Glyph where
-  char : Char
-  marks : List Char := []
-  deriving DecidableEq
+/-- What one or two columns show: a character and all that joins it, such as an accent, a
+vowel sign or the second letter of a flag. It can't be split. Text is divided into these,
+and each is measured, outside the model. -/
+abbrev Glyph := List Char
 
 inductive Cell (σ : Type) where
   | one (g : Glyph) (s : σ)
@@ -30,7 +24,7 @@ variable {σ : Type}
 def Cell.style : Cell σ → σ
   | .one _ s | .left _ s | .right s => s
 
-def blank (s : σ) : Cell σ := .one ⟨' ', []⟩ s
+def blank (s : σ) : Cell σ := .one [' '] s
 
 abbrev Row (σ : Type) := List (Cell σ)
 abbrev Buffer (σ : Type) := List (Row σ)
@@ -41,27 +35,13 @@ def Whole (f : Nat → Option (Cell σ)) : Prop :=
   (∀ i s, f i = some (.right s) → ∃ j g, i = j + 1 ∧ f j = some (.left g s))
 
 /-- The characters a row shows, each with its style. -/
-def reads (row : Row σ) : List (Char × σ) :=
+def reads (row : Row σ) : List (Glyph × σ) :=
   row.flatMap fun
-    | .one g s | .left g s => [(g.char, s)]
+    | .one g s | .left g s => [(g, s)]
     | .right _ => []
-
-/-- The characters a row shows, each followed by its marks. -/
-def readsMarks (row : Row σ) : List Char :=
-  row.flatMap fun
-    | .one g _ | .left g _ => g.char :: g.marks
-    | .right _ => []
-
-/-- A cell without its marks. -/
-def Cell.unmarked : Cell σ → Cell σ
-  | .one g s => .one ⟨g.char, []⟩ s
-  | .left g s => .left ⟨g.char, []⟩ s
-  | .right s => .right s
 
 /-- What nobody has ruled on. Every law holds whichever way these are answered. -/
 structure Rulings where
-  /-- Does a mark stay on its character, or is it dropped? -/
-  keepMarks : Bool
   /-- Does the ellipsis sit at the edge, or against the text? They differ when a
   wide character leaves a spare column. -/
   markerAtEdge : Bool

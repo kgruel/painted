@@ -29,6 +29,7 @@ from painted.core import (
     display_width,
     fit_to_width,
 )
+from painted.core._text_width import clusters
 from tests.vt import Look, Row, Shown, Terminal
 
 VECTORS = Path(__file__).resolve().parents[2] / "vectors"
@@ -61,9 +62,11 @@ Check = Callable[[Case], None]
 
 
 def line_of(runs: list[dict[str, Any]], style: str = "plain") -> Line:
-    for run in runs:
-        measured = [display_width(ch) for ch in run["text"]]
-        assert measured == run["widths"], "wcwidth's tables no longer agree with this case"
+    widths = [width for run in runs for width in run["widths"]]
+    found = [0 if width is not None else None for width in widths]
+    for _, columns, start in clusters("".join(run["text"] for run in runs)):
+        found[start] = columns
+    assert found == widths, "wcwidth no longer divides or measures this case as the model does"
     spans = [Span(run["text"], STYLES[run["style"]], REFS.get(run["style"])) for run in runs]
     return Line(tuple(spans), STYLES[style])
 
@@ -255,7 +258,7 @@ def paint_paths(case: Case) -> Iterator[tuple[str, Check]]:
     if all(len(line.spans) == 1 for line in lines):
         yield f"{on}.put_text", painted(put_text)
     # `put` and `fill` are given one character.
-    if len(lines) == 1 and len(lines[0].spans) == 1 and len(lines[0].spans[0].text) == 1:
+    if len(lines) == 1 and len(lines[0].spans) == 1 and len(clusters(lines[0].spans[0].text)) == 1:
         (span,) = lines[0].spans
         char, style, ref = span.text, lines[0].style.merge(span.style), span.ref
 

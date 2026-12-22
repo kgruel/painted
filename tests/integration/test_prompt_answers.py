@@ -13,8 +13,9 @@ from typing import Any
 
 import pytest
 
-from painted import Block, Role, Style
+from painted import Block, Role, Span, Style
 from painted.cli import CliContext, Confirm, Danger, Fidelity, Input, OutputMode, Select
+from painted.cli._prompt_line import _render
 from painted.core.errors import ContractError
 from painted.vocabulary import Vocabulary
 
@@ -223,6 +224,11 @@ def test_no_color_is_decided_before_the_question(stdin):
         )
         assert text(ran.err).endswith("✓ it: no\n")
         assert bool(colours(ran.err)) == (not at_first)
+
+
+def test_a_prompt_prints_what_cells_would_show():
+    spans = (Span("Go\x1b[2J\u202e"), Span("\u0301\u200b?"))
+    assert _render(spans, None) == "Go [2J\u0301?"
 
 
 def test_a_name_asked_for_is_one_that_was_declared():

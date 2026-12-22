@@ -286,6 +286,26 @@
     "expect": [[[" ", "link"], ["x", "plain"], [".", "plain"], [".", "plain"]]]
   },
   {
+    "name": "over the vowel sign of a letter",
+    "kind": "paint",
+    "law": "paintRow_beside",
+    "before": [[["का", "plain"], ["", "plain"], ["a", "plain"]]],
+    "block": [[{"text": "x", "widths": [1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [[[" ", "plain"], ["x", "plain"], ["a", "plain"]]]
+  },
+  {
+    "name": "over a letter with marks",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [[["x\u0301", "plain"], ["a", "plain"]]],
+    "block": [[{"text": "b", "widths": [1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 0],
+    "expect": [[["b", "plain"], ["a", "plain"]]]
+  },
+  {
     "name": "a wide row cut at both edges",
     "kind": "paint",
     "law": "paintRow_under",

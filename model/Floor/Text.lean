@@ -3,16 +3,17 @@ import Floor.Cell
 /-!
 # Text to cells
 
-One line of text, already split at its line breaks, becomes a row.
+One line of text, already split at its line breaks and into glyphs, becomes a row.
 -/
 
 namespace Floor
 
 variable {σ : Type}
 
-structure Ch (σ : Type) where
-  char : Char
-  width : Width
+/-- A glyph that has its columns: one, or two when wide. -/
+structure Placed (σ : Type) where
+  glyph : Glyph
+  wide : Bool
   style : σ
   deriving DecidableEq
 
@@ -20,35 +21,20 @@ structure Ch (σ : Type) where
 def control (c : Char) : Bool :=
   c.toNat < 0x20 || (0x7f ≤ c.toNat && c.toNat ≤ 0x9f)
 
-/-- A control character is read as one space, whatever width it came with. -/
-def Ch.shown (c : Ch σ) : Ch σ :=
-  if control c.char then ⟨' ', .one, c.style⟩ else c
+/-- A control character is read as one space, whatever width it came with. Nothing joins
+one, so it is always a glyph of its own. -/
+def Placed.shown (p : Placed σ) : Placed σ :=
+  match p.glyph with
+  | [c] => if control c then ⟨[' '], false, p.style⟩ else p
+  | _ => p
 
-/-- A character that has its columns: one, or two when wide. -/
-structure Placed (σ : Type) where
-  glyph : Glyph
-  wide : Bool
-  style : σ
-  deriving DecidableEq
+/-- Text as it is shown. -/
+def place (text : List (Placed σ)) : List (Placed σ) := text.map Placed.shown
 
 def Placed.cells (p : Placed σ) : Row σ :=
   if p.wide then [.left p.glyph p.style, .right p.style] else [.one p.glyph p.style]
 
 def cells (gs : List (Placed σ)) : Row σ := gs.flatMap Placed.cells
-
-/-- Marks still looking for the character before them, and the characters after. -/
-def gather (keepMarks : Bool) : List (Ch σ) → List Char × List (Placed σ)
-  | [] => ([], [])
-  | c :: rest =>
-    let (marks, gs) := gather keepMarks rest
-    match c.shown.width with
-    | .zero => (if keepMarks then c.shown.char :: marks else marks, gs)
-    | .one => ([], ⟨⟨c.shown.char, marks⟩, false, c.style⟩ :: gs)
-    | .two => ([], ⟨⟨c.shown.char, marks⟩, true, c.style⟩ :: gs)
-
-/-- Text as placed characters. A mark with no character before it has no column. -/
-def place (keepMarks : Bool) (text : List (Ch σ)) : List (Placed σ) :=
-  (gather keepMarks text).2
 
 /-- Characters while they fit. The first that does not ends the row. -/
 def take : Nat → List (Placed σ) → List (Placed σ)

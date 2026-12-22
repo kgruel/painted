@@ -17,7 +17,7 @@ from .buffer import CellWrite
 from .cell import NAMED_COLORS, Style
 from ._color import _nearest_basic, _rgb_to_256, _rgb_to_basic
 from ._row_ops import row_text
-from ._text_width import char_width
+from ._text_width import display_width, stands_alone
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -317,7 +317,8 @@ class Writer:
             if not w.cell.char:
                 continue  # a right half is drawn with its left
 
-            if w.x != cursor_x or w.y != cursor_y:
+            # Where a terminal draws what joins the character before it is not known.
+            if w.x != cursor_x or w.y != cursor_y or not stands_alone(w.cell.char[0]):
                 # A cursor jump breaks link adjacency: an open link must not
                 # bleed across cells the frame didn't write.
                 if last_ref is not None:
@@ -342,7 +343,10 @@ class Writer:
 
             parts.append(w.cell.char)
 
-            cursor_x = w.x + char_width(w.cell.char)
+            # Terminals differ on the width of a character of several code points, and on
+            # what joins the next one, so after such a character the cursor is moved.
+            sure = len(w.cell.char) == 1 and stands_alone(w.cell.char)
+            cursor_x = w.x + display_width(w.cell.char) if sure else -1
             cursor_y = w.y
 
         if last_ref is not None:
@@ -466,6 +470,10 @@ def render_row_ansi(block: Block, row_idx: int, writer: Writer, *, clear_eol: bo
     discipline, where a region is never blanked ahead of its redraw. A row that
     fills the terminal has nothing after it, and must not erase: the cursor is
     still on the last column, so that character would go.
+
+    A frame moves the cursor after a character of several code points, because
+    terminals differ on how wide those are. A printed row can't: it may not start
+    in the first column. On a terminal that disagrees, the rest of the row shifts.
     """
     row, refs = block.row(row_idx), _block_ref_row(block, row_idx)
     # Blanks at the end are padding. Written, they could reach the last column and wrap.
