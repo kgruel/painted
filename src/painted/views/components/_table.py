@@ -50,7 +50,7 @@ class Fill:
 
 # A column's width is a track-sizing function over the available budget:
 #   int   — a fixed number of display columns
-#   AUTO  — the column's natural content width
+#   AUTO  — the column's natural content width, read from every row on every frame
 #   Fill  — a flex share of whatever budget remains after fixed/AUTO columns
 ColumnWidth = int | _Auto | Fill
 
@@ -241,13 +241,20 @@ def resolve_column_widths(
     if n == 0:
         return []
 
-    # 1. Natural content width per column: widest of header and any cell.
+    # 1. Natural content width: widest of header and any cell, for the columns that use
+    # it. It reads every row, so a table of columns that don't costs only its window.
+    stretches = available is not None and overflow is Overflow.CLIP
+    sized = [
+        i
+        for i, col in enumerate(columns)
+        if isinstance(col.width, _Auto) or (isinstance(col.width, Fill) and not stretches)
+    ]
     natural = [col.header.width for col in columns]
-    for row in rows:
-        for i in range(min(len(row), n)):
-            w = row[i].width
-            if w > natural[i]:
-                natural[i] = w
+    if sized:
+        for row in rows:
+            for i in sized:
+                if i < len(row) and (w := row[i].width) > natural[i]:
+                    natural[i] = w
 
     def clamp(value: int, col: Column) -> int:
         if col.min_width is not None and value < col.min_width:
