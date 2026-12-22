@@ -120,6 +120,7 @@ examples/
   lenses.py         Tree and chart data visualization
   theme_carnival.py Interactive palette explorer
   harmonograph_lab.py Editable four-pendulum instrument, shared showcase plate ✓
+  gallery_walk.py   The gallery on foot: click a work to walk to it, step inside ✓
   fieldwork.py      Recorded evidence: search, follow references, retrace readings in CLI/TUI ✓
 
 showcase/           (pattern test shape; surface-delivered animated spectacle)
@@ -136,6 +137,7 @@ showcase/           (pattern test shape; surface-delivered animated spectacle)
   harmonograph.py   Damped pendulums: Braille subpixels + capability carriers ✓
   interference.py   Two radial sources: signed displacement + cancellation laws ✓
   sandpile.py       Abelian sandpile: still == animation by theorem, ledger law-tested ✓
+  gallery.py        Every other showcase, running, hung in perspective: Blocks as subject ✓
 ```
 
 Old stepping stones (`block.py`, `buffer.py`, `buffer_view.py`) deleted —

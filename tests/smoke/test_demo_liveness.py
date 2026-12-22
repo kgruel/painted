@@ -107,6 +107,7 @@ SHOWCASE = [
     "boids",
     "donut",
     "fire",
+    "gallery",
     "harmonograph",
     "interference",
     "life",
@@ -159,6 +160,7 @@ APPS = [
     ("apps/widgets.py", "WidgetsApp", ["right", "tab", "down", "q"]),
     ("examples/big_text.py", "BigTextDemo", ["q"]),
     ("examples/fieldwork.py", "Fieldwork", ["tab", "j", "enter", "backspace", "q"]),
+    ("examples/gallery_walk.py", "GalleryWalk", ["tab", "up", "m", "enter", "q"]),
     (
         "examples/harmonograph_lab.py",
         "HarmonographLab",
