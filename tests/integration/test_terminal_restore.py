@@ -7,6 +7,7 @@ in the first part of this file.
 from __future__ import annotations
 
 import signal
+import textwrap
 
 import pytest
 
@@ -127,6 +128,34 @@ asyncio.run(Stopping(enable_mouse=True).run())
         end = job.notice()
     assert _given_back(end), end
     assert end["killed"] == signal.SIGTERM
+
+
+FINISH = {"surface": "q", "in-place": "", "keyboard": "q", "prompt": "k\r"}
+
+
+@pytest.mark.parametrize("ending", ["finished", "interrupted"])
+@pytest.mark.parametrize("program", PROGRAMS)
+def test_the_terminal_is_back_as_soon_as_the_call_returns(program: str, ending: str) -> None:
+    """While the program goes on, so not thanks to the hook that runs as it exits."""
+    source = PROGRAMS[program]
+    if program == "in-place" and ending == "finished":
+        source = source.replace("itertools.count()", "range(3)")
+    source = f"""
+try:
+{textwrap.indent(source, "    ")}
+except BaseException:
+    pass
+import signal, time
+assert signal.getsignal(signal.SIGWINCH) == signal.SIG_DFL
+print("AFTER", flush=True)
+while True:
+    time.sleep(0.01)
+"""
+    with Job(source) as job:
+        job.wait_for("READY")
+        job.press(FINISH[program] if ending == "finished" else "\x03")
+        job.wait_for("AFTER")
+        assert _given_back(job.left_now()), job.left_now()
 
 
 def test_failing_teardown_does_not_skip_the_restore() -> None:

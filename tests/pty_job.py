@@ -48,6 +48,7 @@ class Job:
         ignore: tuple[signal.Signals, ...] = (),
     ) -> None:
         self._parent, child = pty.openpty()
+        self._found = termios.tcgetattr(child)
         self.resize(80, 24)
         spec = json.dumps(
             {
@@ -148,6 +149,11 @@ class Job:
             timer.cancel()
         assert line, f"the job neither stopped nor ended: {self.output!r}"
         return json.loads(line)
+
+    def left_now(self) -> dict:
+        """What a program that is still running has not given back."""
+        kept = termios.tcgetattr(self._child) == self._found
+        return {"settings_kept": kept, "modes_left": modes_left(self.output)}
 
     def notice(self, *, on_screen: bool = True) -> dict:
         """Wait for the job to stop or end. ``stopped``, ``killed`` or ``exited`` holds the
