@@ -13,15 +13,9 @@ Render one: ``painted docs primitives -v --rationale``.
 
 from __future__ import annotations
 
-from painted import (
-    Block,
-    Fidelity,
-    Style,
-    join_vertical,
-    print_block,
-)
-from painted.cli import OutputMode, Tag, run_cli
-from painted.core.doc import Doc, Node, Section, doc_lens
+from painted import Block, Fidelity, Style, print_block
+from painted.cli import HelpArg, OutputMode, Tag, run_cli
+from painted.core.doc import Def, Defs, Doc, Node, Prose, Section, doc_lens
 from painted._doc_pages import DOCS
 
 
@@ -46,19 +40,27 @@ def _collect_tags(doc: Doc) -> list[Tag]:
     return [Tag(name, f"Reveal the {name} layer") for name in sorted(names)]
 
 
-def list_docs(_args: list[str]) -> int:
-    rows = [Block.text("Available docs", Style(bold=True)), Block.text(" ", Style())]
-    for entry in DOCS.values():
-        rows.append(Block.text(f"  {entry.name:<14}{entry.description}", Style()))
-    rows.append(Block.text(" ", Style()))
-    rows.append(
-        Block.text(
-            "Run painted docs <name> [-v|-vv]; each page's layers appear in its -h",
-            Style(dim=True),
-        )
+def _doc_renderer(doc: Doc, fidelity: Fidelity, width: int | None) -> Block:
+    return doc_lens(doc, fidelity=fidelity, width=width)
+
+
+def list_docs(args: list[str]) -> int:
+    listing = Doc(
+        title="Available docs",
+        body=(
+            Defs(tuple(Def(entry.name, entry.description) for entry in DOCS.values())),
+            Prose("Run painted docs <name> [-v|-vv]; each page's layers appear in its -h"),
+        ),
     )
-    print_block(join_vertical(*rows))
-    return 0
+    return run_cli(
+        args,
+        renderer=_doc_renderer,
+        fetch=lambda: listing,
+        default_mode=OutputMode.STATIC,
+        description="List available docs, or render one by name",
+        prog="painted docs",
+        help_args=[HelpArg("name", "Doc to render (omit to list)", positional=True)],
+    )
 
 
 def run_doc(name: str, args: list[str]) -> int:
@@ -69,13 +71,9 @@ def run_doc(name: str, args: list[str]) -> int:
         return 1
 
     doc = entry.build()
-
-    def renderer(d: Doc, fidelity: Fidelity, width: int | None) -> Block:
-        return doc_lens(d, fidelity=fidelity, width=width)
-
     return run_cli(
         args,
-        renderer=renderer,
+        renderer=_doc_renderer,
         fetch=lambda: doc,
         default_mode=OutputMode.STATIC,
         description=entry.description,

@@ -94,6 +94,9 @@ breaking changes.
   but were never shown; help now reads the parser. `-vh` and `--hel` show painted's help
   instead of argparse's, `-h --verbose` deepens it, and `tool -- -h` passes `-h` through as
   an argument. `app_parser` holds `-i` and `--static` too, so they complete.
+- **`painted docs <page> -h` and `painted demos <name> -h` show that page's or demo's own
+  help**, with its layers and arguments, not the parent command's. A demo that takes no
+  flags prints its description instead of starting.
 
 ## [0.15.0] — 2026-09-28
 

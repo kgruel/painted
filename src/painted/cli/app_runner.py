@@ -370,7 +370,9 @@ def run_app(
     declared tags). Per-subcommand ``-h`` is intercepted when the AppCommand
     sets any declaration mirror — ``help_args``, ``add_args``, ``prompts``, or
     ``tags``, each mirroring the handler's own declarations — without any of
-    them, ``-h`` falls through to the handler. Prefer ``add_args`` (the same
+    them, ``-h`` falls through to the handler. A command that routes further
+    (``docs <page>``) declares none, so ``docs <page> -h`` is the page's own help.
+    Prefer ``add_args`` (the same
     callback the handler passes to ``run_cli``): one declaration introspected
     for help and ``app_parser`` alike.
 
