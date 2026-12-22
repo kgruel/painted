@@ -25,7 +25,15 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..core.errors import DeclarationError
-from .types import Format, OutputMode, Tag, Zoom, check_declarations, populate_parser
+from .types import (
+    BASE_MODES,
+    Format,
+    Tag,
+    Zoom,
+    check_declarations,
+    help_requested,
+    populate_parser,
+)
 
 if TYPE_CHECKING:
     from ..core.block import Block
@@ -218,7 +226,7 @@ class AppRunner:
                     or cmd.prompts is not None
                     or cmd.tags is not None
                 )
-                if intercepts and ("-h" in rest or "--help" in rest):
+                if intercepts and help_requested(rest):
                     return self._handle_subcommand_help(cmd, rest)
                 return cmd.handler(rest)
 
@@ -233,7 +241,7 @@ class AppRunner:
             return self.default.handler(argv)
 
         # No command matched — check for --help/-h (top-level help)
-        if "-h" in argv or "--help" in argv:
+        if help_requested(argv):
             return self._handle_help(argv)
 
         # Unknown command → error + help to stderr
@@ -249,12 +257,12 @@ class AppRunner:
             error_style = Style(fg="red")
 
         error_block = Block.text(f"Unknown command: {name}", error_style)
-        print_block(error_block, sys.stderr, use_ansi=True)
+        print_block(error_block, sys.stderr)
 
         # Show help to stderr
         width = shutil.get_terminal_size().columns
         help_block = _render_doc(self._help_doc(), Zoom.SUMMARY, width)
-        print_block(help_block, sys.stderr, use_ansi=True)
+        print_block(help_block, sys.stderr)
 
         return 1
 
@@ -362,7 +370,9 @@ def run_app(
     declared tags). Per-subcommand ``-h`` is intercepted when the AppCommand
     sets any declaration mirror — ``help_args``, ``add_args``, ``prompts``, or
     ``tags``, each mirroring the handler's own declarations — without any of
-    them, ``-h`` falls through to the handler. Prefer ``add_args`` (the same
+    them, ``-h`` falls through to the handler. A command that routes further
+    (``docs <page>``) declares none, so ``docs <page> -h`` is the page's own help.
+    Prefer ``add_args`` (the same
     callback the handler passes to ``run_cli``): one declaration introspected
     for help and ``app_parser`` alike.
 
@@ -398,14 +408,20 @@ def app_parser(
         argcomplete.autocomplete(app_parser(COMMANDS, prog="hlab"))
         sys.exit(run_app(sys.argv[1:], COMMANDS, prog="hlab"))
 
-    Every command is a subparser holding what the command declares (``add_args``,
-    ``tags``, ``prompts``) plus the framework's flags. Building it loads no renderer
-    and runs no handler.
+    Every command is a subparser holding what its ``AppCommand`` declares
+    (``add_args``, ``tags``, ``prompts``) plus the flags every ``run_cli`` command
+    takes. Building it loads no renderer and runs no handler.
 
-    Two things are left out rather than guessed. The mode flags (``-i``, ``--live``,
-    ``--static``), because an ``AppCommand`` does not say which modes its handler
-    supports. And a ``default`` command's bare arguments, because argparse has no
-    way to spell "a command name or else that command's first argument".
+    A handler is opaque, so the parser can differ from what the handler accepts:
+
+    - ``--live``, depth aliases and ``--max-chars``/``--max-lines`` are left out: an
+      ``AppCommand`` has no field that says its handler declares them. ``help_args``
+      are left out too, since they describe arguments without declaring them.
+    - A handler that never calls ``run_cli`` still gets the framework's flags here.
+    - Nothing checks that ``add_args``, ``tags`` and ``prompts`` are the ones the
+      handler passes to ``run_cli``.
+    - A ``default`` command's bare arguments are left out: argparse can't spell "a
+      command name, or else that command's first argument".
     """
     root = argparse.ArgumentParser(prog=prog, add_help=False)
     root.add_argument("-h", "--help", action="help", help=argparse.SUPPRESS)
@@ -422,6 +438,6 @@ def app_parser(
             add_args=cmd.add_args,
             tags=cmd.tags,
             prompts=cmd.prompts,
-            modes={OutputMode.STATIC},
+            modes=BASE_MODES,
         )
     return root

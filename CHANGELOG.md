@@ -37,6 +37,10 @@ breaking changes.
   `complete_app`, `complete_line`, `Candidate`, `CompletionContext` and `Completer`.
   `Input(completer=)` now takes an argcomplete completer.
   ([4161e2d](https://github.com/kgruel/painted/commit/4161e2d))
+- **Breaking: an `add_args` argument can't use one of painted's own names.** A positional
+  called `live` or an option `--max-lines` was read as painted's flag and missing from
+  `ctx.args`; it now raises `DeclarationError`, as adding `--json` again does (it raised
+  `argparse.ArgumentError`). Migrate: rename it, or give an option its own `dest=`.
 
 ### Fixed
 
@@ -86,6 +90,22 @@ breaking changes.
   `chart_lens`, `sparkline` and `cost_meter`; they now show as a gap and leave the scale
   to the other values, as does a dict entry that is not a number, which used to be left
   out. `ProgressState` holds any value to 0.0–1.0 instead of overrunning the bar.
+- **`-h` lists every flag the command takes.** `-i`, `--static` and `--no-input` parsed
+  but were never shown; help now reads the parser. `-vh` and `--hel` show painted's help
+  instead of argparse's, `-h --verbose` deepens it, and `tool -- -h` passes `-h` through as
+  an argument. `app_parser` holds `-i` and `--static` too, so they complete.
+- **`painted docs <page> -h` and `painted demos <name> -h` show that page's or demo's own
+  help**, with its layers and arguments, not the parent command's. A demo that takes no
+  flags prints its description instead of starting.
+- **An unknown command's message is plain when stderr is redirected**, and an unknown demo
+  or doc name goes to stderr, not stdout. `app typo 2>log` wrote escape codes to the log.
+- **`--max-chars` and `--max-lines` limit the default renderer's output at every depth.**
+  With `budgets=True` and no renderer they parsed and did nothing below `-vv` for most
+  data. A nested value over its budget shows as its count, `dict[3]`.
+- **`default_mode=OutputMode.AUTO` raises `DeclarationError`.** At a terminal it ran
+  nothing and exited 0. Leave it out for the usual behavior.
+- **Every Python sample in the README and the guides runs.** The modal layer, focus and
+  search samples raised, and four components were shown without the size they require.
 
 ## [0.15.0] — 2026-09-28
 

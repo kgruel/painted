@@ -24,6 +24,9 @@ in-repo continuation of the contract precedent set by the width arc: *state the
 contract → encode it as a law → guard it* — never let a published guarantee live
 only in prose.
 
+Names that only the ``painted`` root publishes (``Fidelity``, the host viewport,
+diagnostics) are recorded too, without a tier: see ``ROOT_ONLY_NAMES``.
+
 The guard is bidirectional: the snapshot must equal ``__all__`` exactly.
   * Removing/renaming a snapshotted name -> FAILS (semver-major break).
   * Publishing a name in ``__all__`` that is not in the snapshot -> FAILS too.
@@ -274,6 +277,50 @@ STABLE_PUBLISH_SURFACE = frozenset(
 )
 
 
+# Published by the ``painted`` root and by none of the four namespaces above. No document
+# says which tier these are in, so this records them and promises nothing.
+ROOT_ONLY_NAMES = frozenset(
+    {
+        # Disclosure spec
+        "Fidelity",
+        # In-place delivery
+        "InPlaceRenderer",
+        # Scrolling and selection
+        "Cursor",
+        "CursorMode",
+        "Viewport",
+        # Host viewport
+        "ViewportAdapter",
+        "RenderKey",
+        "RenderAction",
+        "Plan",
+        "Frame",
+        "FrameRegion",
+        "FrameToken",
+        "Hit",
+        "HostEvent",
+        "HostEventSink",
+        "HostHitEvent",
+        "HostQuitEvent",
+        "HostViewportEvent",
+        "ViewportChange",
+        "CursorFollowChange",
+        "FollowChange",
+        "ResizeChange",
+        "ScrollChange",
+        # Diagnostics
+        "PaintedHandler",
+        "install",
+        "DEFAULT_THRESHOLDS",
+        # Capabilities
+        "Capabilities",
+        "current_capabilities",
+        "use_capabilities",
+        "reset_capabilities",
+    }
+)
+
+
 def _removed(snapshot: frozenset[str], current: list[str]) -> set[str]:
     return set(snapshot - set(current))
 
@@ -447,6 +494,13 @@ class TestStablePublishSurface:
         assert not unresolved, "painted.publish stable names that do not resolve:\n" + "\n".join(
             unresolved
         )
+
+
+def test_names_found_only_on_the_root_are_recorded() -> None:
+    stable = (
+        STABLE_CORE_SURFACE | STABLE_VIEWS_SURFACE | STABLE_DISPLAY_SURFACE | STABLE_PUBLISH_SURFACE
+    )
+    assert set(painted.__all__) - stable == ROOT_ONLY_NAMES
 
 
 class TestRetiredNames:

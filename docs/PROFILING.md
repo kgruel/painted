@@ -16,7 +16,7 @@ with profile() as result:
 paint(result[0].flame_dict, lens=flame_lens)
 ```
 
-The flame graph shows where CPU time goes: function call tree with proportional widths.
+The flame graph shows where CPU time goes: the call tree, widths proportional to time. `paint()` draws the first two levels; pass `zoom=4` for four.
 
 ## The profile() Context Manager
 
@@ -53,7 +53,7 @@ block = flame_lens(r.flame_dict, zoom=1, width=80, height=12)
 Zoom levels:
 - **0**: Total value one-liner
 - **1**: Top-level segments only
-- **2+**: Expand children into additional rows
+- **2+**: One row per level of the call tree, up to the zoom
 
 ## External Profiler Data
 

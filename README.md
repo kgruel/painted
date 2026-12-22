@@ -111,6 +111,10 @@ Zoom (what to show)
   -q, --quiet    Minimal output
   -v, --verbose  Detailed (-v) or full (-vv)
 
+Mode (how to deliver)
+  -i, --interactive  Interactive TUI mode
+  --static           Static output, no animation
+
 Format (serialization)
   --json   JSON output
   --plain  Plain text, no ANSI codes
@@ -197,8 +201,10 @@ from painted import Block, Fidelity
 from painted.cli import run_cli
 
 def renderer(data: dict, fidelity: Fidelity, width: int | None) -> Block:
-    # your render logic — returns a Block
-    ...
+    text = data["status"]
+    if fidelity.depth >= 2:
+        text += f"  {data['replicas']} replicas"
+    return Block.text(text, width=width)
 
 def fetch() -> dict:
     return {"status": "ok", "replicas": 3}
@@ -230,7 +236,7 @@ run_cli(
 Gate content with `fidelity.shows("thinking")`; read `fidelity.chars`
 for budgets. Add `fetch_stream=` for live updates (`--live` appears), and
 `live_delivery="surface"` to upgrade sustained streams to an alt-screen
-render loop (`-i` appears, converging with `--live`). Each rung is additive —
+render loop (`-i` opens the same loop as `--live`). Each rung is additive —
 climbing never rewrites the rung below. For multi-command apps, `run_app`
 routes subcommands through the same harness. The full consumer guide lives in
 [`src/painted/README.md`](src/painted/README.md).
@@ -269,11 +275,13 @@ One dependency: [wcwidth](https://pypi.org/project/wcwidth/) (wide character dis
 
 ## API
 
-Two stability tiers: `painted.core` + `painted.views` + `painted.display` are
-semver-stable (removing or renaming a public name is a major version —
+Two stability tiers: `painted.core` + `painted.views` + `painted.display` +
+`painted.publish` are semver-stable (removing or renaming a public name is a major version —
 `show()`'s removal at 1.0 is that pre-declared event); `painted.cli` +
 `painted.tui` are the evolving framework surface and may change across minor
-versions — pre-1.0, pin accordingly.
+versions — pre-1.0, pin accordingly. Names found only on the `painted` root
+(`Fidelity`, `InPlaceRenderer`, the host viewport, diagnostics, capabilities)
+have not been given a tier yet; `tests/unit/test_public_api.py` lists them.
 
 ### Primitives
 

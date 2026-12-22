@@ -24,13 +24,14 @@ What this dissolves, relative to the old hand-rolled renderer:
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Mapping, Sequence
+import re
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from ..core.zoom import Zoom
 from ..core.doc import Def, Defs, Doc, Node, Prose, Section
-from .types import Format, Tag, depth_alias_help
+from .types import BASE_MODES, Format, OutputMode, Tag, build_parser
 
 if TYPE_CHECKING:
     from .prompts import Prompt
@@ -64,28 +65,16 @@ def _arg_def(arg: HelpArg) -> Def:
     return Def(term=arg.name, summary=summary)
 
 
-def _action_rows(parser: argparse.ArgumentParser) -> list[argparse.Action]:
-    """The actions help lists: all but ``-h`` itself and SUPPRESS-ed ones."""
-    return [
-        a
-        for a in parser._actions
-        if not isinstance(a, argparse._HelpAction) and a.help is not argparse.SUPPRESS
-    ]
+def _action_defs(
+    parser: argparse.ArgumentParser,
+    actions: Sequence[argparse.Action],
+    details: Mapping[str, str] = {},
+) -> tuple[Def, ...]:
+    """Argparse actions as Defs, ``details`` keyed by dest.
 
-
-def _term(action: argparse.Action) -> str:
-    """Every option string joined ("-s, --since"), or a positional's dest."""
-    return ", ".join(action.option_strings) or action.dest
-
-
-def _add_args_defs(add_args_fn: Callable[[argparse.ArgumentParser], None]) -> list[Def]:
-    """Introspect an add_args callback into Defs, off a throwaway parser.
-
-    These help strings are argparse's own, so ``%(default)s`` and ``%%`` expand here
-    as they would in argparse. A string argparse could not expand is shown as written.
+    ``%(default)s`` and ``%%`` expand as they would in argparse. A string argparse
+    could not expand is shown as written.
     """
-    parser = argparse.ArgumentParser(add_help=False)
-    add_args_fn(parser)
     formatter = parser._get_formatter()
 
     def summary(action: argparse.Action) -> str:
@@ -94,18 +83,15 @@ def _add_args_defs(add_args_fn: Callable[[argparse.ArgumentParser], None]) -> li
         except (ValueError, TypeError, KeyError):
             return action.help or ""
 
-    return [Def(term=_term(a), summary=summary(a)) for a in _action_rows(parser)]
-
-
-def _prompts_defs(prompts: Sequence[Prompt[Any]]) -> list[Def]:
-    """Declared prompts as Defs: register the real flags on a throwaway parser, via the
-    same ``Prompt.add_to_parser`` call ``build_parser`` makes, and read them back. So a
-    prompt's help text, HARD's two rows included, is authored in one place. A question
-    is plain text, never %-expanded."""
-    parser = argparse.ArgumentParser(add_help=False)
-    for prompt in prompts:
-        prompt.add_to_parser(parser)
-    return [Def(term=_term(a), summary=a.help or "") for a in _action_rows(parser)]
+    return tuple(
+        Def(
+            term=", ".join(a.option_strings) or a.dest,
+            summary=summary(a),
+            detail=details.get(a.dest),
+        )
+        for a in actions
+        if a.help is not argparse.SUPPRESS
+    )
 
 
 def command_defs(
@@ -120,159 +106,96 @@ def command_defs(
     if help_args is not None:
         defs.extend(_arg_def(a) for a in help_args)
     if add_args_fn is not None:
-        defs.extend(_add_args_defs(add_args_fn))
+        parser = argparse.ArgumentParser(add_help=False)
+        add_args_fn(parser)
+        defs.extend(_action_defs(parser, parser._actions))
     return tuple(defs)
 
 
 # =============================================================================
-# Framework option sections (shared by run_cli and run_app)
+# Framework flags, read back off the parser (shared by run_cli and run_app)
 # =============================================================================
 
 
-def _flag(short: str | None, long: str | None, summary: str, detail: str | None = None) -> Def:
-    term = ", ".join(p for p in (short, long) if p)
-    return Def(term=term, summary=summary, detail=detail)
+# What help says about a group beyond the parser's own rows: a hint beside the
+# heading, and prose revealed at the group's tier 2.
+_GROUP_PROSE: dict[str | None, tuple[str, str | None]] = {
+    "Layers": ("(named facets)", "Toggleable layers of this view, independent of depth."),
+    "Prompts": (
+        "(interactive questions)",
+        "Answered at a TTY; these flags resolve them non-interactively "
+        "(for scripts, CI, and --no-input).",
+    ),
+    "Zoom": (
+        "(what to show)",
+        "Controls how much detail is rendered. Stackable: -v for detailed, -vv for full.",
+    ),
+    "Mode": (
+        "(how to deliver)",
+        "Delivery mechanism. AUTO selects LIVE for TTY, STATIC for pipes.",
+    ),
+    "Format": (
+        "(serialization)",
+        "Output serialization. ANSI is default for TTY, PLAIN for pipes.",
+    ),
+    "Input": ("(when to ask)", None),
+    "Density": (
+        "(how much per item)",
+        "Budgets applied per value or collection. 0 means unlimited.",
+    ),
+}
 
+_FLAG_DETAILS = {
+    "quiet": "Also implies --static (no animation).",
+    "json": "Implies --static.",
+    "plain": "Implies --static.",
+    "help": "Add -v for more detail.",
+}
 
-def _group(
-    heading: str, hint: str, detail: str | None, flags: tuple[Def, ...], depth: int
-) -> Section:
-    """A framework option group. ``detail`` is a Prose revealed at the group's
-    own tier 2 (``min_depth=2`` relative to the cascaded body depth)."""
-    body: list[Node] = []
-    if detail:
-        body.append(Prose(detail, min_depth=2))
-    body.append(Defs(flags))
-    return Section(heading, body=tuple(body), hint=hint, min_depth=depth)
-
-
-def _tag_def(tag: Tag) -> Def:
-    detail = None
-    if tag.implied_at is not None:
-        detail = f"Implied at depth {tag.implied_at}+."
-    return Def(term=f"--{tag.name}", summary=tag.help, detail=detail)
+# App-declared content, not universal grammar: it never steps back behind args.
+_CONTENT_GROUPS = ("Layers", "Prompts")
 
 
 def framework_sections(
     depth: int,
     *,
-    has_live: bool = False,
-    has_interactive: bool = False,
-    include_options: bool = True,
+    modes: Collection[OutputMode] = BASE_MODES,
     tags: Sequence[Tag] | None = None,
     depth_aliases: Mapping[str, int] | None = None,
     budgets: bool = False,
     prompts: Sequence[Prompt[Any]] | None = None,
 ) -> list[Node]:
-    """The Layers / Prompts / Zoom / Mode / Format / Density / Help groups.
-    Layers, Prompts, and Density appear only when declared — the help surface
-    mirrors the flag surface.
+    """The framework's flags as help sections: the groups ``build_parser`` makes of
+    the same declarations, in its order and with its help text.
 
-    ``depth`` gates the universal grammar (Zoom/Mode/Format/Density/Help) —
-    flags with the same meaning on every tool, safe to render terse when
-    command args lead. Layers and Prompts are app-declared *content*
-    (vocabulary and questions, respectively, not grammar): both lead the
-    groups and stay at MINIMAL, fully rendered at default ``--help``
-    regardless of ``depth`` — the same treatment, for the same reason
-    (docs/PROMPTS_DESIGN.md §12 step 4 mirrors §1's Tag precedent).
-
-    ``include_options=False`` keeps only Layers/Prompts (when declared) and
-    Help — subcommand help, where zoom/mode/format belong to the handler but
-    declared facets and questions are the command's own.
+    ``depth`` gates the universal grammar (Zoom, Mode, Format, ...): flags that mean
+    the same on every tool, safe to render terse when command args lead. Layers and
+    Prompts are the app's own vocabulary and questions, so they render in full at
+    default ``--help`` whatever ``depth`` is (docs/PROMPTS_DESIGN.md §12 step 4).
     """
-    sections: list[Node] = []
-    # Layers leads: app-declared vocabulary is command content, not grammar —
-    # it never steps back with the universal groups.
-    if tags:
-        sections.append(
-            _group(
-                "Layers",
-                "(named facets)",
-                "Toggleable layers of this view, independent of depth.",
-                tuple(_tag_def(t) for t in tags),
-                Zoom.MINIMAL,
-            )
-        )
-    if prompts:
-        sections.append(
-            _group(
-                "Prompts",
-                "(interactive questions)",
-                "Answered at a TTY; these flags resolve them non-interactively "
-                "(for scripts, CI, and --no-input).",
-                tuple(_prompts_defs(prompts)),
-                Zoom.MINIMAL,
-            )
-        )
-    if include_options:
-        zoom_flags: list[Def] = [
-            _flag("-q", "--quiet", "Minimal output", "Also implies --static (no animation)."),
-            _flag("-v", "--verbose", "Detailed (-v) or full (-vv)"),
-        ]
-        for alias_name, alias_depth in (depth_aliases or {}).items():
-            zoom_flags.append(_flag(None, f"--{alias_name}", depth_alias_help(alias_depth)))
-        sections.append(
-            _group(
-                "Zoom",
-                "(what to show)",
-                "Controls how much detail is rendered. Stackable: -v for detailed, -vv for full.",
-                tuple(zoom_flags),
-                depth,
-            )
-        )
-    if include_options:
-        if has_live or has_interactive:
-            mode_flags: list[Def] = []
-            if has_interactive:
-                mode_flags.append(_flag("-i", "--interactive", "Interactive TUI"))
-            mode_flags.append(_flag(None, "--static", "Static output, no animation"))
-            if has_live:
-                mode_flags.append(_flag(None, "--live", "Live output with in-place updates"))
-            sections.append(
-                _group(
-                    "Mode",
-                    "(how to deliver)",
-                    "Delivery mechanism. AUTO selects LIVE for TTY, STATIC for pipes.",
-                    tuple(mode_flags),
-                    depth,
-                )
-            )
-        sections.append(
-            _group(
-                "Format",
-                "(serialization)",
-                "Output serialization. ANSI is default for TTY, PLAIN for pipes.",
-                (
-                    _flag(None, "--json", "JSON output", "Implies --static."),
-                    _flag(
-                        None, "--plain", "Plain text, no ANSI codes", "Implies --static when piped."
-                    ),
-                ),
-                depth,
-            )
-        )
-        if budgets:
-            sections.append(
-                _group(
-                    "Density",
-                    "(how much per item)",
-                    "Budgets applied per value or collection. 0 means unlimited.",
-                    (
-                        _flag(None, "--max-chars", "Max display width for string values"),
-                        _flag(None, "--max-lines", "Max items to show for collections"),
-                    ),
-                    depth,
-                )
-            )
-    sections.append(
-        _group(
-            "Help",
-            "",
-            None,
-            (_flag("-h", "--help", "Show this help", "Add -v for more detail."),),
-            depth,
-        )
+    parser = build_parser(
+        modes=modes, tags=tags, depth_aliases=depth_aliases, budgets=budgets, prompts=prompts
     )
+    details = _FLAG_DETAILS | {
+        t.name.replace("-", "_"): f"Implied at depth {t.implied_at}+."
+        for t in tags or ()
+        if t.implied_at is not None
+    }
+    sections: list[Node] = []
+    for group in parser._action_groups:
+        if not group._group_actions:
+            continue
+        hint, prose = _GROUP_PROSE.get(group.title, ("", None))
+        body: list[Node] = [Prose(prose, min_depth=2)] if prose else []
+        body.append(Defs(_action_defs(parser, group._group_actions, details)))
+        sections.append(
+            Section(
+                group.title or "Options",
+                body=tuple(body),
+                hint=hint,
+                min_depth=Zoom.MINIMAL if group.title in _CONTENT_GROUPS else depth,
+            )
+        )
     return sections
 
 
@@ -298,8 +221,6 @@ def help_doc(runner) -> Doc:  # runner: CliRunner (avoid import cycle)
     the framework groups subordinate to ``min_depth=SUMMARY`` so they collapse to
     a terse line at the default view while the command args lead.
     """
-    from .types import OutputMode
-
     cmd_defs = command_defs(runner.help_args, runner.add_args)
     # When the command has its own args, the framework options step back one tier.
     framework_depth = Zoom.SUMMARY if cmd_defs else Zoom.MINIMAL
@@ -308,17 +229,10 @@ def help_doc(runner) -> Doc:  # runner: CliRunner (avoid import cycle)
     if cmd_defs:
         body.append(Defs(cmd_defs))
 
-    has_live = runner.fetch_stream is not None
-    # Mirrors _get_parser: -i also exists when surface delivery converges it
-    # onto the live path — the help surface must match the flag surface.
-    has_interactive = (
-        runner.handlers is not None and OutputMode.INTERACTIVE in runner.handlers
-    ) or (runner.live_delivery == "surface" and runner.fetch_stream is not None)
     body.extend(
         framework_sections(
             framework_depth,
-            has_live=has_live,
-            has_interactive=has_interactive,
+            modes=runner.modes,
             tags=runner.tags,
             depth_aliases=runner.depth_aliases,
             budgets=runner.budgets,
@@ -348,20 +262,20 @@ def scan_help_args(
 
     v_count = 0
     for arg in args:
-        if arg == "-h" or arg == "--help":
-            continue
-        if arg == "-q" or arg == "--quiet":
+        if arg == "--":
+            break
+        if re.fullmatch(r"-[hqvi]+", arg):
+            v_count += arg.count("v")
+            if "q" in arg:
+                zoom = Zoom.MINIMAL
+        elif arg == "--quiet":
             zoom = Zoom.MINIMAL
+        elif arg == "--verbose":
+            v_count += 1
         elif arg in alias_flags:
             # Intentional lossy clamp: alias depths are open ints in the spec,
             # but the help path renders at a Zoom rung, so >3 reads as FULL.
             zoom = Zoom(min(max(alias_flags[arg], 0), 3))
-        elif arg.startswith("-v"):
-            # Count v's: -v, -vv, -vvv
-            if arg.startswith("--verbose"):
-                v_count += 1
-            else:
-                v_count += len(arg) - 1  # strip the dash
         elif arg == "--json":
             fmt = Format.JSON
         elif arg == "--plain":

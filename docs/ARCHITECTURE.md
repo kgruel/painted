@@ -212,7 +212,7 @@ The source is organized into four subsystems. Each imports only from the ones be
 | **cli/** | `runner.py` | CliRunner, run_cli |
 | **cli/** | `types.py` | OutputMode, Format, CliContext, resolve_mode, detect_context, add_cli_args, parse_* |
 | **cli/** | `app_runner.py` | AppCommand, AppRunner, run_app |
-| **cli/** | `help.py` | HelpFlag, HelpGroup, HelpData, HelpArg, render_help, build_help_data |
+| **cli/** | `help.py` | HelpArg, help_doc, scan_help_args |
 | **views/** | `record.py` | record_line, record_timeline, PayloadLens, GutterFn, gutter_lifecycle, etc. |
 | **views/lens/** | `chart.py` | chart_lens(data, zoom, width) → Block |
 | **views/lens/** | `flame.py` | flame_lens(data, zoom, width, ...) → Block |
@@ -229,14 +229,14 @@ The source is organized into four subsystems. Each imports only from the ones be
 | **views/** | `big_text.py` | render_big(), BigTextFormat |
 | **tui/** | `surface.py` | Surface (base class), Emit, LifecycleHook |
 | **tui/** | `layer.py` | Layer, Stay, Pop, Push, Quit, process_key, render_layers |
-| **tui/** | `keyboard.py` | KeyboardInput, Input |
-| **tui/** | `mouse.py` | MouseEvent, MouseButton, MouseAction, parse_sgr_mouse |
 | **tui/** | `region.py` | Region |
 | **tui/** | `testing.py` | TestSurface, CapturedFrame |
 | **root** | `palette.py` | Palette, current_palette(), use_palette(), DEFAULT_PALETTE, NORD_PALETTE, MONO_PALETTE, PAINTED_PALETTE |
 | **root** | `icon_set.py` | IconSet, current_icons(), use_icons(), ASCII_ICONS |
 | **root** | `theme.py` | Theme, use_theme(), DEFAULT_THEME, NORD_THEME, MONO_THEME, PAINTED_THEME |
 | **root** | `inplace.py` | InPlaceRenderer |
+| **root** | `keyboard.py` | KeyboardInput, Input |
+| **root** | `mouse.py` | MouseEvent, MouseButton, MouseAction, parse_sgr_mouse |
 | **root** | `viewport.py` | Viewport |
 | **root** | `display.py` | paint() |
 | **root** | `focus.py` | Focus, ring_next, ring_prev |

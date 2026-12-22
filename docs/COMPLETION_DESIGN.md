@@ -28,10 +28,11 @@ aliases and descriptions, `add_args`, `tags`, `prompts`, and the framework's fla
 completer is argcomplete's own: set `.completer` on an argument, or pass
 `Input(completer=)` for the flag a prompt generates.
 
-Two things are left out rather than guessed:
+Left out rather than guessed:
 
-- **Mode flags** (`-i`, `--live`, `--static`). An `AppCommand` doesn't say which modes
-  its handler supports.
+- **`--live`, depth aliases and the budget flags.** An `AppCommand` has no field that
+  says its handler declares a stream, `depth_aliases=` or `budgets=`. `-i` and `--static`
+  are in: every `run_cli` command takes them.
 - **A `default` command's bare arguments.** argparse can't spell "a command name, or
   else that command's first argument".
 

@@ -22,10 +22,11 @@ Below painted in the monorepo: `libs/atoms/` defines Facts and Specs; `libs/engi
 **Trigger**: I have unfamiliar data and want a quick first look.
 
 ```python
-from painted import paint
+from painted import Zoom, paint
 
-paint({"status": "ok", "items": 42})      # transcribes its declared shape
-paint(data, zoom=Zoom.DETAILED)           # more detail
+data = {"status": "ok", "items": 42}
+paint(data)                               # transcribes its declared shape
+paint(data, zoom=Zoom.FULL)               # nested values in detail too
 paint(data, zoom=Zoom.MINIMAL)            # one-liner
 ```
 
@@ -71,11 +72,14 @@ All immutable. All return new Blocks. Still just printing — no state, no frame
 **Trigger**: I need `-v`/`-q`, `--json`, pipe detection, help text. This is where you cross from the rendering library into the CLI framework.
 
 ```python
+import sys
+
 from painted import Block, Fidelity
 from painted.cli import run_cli
 
 def renderer(data: dict, fidelity: Fidelity, width: int | None) -> Block:
-    return status_view(data, zoom=fidelity.depth, width=width)
+    text = data["status"] if fidelity.depth < 2 else f"status: {data['status']}"
+    return Block.text(text, width=width)
 
 def fetch() -> dict:
     return {"status": "ok"}
@@ -297,17 +301,19 @@ inert in link deliveries by design. See `docs/REFS_DESIGN.md`.
 `--force` and `Are you sure? [y/N]` are the same declaration at different
 fidelities: one resolves from argv, one resolves interactively at a TTY.
 Declare a prompt beside your tags and `run_cli` generates its flag, its
-and its `-h` entry.
+question at a terminal, and its `-h` entry.
 
 ```python
 from painted.cli import Confirm, Danger, Select, run_cli
 
 def fetch(ctx):
-    if ctx.ask("force"):
-        ...
+    scope = ctx.ask("scope")
+    if scope == "all" and not ctx.ask("force"):
+        return {"status": "nothing written"}
+    return {"status": f"wrote {scope}"}
 
 run_cli(
-    args, render, fetch,
+    sys.argv[1:], renderer=renderer, fetch=fetch,
     prompts=[
         Confirm("force", "Force overwrite?", danger=Danger.SOFT),
         Select("scope", "Which store?", values=("local", "config", "all"),
@@ -321,7 +327,7 @@ run_cli(
   declared `Vocabulary`), and free text (`parse=` maps `str → T`;
   `completer=` is an argcomplete completer for its flag).
 - **`ctx.ask(name)`** — the single door an answer comes through, memoized
-  (fires at most once per run). One sentence: a Tag's answer is in
+  (fires at most once per run). One sentence: an `add_args` answer is in
   `ctx.args`; a Prompt's answer is behind `ctx.ask`.
 - **`--no-input`** — one framework flag, disabling all interactivity: every
   prompt resolves as if stdin were not a terminal (flag, then declared

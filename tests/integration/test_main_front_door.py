@@ -8,7 +8,11 @@ exit-code contract.
 
 from __future__ import annotations
 
+import pytest
+
 from painted.__main__ import main
+from painted._demo_discovery import discover_demos
+from painted._doc_pages import DOCS
 
 
 def test_no_args_shows_help(capsys):
@@ -121,3 +125,85 @@ def test_command_table_routes_without_collision(monkeypatch):
 
     # And the real front door uses exactly these three command names + the alias.
     assert m.main(["bogus"]) == 1  # unknown still rejected by the real table
+
+
+@pytest.mark.parametrize("command, noun", [("docs", "Doc to render"), ("demos", "Demo to run")])
+def test_a_routing_commands_own_help_names_its_argument(command, noun, capsys):
+    assert main([command, "-h"]) == 0
+    out = capsys.readouterr().out
+    assert f"painted {command}" in out
+    assert noun in out
+
+
+@pytest.mark.parametrize("name", DOCS)
+def test_a_pages_help_is_the_pages(name, capsys):
+    assert main(["docs", name, "-h"]) == 0
+    out = capsys.readouterr().out
+    assert f"painted docs {name}" in out
+    assert DOCS[name].description in " ".join(out.split())
+
+
+def test_a_pages_help_lists_its_layers(capsys):
+    assert main(["docs", "primitives", "-h"]) == 0
+    assert "--rationale" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("entry", [e for e in discover_demos() if e.group], ids=lambda e: e.name)
+def test_a_demos_help_is_the_demos(entry, capsys, monkeypatch):
+    from painted.tui import Surface
+
+    async def ran(self):
+        raise AssertionError("-h started the demo")
+
+    monkeypatch.setattr(Surface, "run", ran)
+    try:
+        code = main(["demos", entry.name, "-h"])
+    except SystemExit as exc:
+        code = exc.code
+    assert not code
+    out = capsys.readouterr().out
+    assert entry.name in out
+    assert "Demo to run" not in out
+
+
+def test_a_showcases_help_lists_its_own_arguments(capsys):
+    assert main(["demos", "sandpile", "-h"]) == 0
+    assert "--frame" in capsys.readouterr().out
+
+
+def test_the_run_spelling_reaches_the_same_help(capsys):
+    assert main(["demos", "run", "sandpile", "-h"]) == 0
+    spelled_out = capsys.readouterr().out
+    assert main(["demos", "sandpile", "-h"]) == 0
+    assert spelled_out == capsys.readouterr().out
+
+
+@pytest.fixture(params=["bogus", "docs nope", "demos nope", "demos run", "tour"])
+def failing_argv(request, monkeypatch):
+    import painted._demo_discovery as discovery
+
+    if request.param == "tour":
+        monkeypatch.setattr(discovery, "_find_demos_root", lambda: None)
+    return request.param.split()
+
+
+def test_a_failure_leaves_stdout_empty_and_a_redirected_stderr_plain(failing_argv, capsys):
+    assert main(failing_argv) == 1
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert err.strip()
+    assert "\x1b" not in err
+
+
+def test_a_failure_is_styled_when_stderr_is_a_terminal(failing_argv, capsys, monkeypatch):
+    monkeypatch.setattr("sys.stderr.isatty", lambda: True)
+    assert main(failing_argv) == 1
+    assert "\x1b" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("command", ["docs", "demos"])
+def test_an_unknown_name_lists_the_known_ones(command, capsys):
+    assert main([command, "zzz"]) == 1
+    err = capsys.readouterr().err
+    known = DOCS if command == "docs" else [e.name for e in discover_demos() if e.group]
+    assert all(name in err for name in known)

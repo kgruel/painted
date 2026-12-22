@@ -120,8 +120,8 @@ dispatch (`_render`) reads that record, never the callable's arity:
   Mutually exclusive with *all* other renderer forms — pairing it with
   `renderer=` or `render=` is a construction-time `DeclarationError`.
 - `render=` — legacy `(ctx, data) → Block`, optional-positional so existing
-  `run_cli(args, render, fetch)` call sites keep working. Deprecation window; no
-  runtime warning until 0.12.
+  `run_cli(args, render, fetch)` call sites keep working. Raises a
+  `DeprecationWarning`; removed at 1.0.
 - *neither* — the framework installs the transcription default (`_transcription.py`).
   `tags=` is unavailable on this form (transcription can't map facet names onto
   arbitrary data) and declaring it raises `DeclarationError`; a declared
@@ -201,7 +201,8 @@ was declared, and a declared capability must change output. The grammar lives in
 **Declarations are promises validated at construction.** `check_declarations`
 raises `DeclarationError` for a malformed name, a collision (tag↔framework,
 alias↔framework, tag↔tag, tag↔alias, prompt-spelling↔anything), or an
-out-of-domain alias depth — at parser build, not at dispatch. `parse_fidelity`
+out-of-domain alias depth — at parser build, not at dispatch. An `add_args` argument
+whose dest is any of these, painted's own included, raises there too. `parse_fidelity`
 resolves tag implications at compile time so the spec stays dumb and consumers
 just call `shows()`. `build_fidelity=` is the escape-hatch, run last.
 
@@ -250,7 +251,8 @@ parser doesn't complete. Full design: `docs/COMPLETION_DESIGN.md`.
 - **Errors never ride stdout.** Every mode's error emission — rendered blocks
   through `_emit_error`, the `--json` `{"error": …}` object, the refusal seam —
   targets stderr, leaving stdout a clean data channel on failure in every
-  format. ANSI on that emission follows the stderr plane
+  format. `run_app`'s unknown-command message and painted's own unknown names go
+  there too. ANSI on that emission follows the stderr plane
   (`ctx.stderr_use_ansi`: `stderr_is_tty` overridden by the `--plain` request),
   never the resolved stdout format. Error messages keep their newlines: a
   consumer's multi-line message is declared structure, not whitespace. One

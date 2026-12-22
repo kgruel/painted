@@ -4,11 +4,12 @@ Research on zoom management in multi-lens applications.
 
 ## Context
 
-The painted lens system provides four lens functions (in `views/lens/`):
+The painted lens system provides five lens functions (in `views/lens/`):
 - `shape_lens`: convention-based rendering of Python data structures
 - `tree_lens`: hierarchical tree visualization
 - `chart_lens`: sparklines and bar charts
 - `flame_lens`: proportional flame graph visualization
+- `table_lens`: a sequence of records as aligned columns
 
 All share the signature `(data, zoom, width) -> Block`, where:
 - `zoom`: integer detail level (0=minimal, 1=summary, 2+=full)
@@ -226,7 +227,7 @@ block = shape_lens(data, effective_zoom, width)
 
 ## Question 4: Lens Default Zoom
 
-**Should `Lens` carry a default zoom? Current: `Lens(render, max_zoom=2)`**
+**Should a lens carry a default zoom?**
 
 ### Current Design
 
@@ -235,11 +236,12 @@ provide zoom explicitly. The caller always controls zoom; lenses express no
 preference.
 
 ```python
-# All four lenses have the same signature
+# Every lens has the same signature
 block = shape_lens(data, zoom, width)
 block = tree_lens(data, zoom, width)
 block = chart_lens(data, zoom, width)
 block = flame_lens(data, zoom, width)
+block = table_lens(data, zoom, width)
 ```
 
 For richer rendering control, `Fidelity` is the preferred alternative to flat zoom:

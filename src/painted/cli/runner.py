@@ -19,6 +19,7 @@ from contextlib import AbstractContextManager, ExitStack, nullcontext
 
 from ..core.errors import ContractError, DeclarationError
 from .types import (
+    BASE_MODES,
     ArgsView,
     CliContext,
     Fidelity,
@@ -29,6 +30,7 @@ from .types import (
     build_parser,
     consumer_args,
     detect_context,
+    help_requested,
     parse_fidelity,
     parse_format,
     parse_mode,
@@ -112,6 +114,14 @@ class _RendererBinding(Generic[T]):
     legacy: bool
 
 
+class _HelpAsked(Exception):
+    """argparse met a spelling of ``--help``."""
+
+
+def _ask_for_help(file: object = None) -> None:
+    raise _HelpAsked
+
+
 @dataclass
 class CliRunner(Generic[T]):
     """CLI runner with sensible defaults and explicit overrides."""
@@ -128,8 +138,7 @@ class CliRunner(Generic[T]):
     # working) and `renderer` can be keyword-only. Requiredness moves to
     # construction (__post_init__): at most one — declaring both faults; declaring
     # neither installs the transcription default (§4), so there is always exactly
-    # one renderer at dispatch. `render=` is documented legacy through a
-    # deprecation window — no runtime warning yet, that gate opens at 0.12
+    # one renderer at dispatch. `render=` warns, and goes at 1.0
     # (docs/RENDERER_CONTRACT_DESIGN.md §3).
     render: Callable[[CliContext, T], Block] | None = None
     # kw_only so the legacy positional layout is byte-for-byte preserved:
@@ -354,6 +363,12 @@ class CliRunner(Generic[T]):
                 f"live_delivery must be 'inplace' or 'surface', got {self.live_delivery!r}"
             )
 
+        if self.default_mode is OutputMode.AUTO:
+            raise DeclarationError(
+                "default_mode= is the mode AUTO resolves to at a terminal, so it can't "
+                "be AUTO: pass LIVE (the default), STATIC, or INTERACTIVE"
+            )
+
         # ref_schemes=: the static sequence form validates now, at
         # construction (§7) — frozen into `_ref_schemes_static` so every
         # bracket reads that copy, never the caller-owned sequence again
@@ -382,8 +397,7 @@ class CliRunner(Generic[T]):
 
     def run(self, args: list[str]) -> int:
         """Parse args, resolve context, dispatch."""
-        # Intercept --help before argparse
-        if "-h" in args or "--help" in args:
+        if help_requested(args):
             return self._handle_help(args)
 
         has_declarations = bool(self.tags) or bool(self.depth_aliases) or bool(self.prompts)
@@ -403,7 +417,10 @@ class CliRunner(Generic[T]):
             args_view = ArgsView()
         else:
             parser = self._get_parser()
-            parsed = parser.parse_args(args)
+            try:
+                parsed = parser.parse_args(args)
+            except _HelpAsked:
+                return self._handle_help(args)
 
             zoom = parse_zoom(parsed, self.default_zoom)
             mode = parse_mode(parsed)
@@ -471,28 +488,20 @@ class CliRunner(Generic[T]):
         except PromptContractError as exc:
             return self._emit_refusal(ctx, exc)
 
+    @property
+    def modes(self) -> frozenset[OutputMode]:
+        """The modes this command's flags offer. ``-i`` is always one: the host rung
+        mounts any renderer (docs/HOST_RUNG_DESIGN.md §1)."""
+        return BASE_MODES | {OutputMode.LIVE} if self.fetch_stream is not None else BASE_MODES
+
     def _get_parser(self) -> argparse.ArgumentParser:
         """Build and cache the parser for repeated invocations.
 
         Delegates to the standalone ``build_parser`` — the same parser
-        ``app_parser`` populates. The runner's only job here is to compute the
-        supported mode set (which depends on fetch_stream/handlers/delivery,
-        things build_parser deliberately doesn't know).
+        ``app_parser`` populates.
         """
         if self._parser_cache is not None:
             return self._parser_cache
-
-        modes: set[OutputMode] = {OutputMode.STATIC}
-        if self.fetch_stream is not None:
-            modes.add(OutputMode.LIVE)
-        # -i is honest for every command now (HOST_RUNG_DESIGN §1): the host rung
-        # mounts *any* renderer binding into an interactive Surface, so INTERACTIVE
-        # always does something on a TTY — the mode-filtering rationale
-        # (docs/MODE_RESOLUTION.md: hide -i when it is a no-op) is satisfied by the
-        # capability existing, not by gating. A custom INTERACTIVE handler still
-        # wins the dispatch (the escape), and a surface stream still converges -i
-        # onto StreamSurface; off a TTY, -i falls back to LIVE.
-        modes.add(OutputMode.INTERACTIVE)
 
         self._parser_cache = build_parser(
             add_args=self.add_args,
@@ -500,10 +509,13 @@ class CliRunner(Generic[T]):
             depth_aliases=self.depth_aliases,
             budgets=self.budgets,
             prompts=self.prompts,
-            modes=modes,
+            modes=self.modes,
             prog=self.prog,
             description=self.description,
         )
+        # The rest of --help's spellings (--hel, -h clustered with the app's own
+        # short flags) are argparse's to recognize; the page is painted's.
+        setattr(self._parser_cache, "print_help", _ask_for_help)
         return self._parser_cache
 
     def _handle_help(self, args: list[str]) -> int:
@@ -1506,8 +1518,8 @@ def run_cli(
         dual allocation contract. Keyword-only, mutually exclusive with *all*
         authored-renderer forms.
       * ``render=`` — legacy ``(ctx, data) → Block``, optional-positional so
-        existing ``run_cli(args, render, fetch)`` call sites keep working. Kept
-        through a deprecation window; no runtime warning until 0.12 (§3).
+        existing ``run_cli(args, render, fetch)`` call sites keep working.
+        Raises a ``DeprecationWarning``; removed at 1.0 (§3).
       * *neither* — the framework renders by **transcription** (§4): the fetched
         data is transcribed through the same contract. ``tags=`` is unavailable
         on this form (transcription cannot consume declared facets), and
@@ -1518,7 +1530,7 @@ def run_cli(
 
     Args:
         args: Command-line arguments (sys.argv[1:])
-        render: Legacy render callback ``(ctx, data) → Block`` (deprecation window)
+        render: Deprecated render callback ``(ctx, data) → Block``
         renderer: The renderer contract ``(data, fidelity, width) → Block`` (§1)
         height_renderer: The height-aware renderer contract
             ``(data, fidelity, width, *, height) → Block`` (HOST_RUNG_DESIGN §4)

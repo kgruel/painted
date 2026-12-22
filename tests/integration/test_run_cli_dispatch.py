@@ -25,6 +25,7 @@ from painted.cli import (
     HelpArg,
     OutputMode,
     Zoom,
+    resolve_mode,
     run_cli,
 )
 from painted.core.errors import ContractError, DeclarationError
@@ -335,6 +336,12 @@ class TestRendererContractConstruction:
         runner = CliRunner(renderer=_renderer, fetch=lambda: "x", tags=[])
         assert runner.renderer is _renderer
 
+    def test_auto_is_not_a_default_mode(self):
+        # default_mode= is what AUTO resolves to at a terminal, so AUTO resolved to
+        # itself, matched no delivery, and exited 0 without fetching.
+        with pytest.raises(DeclarationError, match="default_mode"):
+            run_cli([], renderer=_renderer, fetch=lambda: "x", default_mode=OutputMode.AUTO)
+
     def test_faults_bypass_the_parser(self, monkeypatch):
         """The fault fires before any parser is built (empty argv, no flags)."""
         import painted.cli.runner as runner_mod
@@ -345,6 +352,18 @@ class TestRendererContractConstruction:
         monkeypatch.setattr(runner_mod, "build_parser", _boom)
         with pytest.raises(DeclarationError):
             run_cli([], render=_legacy, renderer=_renderer, fetch=lambda: "x")
+
+
+@pytest.mark.parametrize("is_tty", [True, False])
+@pytest.mark.parametrize("default", [OutputMode.LIVE, OutputMode.STATIC])
+@pytest.mark.parametrize("argv", [[], ["--static"]])
+def test_a_command_runs_in_the_mode_resolve_mode_names(is_tty, default, argv, monkeypatch):
+    monkeypatch.setattr("sys.stdout.isatty", lambda: is_tty)
+    seen = []
+    run_cli(argv, renderer=_renderer, fetch=lambda ctx: seen.append(ctx.mode), default_mode=default)
+    requested = OutputMode.STATIC if argv else OutputMode.AUTO
+    assert seen == [resolve_mode(requested, is_tty, not is_tty, default)]
+    assert seen == [default if is_tty and not argv else OutputMode.STATIC]
 
 
 class TestRendererContractDispatch:
