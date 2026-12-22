@@ -86,6 +86,11 @@ breaking changes.
   `chart_lens`, `sparkline` and `cost_meter`; they now show as a gap and leave the scale
   to the other values, as does a dict entry that is not a number, which used to be left
   out. `ProgressState` holds any value to 0.0–1.0 instead of overrunning the bar.
+- **Bright colors on a 16-color terminal.** They went out as the wrong escape code:
+  white text got a magenta background, and red fell back to the default color. This
+  covers hex colors and indexes above 7; named colors were right.
+- **Hex colors on a 256-color terminal get the nearest color.** `#5f0000`, which the
+  terminal has, came out as `#870000`. `render_html` now shows an index as xterm does.
 
 ## [0.15.0] — 2026-09-28
 

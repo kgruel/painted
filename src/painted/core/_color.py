@@ -6,6 +6,7 @@ Internal module for cross-output-format color math (ANSI writer, HTML renderer, 
 from __future__ import annotations
 
 _CUBE_START = 16
+_CUBE_LEVELS = (0, 95, 135, 175, 215, 255)  # xterm's; the first step is the widest
 _GRAY_START = 232
 
 # RGB for the 16 ANSI colors. DUAL-USE: this table is both the *display* RGB of an
@@ -43,16 +44,13 @@ def _color_distance_sq(r1: int, g1: int, b1: int, r2: int, g2: int, b2: int) -> 
 
 
 def _idx_to_rgb(idx: int) -> tuple[int, int, int]:
-    """Convert a 256-color index to approximate RGB."""
+    """RGB of a 256-color index: painted's own for the first 16, xterm's for the rest."""
     if idx < 16:
         return _BASIC_RGB[idx]
     if idx < _GRAY_START:
-        idx -= _CUBE_START
-        b = (idx % 6) * 51
-        idx //= 6
-        g = (idx % 6) * 51
-        r = (idx // 6) * 51
-        return (r, g, b)
+        rest, b = divmod(idx - _CUBE_START, 6)
+        r, g = divmod(rest, 6)
+        return (_CUBE_LEVELS[r], _CUBE_LEVELS[g], _CUBE_LEVELS[b])
     gray = 8 + (idx - _GRAY_START) * 10
     return (gray, gray, gray)
 

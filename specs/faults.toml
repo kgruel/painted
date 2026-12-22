@@ -509,7 +509,7 @@ new = '''
 id = "N2"
 promise = "colour depth / NO_COLOR"
 what = "NO_COLOR suppresses fg but not bg"
-open = "no test notices"
+caught_by = ["tests/property/test_color.py::test_without_color_only_the_color_goes"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
@@ -531,7 +531,7 @@ new = '''
 id = "N3"
 promise = "colour depth / NO_COLOR"
 what = "ColorDepth.NONE still emits colour"
-caught_by = ["tests/unit/test_color_downconversion.py::TestWriterNone::test_none_suppresses_hex_fg"]
+caught_by = ["tests/property/test_color.py::test_without_color_only_the_color_goes"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
@@ -571,7 +571,7 @@ new = '''
 id = "N6"
 promise = "colour depth / NO_COLOR"
 what = "256-colour index down-converted on a 256-colour terminal"
-caught_by = ["tests/unit/test_color_downconversion.py::TestWriter256::test_int_passthrough"]
+caught_by = ["tests/property/test_color.py::test_a_terminal_with_more_colors_gets_indexes_and_names_unchanged"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
@@ -1693,21 +1693,21 @@ new = '''
 id = "K1"
 promise = "colour depth / NO_COLOR"
 what = "256-cube index decoded with red and blue swapped"
-caught_by = ["tests/unit/test_color_downconversion.py::TestIdxToRgb::test_cube_colors"]
+caught_by = ["tests/property/test_color.py::test_every_xterm_color_is_sent_and_shown_as_itself"]
 [[fault.edits]]
 file = "core/_color.py"
 old = '''
-        return (r, g, b)
+        return (_CUBE_LEVELS[r], _CUBE_LEVELS[g], _CUBE_LEVELS[b])
     gray'''
 new = '''
-        return (b, g, r)
+        return (_CUBE_LEVELS[b], _CUBE_LEVELS[g], _CUBE_LEVELS[r])
     gray'''
 
 [[fault]]
 id = "K2"
 promise = "colour depth / NO_COLOR"
 what = "nearest-256 search stops at the cube (no grays)"
-open = "no test notices"
+caught_by = ["tests/property/test_color.py::test_a_hex_color_becomes_its_xterm_index"]
 [[fault.edits]]
 file = "core/_color.py"
 old = '''
@@ -1719,7 +1719,7 @@ new = '''
 id = "K3"
 promise = "colour depth / NO_COLOR"
 what = "nearest-256 always answers 16+first match below distance 5000"
-open = "no test notices"
+caught_by = ["tests/property/test_color.py::test_every_xterm_color_is_sent_and_shown_as_itself"]
 [[fault.edits]]
 file = "core/_color.py"
 old = '''
@@ -1743,25 +1743,47 @@ def _rgb_to_basic'''
 id = "K4"
 promise = "colour depth / NO_COLOR"
 what = "a 256-colour index always down-converts to white at BASIC"
-open = "no test notices"
+caught_by = ["tests/property/test_color.py::test_on_sixteen_colors_an_index_is_sent_as_the_color_it_stands_for"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
-            return [str(base + _nearest_basic(color))]'''
+            return [_basic_code(_nearest_basic(color), foreground)]'''
 new = '''
-            return [str(base + 7)]'''
+            return [_basic_code(7, foreground)]'''
 
 [[fault]]
 id = "K5"
 promise = "colour depth / NO_COLOR"
 what = "hex background down-converted as a foreground at BASIC"
-caught_by = ["tests/unit/test_color_downconversion.py::TestWriter16::test_background_codes"]
+caught_by = ["tests/property/test_color.py::test_sixteen_colors_have_these_codes"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
-                return [str(base + _rgb_to_basic(r, g, b))]'''
+                return [_basic_code(_rgb_to_basic(r, g, b), foreground)]'''
 new = '''
-                return [str(30 + _rgb_to_basic(r, g, b))]'''
+                return [_basic_code(_rgb_to_basic(r, g, b), True)]'''
+
+[[fault]]
+id = "K6"
+promise = "colour depth / NO_COLOR"
+what = "a bright colour is numbered on from the normal ones, so white is sent as a magenta background"
+caught_by = ["tests/property/test_color.py::test_sixteen_colors_have_these_codes"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+    return str(base + idx if idx < 8 else base + 60 + idx - 8)'''
+new = '''
+    return str(base + idx)'''
+
+[[fault]]
+id = "K7"
+promise = "colour depth / NO_COLOR"
+what = "the 256-colour cube taken as evenly spaced"
+caught_by = ["tests/property/test_color.py::test_a_hex_color_becomes_its_xterm_index"]
+[[fault.edits]]
+file = "core/_color.py"
+old = "(0, 95, 135, 175, 215, 255)"
+new = "(0, 51, 102, 153, 204, 255)"
 
 [[fault]]
 id = "X1"

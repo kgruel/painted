@@ -773,8 +773,8 @@ The vocabulary must not swallow the two existing capability
   decides *what the writer emits*, and `NONE` is the one depth that must
   never meet `color=True`. **This corrects shipped behavior**: today's
   writer emits *basic* codes for forced-`NONE` callers
-  (`core/writer.py` `apply_style`, pinned by
-  `test_color_downconversion`), while `diagnostics.py` already reads
+  (`core/writer.py` `apply_style`, pinned by a
+  test), while `diagnostics.py` already reads
   `NONE` as "render colorless" — the two in-repo interpretations
   disagree, and this contract sides with the honest one. M5-b changes
   the writer so `NONE` genuinely suppresses fg/bg (bold/underline

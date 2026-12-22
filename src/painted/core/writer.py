@@ -37,6 +37,12 @@ class ColorDepth(Enum):
     TRUECOLOR = 16_777_216
 
 
+def _basic_code(idx: int, foreground: bool) -> str:
+    """SGR parameter for one of the 16 colors: 30-37 or 90-97, and 40-47 or 100-107."""
+    base = 30 if foreground else 40
+    return str(base + idx if idx < 8 else base + 60 + idx - 8)
+
+
 class Writer:
     """Converts cell writes to ANSI escape sequences and outputs to terminal.
 
@@ -175,13 +181,12 @@ class Writer:
         """
         if depth is None:
             depth = self.detect_color_depth()
-        base = 30 if foreground else 40
 
         if isinstance(color, int):
             if depth.value >= ColorDepth.EIGHT_BIT.value:
                 prefix = "38" if foreground else "48"
                 return [prefix, "5", str(color)]
-            return [str(base + _nearest_basic(color))]
+            return [_basic_code(_nearest_basic(color), foreground)]
 
         if isinstance(color, str):
             if color.startswith("#") and len(color) == 7:
@@ -194,11 +199,11 @@ class Writer:
                 if depth == ColorDepth.EIGHT_BIT:
                     prefix = "38" if foreground else "48"
                     return [prefix, "5", str(_rgb_to_256(r, g, b))]
-                return [str(base + _rgb_to_basic(r, g, b))]
+                return [_basic_code(_rgb_to_basic(r, g, b), foreground)]
 
             idx = NAMED_COLORS.get(color.lower())
             if idx is not None:
-                return [str(base + idx)]
+                return [_basic_code(idx, foreground)]
 
         return []
 
