@@ -241,6 +241,8 @@ breaking changes.
 - **A file name that is not UTF-8 can be printed.** It raised `UnicodeEncodeError`; the bytes
   that are not text are now `�`.
   ([bfcaf98](https://github.com/kgruel/painted/commit/bfcaf98))
+- **Marks typed out of order no longer raise.** An `e` with two accents and then a Hindi
+  syllable, for one, was a `ContractError`.
 - **`truncate` takes a negative width as zero**, as `fit_to_width` and `Block.text` do,
   instead of raising.
   ([7c043d1](https://github.com/kgruel/painted/commit/7c043d1))

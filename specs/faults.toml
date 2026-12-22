@@ -3731,9 +3731,9 @@ caught_by = ["tests/property/test_clusters.py::test_what_text_is_divided_into"]
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-len(composed := normalize("NFC", part)) < len(part)'''
+composed = normalize("NFC", cluster)'''
 new = '''
-len(composed := normalize("NFD", part)) < len(part)'''
+composed = normalize("NFD", cluster)'''
 
 [[fault]]
 id = "K12"
@@ -4212,3 +4212,27 @@ old = '''
 Block.text(truncate_count(text, width), Style(), width=width)'''
 new = '''
 Block.text(text, Style(), width=width)'''
+
+[[fault]]
+id = "CL19"
+promise = "characters"
+what = "composing a character makes it wider than its cells"
+caught_by = ["tests/property/test_clusters.py::test_text_divided_again_is_the_same"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+ and _columns(composed) == _columns(cluster)'''
+new = '''
+'''
+
+[[fault]]
+id = "CL20"
+promise = "characters"
+what = "composing a character leaves a mark at its end that joins the next letter"
+caught_by = ["tests/property/test_clusters.py::test_text_divided_again_is_the_same"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+composed[-1] == cluster[-1] and '''
+new = '''
+'''

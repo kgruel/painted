@@ -116,6 +116,21 @@ def _as_seen(text: str) -> tuple[str, list[int]]:
     return "".join(seen), starts
 
 
+def _composed(cluster: str) -> str:
+    """A cluster with its marks in the letter, where Unicode has one character for both.
+
+    Composing also sorts the marks, which can change the width, or what the last of them
+    joins. Then the cluster stays as it was typed.
+    """
+    composed = normalize("NFC", cluster)
+    if len(composed) >= len(cluster):
+        return cluster
+    if len(composed) == 1:
+        return composed
+    same = composed[-1] == cluster[-1] and _columns(composed) == _columns(cluster)
+    return composed if same else cluster
+
+
 def clusters(text: str, max_width: int | None = None) -> list[tuple[str, int, int]]:
     """Text as it is shown: each cluster, the one or two columns it takes, and where in
     ``text`` it starts. With ``max_width`` the list can stop anywhere past that column.
@@ -157,8 +172,8 @@ def _divide(text: str) -> tuple[list[tuple[str, int, int]], int]:
         for part in (cluster,) if _columns(cluster) <= 2 else _apart(cluster):
             start = starts[at]
             at += len(part)
-            if len(part) > 1 and len(composed := normalize("NFC", part)) < len(part):
-                part = composed
+            if len(part) > 1:
+                part = _composed(part)
             if columns := _columns(part):
                 found.append((part, columns, start))
     return found, whole

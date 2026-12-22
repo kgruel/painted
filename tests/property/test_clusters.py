@@ -67,6 +67,8 @@ def test_characters_are_the_text_without_what_is_never_shown(text: str) -> None:
 @example("\u0e01\u0e33\u0e33", 1).via("lost what the second span started with")
 @example("\u094d\u0e33\u0e33\u0e01", 0).via("was cut to 2 columns and measured 3")
 @example("\u094d\uff9e\uff9e\u0915", 0).via("a cell held two characters")
+@example("e\u0301\u0301\u094d\u0939\u093f", 0).via("raised: composed, it was wider")
+@example("\u304b\u094d\u3099\u1019\u304b", 0).via("composed, it joined the next letter")
 def test_text_divided_again_is_the_same(text: str, at: int) -> None:
     """Also when it is divided in two spans, each of which is then divided by itself."""
     found = [char for char, _, _ in clusters(text)]
