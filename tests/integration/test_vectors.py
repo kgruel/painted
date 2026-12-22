@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -32,7 +33,8 @@ from painted.core import (
 from painted.core._text_width import clusters
 from tests.vt import Look, Row, Shown, Terminal
 
-VECTORS = Path(__file__).resolve().parents[2] / "vectors"
+ROOT = Path(__file__).resolve().parents[2]
+VECTORS, MODEL = ROOT / "vectors", ROOT / "model"
 
 LINK, URI = "doc:a", "https://x/a"
 STYLES = {
@@ -351,3 +353,6 @@ def test_every_vector_is_read() -> None:
     assert not unread
     assert all(FILES.values()), "a vector file holds no cases"
     assert {case["kind"] for case, _ in RUNS.values()} == set(KINDS)
+    # The model names each file it writes, so one that is lost is missed here.
+    written = re.search(r"def files .*?\n\n", (MODEL / "Gen/Cases.lean").read_text(), re.DOTALL)
+    assert written and set(re.findall(r'\("(\w+)", ', written[0])) == {f.stem for f in FILES}

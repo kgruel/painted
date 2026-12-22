@@ -186,6 +186,7 @@ def ellipsisCases : List Made := [
     ``cut_column [("a", "blue"), ("日", "red"), ("b", "bold")] "…" 3,
   ellipsis "the marker carries the link of what it hides" ``ellipsize_cuts
     [("ab", "plain"), ("日本", "link")] "…" 5,
+  ellipsis "the spare column after a marker carries the link too" ``ellipsize_cuts [("日本", "link")] "…" 2,
   ellipsis "a marker after a link is not linked" ``ellipsize_cuts [("ab", "link"), ("cd", "plain")] "…" 3,
   ellipsis "wide text in a line with a style" ``ellipsize_cuts (plain "日本語") "…" 5 "red"]
 

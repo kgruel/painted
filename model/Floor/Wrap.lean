@@ -79,14 +79,14 @@ def Overflows (n : Nat) (indent rest : List (Placed σ)) : Prop :=
     (∀ g ∈ more.head?, g.isSpace) ∧ n < (cells (indent ++ word)).length
 
 /-- Rows that hold all of a text but the spaces where a row ends. A row ends at the end
-of the text, or where the next word does not fit after the spaces, or inside a word where
-the next character does not fit. -/
+of the text, or where the next word does not fit after the spaces, or inside a word that
+has the row to itself, where its next character does not fit. -/
 inductive Broken (n : Nat) : List (List (Placed σ)) → List (Placed σ) → Prop
   | ends {row gap} : Spaces gap → Broken n [row] (row ++ gap)
   | between {row gap word rest rows} : Spaces gap → Word word →
       (∀ g ∈ rest.head?, g.isSpace) → n < (cells (row ++ gap ++ word)).length →
       Broken n rows (word ++ rest) → Broken n (row :: rows) (row ++ gap ++ (word ++ rest))
-  | inside {row g rest rows} : n < (cells row).length + g.cells.length →
+  | inside {row g rest rows} : Word (row ++ [g]) → n < (cells row).length + g.cells.length →
       Broken n rows (g :: rest) → Broken n (row :: rows) (row ++ g :: rest)
 
 end Floor

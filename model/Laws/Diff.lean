@@ -20,8 +20,20 @@ theorem writeRow_shows (row : Nat → Option (Cell σ)) (a : Nat) (p : Placed σ
     (h : k < p.cells.length) : writeRow row a p (a + k) = p.cells[k]? := by
   simp [writeRow, h]
 
-/-- A write to a terminal never leaves half of a wide character standing: the
-other half of one it wrote over is no longer known. -/
+/-- The other half of a wide character that is written over is no longer known. -/
+theorem writeRow_partner (row : Nat → Option (Cell σ)) (a : Nat) (p : Placed σ) :
+    (∀ x g s, x + 1 = a → row x = some (.left g s) → writeRow row a p x = none) ∧
+      ∀ s, row (a + p.cells.length) = some (.right s) →
+        writeRow row a p (a + p.cells.length) = none := by
+  constructor
+  · rintro x g s rfl h
+    have : ¬ (x + 1 ≤ x ∧ x < x + 1 + p.cells.length) := by omega
+    rw [writeRow, ite_eq_right this]
+    simp [h]
+  · intro s h
+    simp [writeRow, h]
+
+/-- A write to a terminal never leaves half of a wide character standing. -/
 theorem writeRow_whole (row : Nat → Option (Cell σ)) (a : Nat) (p : Placed σ)
     (h : Whole row) : Whole (writeRow row a p) := by
   obtain ⟨hl, hr⟩ := h

@@ -95,6 +95,15 @@ claim = "ellipsize 2 0 [⟨['…'], false, 9⟩] [⟨['a'], false, 0⟩, ⟨['b'
 by_law = "ellipsize_fits _ _ _ _ (by decide)"
 
 [[fault]]
+law = "restyle_keeps"
+what = "a marker keeps its width, and is made of other characters"
+file = "Floor/Text.lean"
+old = "{ · with style := s }"
+new = "{ · with style := s, glyph := ['…'] }"
+claim = "(restyle 1 [⟨['.'], false, 0⟩]).map (fun g => (g.glyph, g.wide)) = [(['.'], false)]"
+by_law = "(restyle_keeps _ _).1"
+
+[[fault]]
 law = "ellipsize_cuts"
 what = "one more character is cut than has to be"
 file = "Floor/Text.lean"
@@ -267,7 +276,18 @@ refuted = """fun h => by
   cases h with
   | ends _ => simp at e
   | between _ _ _ _ h => cases h
-  | inside _ h => cases h"""
+  | inside _ _ h => cases h"""
+
+[[fault]]
+law = "wrapWords_broken"
+what = "a word that would fit on the next row is broken onto this one"
+file = "Floor/Wrap.lean"
+old = """
+      let broken := fill n n word"""
+new = """
+      let broken := fill n (n - (cells (row ++ gap)).length) word"""
+claim = "[⟨['b'], false, 0⟩, ⟨['b'], false, 0⟩] ∈ wrapWords 3 [⟨['a'], false, 0⟩, ⟨[' '], false, 0⟩, ⟨['b'], false, 0⟩, ⟨['b'], false, 0⟩]"
+by_law = "by decide"
 
 [[fault]]
 law = "wrapWords_unbroken"
@@ -453,6 +473,15 @@ old = "if y = w.y then writeRow"
 new = "if w.y ≤ y then writeRow"
 claim = "write 1 (fun _ _ => some (blank 0)) ⟨0, 0, ⟨['x'], false, 0⟩⟩ 1 0 = some (blank 0)"
 by_law = "by rw [(write_other_rows _ _ _ (by decide)).2 1 (by decide)]"
+
+[[fault]]
+law = "writeRow_partner"
+what = "the half left of a wide character is taken for a blank"
+file = "Floor/Diff.lean"
+old = "if x + 1 = start then none else some (.left g s)"
+new = "if x + 1 = start then some (blank s) else some (.left g s)"
+claim = "writeRow (fun x => if x = 0 then some (.left ['日'] 0) else some (.right 0)) 1 ⟨['x'], false, 0⟩ 0 = none"
+by_law = "(writeRow_partner _ _ _).1 0 _ 0 rfl rfl"
 
 [[fault]]
 law = "writeRow_whole"
