@@ -26,6 +26,7 @@ breaking changes.
   `painted` root. Migrate: `from painted.cli import run_cli`. In return the root is the
   renderer alone, and using it no longer loads the CLI or `argparse`; `Fidelity`,
   `Renderer` and `HeightRenderer` stay at the root.
+  ([75ed9f4](https://github.com/kgruel/painted/commit/75ed9f4))
 
 ### Fixed
 
