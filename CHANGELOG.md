@@ -20,6 +20,7 @@ breaking changes.
   hung automatically. ([712ec18](https://github.com/kgruel/painted/commit/712ec18))
 - **`Block.ref_row(y)` gives the ref of each cell in a row**, beside `row(y)`, or None if the
   block has none.
+  ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 
 ### Changed
 
@@ -63,6 +64,7 @@ breaking changes.
   ([212800d](https://github.com/kgruel/painted/commit/212800d))
 - **Wrapping text is two to five times faster.** Word and character wrap turn a line into
   cells once, and each row is a slice of them.
+  ([7dd90f4](https://github.com/kgruel/painted/commit/7dd90f4))
 
 ### Fixed
 
@@ -248,6 +250,7 @@ breaking changes.
   ([bfcaf98](https://github.com/kgruel/painted/commit/bfcaf98))
 - **Marks typed out of order no longer raise.** An `e` with two accents and then a Hindi
   syllable, for one, was a `ContractError`.
+  ([e4da8bf](https://github.com/kgruel/painted/commit/e4da8bf))
 - **`truncate` takes a negative width as zero**, as `fit_to_width` and `Block.text` do,
   instead of raising.
   ([7c043d1](https://github.com/kgruel/painted/commit/7c043d1))
@@ -292,20 +295,32 @@ breaking changes.
 - **`flame_lens(height=1)` is one row and `height=0` none.** They were two and one.
   ([6987aee](https://github.com/kgruel/painted/commit/6987aee))
 - **Ctrl-C while a link is drawn no longer leaves it open** over everything printed after it.
+  ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 - **A live stream that fails to open is an error, with exit 1.** With `live_delivery="surface"`
   it left a blank screen until you pressed `q`, and exited 0.
+  ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 - **An in-place redraw with no rows no longer writes over the line above it.**
+  ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 - **The `… +N rows` mark fits a narrow window.** It wrapped, and the next redraw was a row off.
+  ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 - **A bar chart shows whole numbers with a wide `bar_fill`.** `1234` was cut to `1`.
+  ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 - **A flame graph draws no bar for zero**, and a line break in a label adds no row.
+  ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 - **A record's summary says `ok=False` and `count=0`.** Both were left out as if they were empty.
+  ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 - **What a budget leaves out of a set stays out in a narrow window**, and a value nested too deep
   to check is shown as its count.
+  ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 - **A list cut to its width ends in the ambient `…`**, and a wider one never shows fewer items.
+  ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 - **A `HARD` confirm refuses a challenge that is not shown as it is written**, such as an emoji
   with a skin tone. Typing what was on the screen cancelled.
+  ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 - **Less than no space is none.** A negative `gap` or `pad` made rows longer than their block.
+  ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 - **Joining many blocks in a row takes time in proportion.** 2,000 took a quarter of a second.
+  ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 
 ## [0.15.0] — 2026-09-28
 
