@@ -7,7 +7,7 @@ a real terminal wouldn't. Four rules are stricter than any one real terminal:
   Some terminals blank it and some don't.
 - A character must fit on its row. Terminals differ in when they wrap.
 - Clearing the rest of a full row leaves its last column unknown. The cursor is still on
-  it, so xterm and GNU screen clear it.
+  it, so GNU screen, for one, clears it.
 - Colors and links are off when a line or a frame ends, and a link is closed before the
   cursor moves.
 """

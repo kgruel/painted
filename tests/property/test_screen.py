@@ -9,7 +9,9 @@ every wide character is italic and no blank is.
 from __future__ import annotations
 
 import io
+import os
 import re
+from unittest.mock import patch
 from urllib.parse import unquote
 
 from hypothesis import given
@@ -18,6 +20,7 @@ from hypothesis import strategies as st
 from painted import Block, ColorDepth, Line, Span, Style, join_vertical, print_block
 from painted.core import Buffer, Cell, CellWrite, Writer, display_width
 from painted.core.writer import ScrollOp, render_block_ansi
+from painted.inplace import InPlaceRenderer
 from painted.refs import RefScheme, use_refs
 from painted.tui import Surface, TestSurface
 from tests.vt import Look, Row, Shown, Terminal
@@ -262,6 +265,25 @@ def test_a_printed_block_is_read_back_without_the_blanks_at_line_ends(
     plain = io.StringIO()
     print_block(block, plain, use_ansi=False)
     assert plain.getvalue().split("\n") == terminal.screen
+
+
+def colorless(grid: list[Row]) -> list[Row]:
+    return [trimmed([cell and cell._replace(look=Look()) for cell in row]) for row in grid]
+
+
+@given(frames=st.lists(st.none() | screens, max_size=5))
+def test_in_place_the_terminal_shows_the_last_frame_or_nothing_once_cleared(
+    frames: list[Rows | None],
+) -> None:
+    terminal = Terminal(9, 5)
+    size = patch.dict(os.environ, COLUMNS="9", LINES="5")
+    with size, use_refs(SCHEME), InPlaceRenderer(terminal) as live:
+        for frame in frames:
+            block = to_block(frame or (), 9)
+            live.clear() if frame is None else live.render(block)
+            on = Buffer(9, 5)
+            block.paint(on, 0, 0)
+            assert colorless(terminal.grid) == colorless(meant(on))
 
 
 @given(uri=st.text(min_size=1))

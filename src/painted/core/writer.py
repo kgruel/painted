@@ -472,9 +472,12 @@ def render_row_ansi(block: Block, row_idx: int, writer: Writer, *, clear_eol: bo
 
     With clear_eol, the row ends in erase-to-end-of-line (CSI 0K) so it
     cleanly overwrites a longer previous line — the in-place overwrite
-    discipline, where a region is never blanked ahead of its redraw.
+    discipline, where a region is never blanked ahead of its redraw. A row that
+    fills the terminal has nothing after it, and must not erase: the cursor is
+    still on the last column, so that character would go.
     """
     out: list[str] = []
+    end = 0
     last_style: Style | None = None
     last_ref: str | None = None  # ref of the open OSC 8 link (None ⇒ none open)
     resolved: dict[str, str | None] = {}  # memo: resolve each distinct ref once
@@ -498,13 +501,14 @@ def render_row_ansi(block: Block, row_idx: int, writer: Writer, *, clear_eol: bo
             last_ref = target_ref
 
         out.append(cell.char)
+        end = span.start + span.width
 
     # Close any open link BEFORE reset_style — an OSC 8 must never leak across
     # the newline the caller appends after this row.
     if last_ref is not None:
         out.append(writer.close_hyperlink())
     out.append(writer.reset_style())
-    if clear_eol:
+    if clear_eol and end < writer.size()[0]:
         out.append("\x1b[0K")
     return "".join(out)
 

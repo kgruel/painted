@@ -1223,7 +1223,7 @@ new = '''
 id = "T13"
 promise = "terminal restore"
 what = "clear() keeps diffing against the erased frame"
-open = "no test notices"
+caught_by = ["tests/property/test_screen.py::test_in_place_the_terminal_shows_the_last_frame_or_nothing_once_cleared"]
 [[fault.edits]]
 file = "inplace.py"
 old = '''
@@ -2609,3 +2609,15 @@ old = '''
 new = '''
         blank = blank_cell(style)
         for ch in text:'''
+
+[[fault]]
+id = "N22"
+promise = "writer"
+what = "a live row as wide as the terminal erases its own last character"
+caught_by = ["tests/property/test_screen.py::test_in_place_the_terminal_shows_the_last_frame_or_nothing_once_cleared"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+    if clear_eol and end < writer.size()[0]:'''
+new = '''
+    if clear_eol:'''
