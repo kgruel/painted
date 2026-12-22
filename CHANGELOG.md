@@ -152,6 +152,10 @@ breaking changes.
 - **`ctx.mode` is `STATIC` under `--json` at a terminal**, as documented. It said `LIVE`.
 - **Live output and `PaintedHandler` follow `redirect_stdout` and `redirect_stderr`.** They
   wrote to the streams the program had when painted was imported.
+- **Word wrap leaves no blank row for a zero-width character standing alone.** A
+  zero-width space between two words as wide as the column took a row to itself.
+- **`truncate` takes a negative width as zero**, as `fit_to_width` and `Block.text` do,
+  instead of raising.
 
 ## [0.15.0] — 2026-09-28
 

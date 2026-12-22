@@ -5,7 +5,7 @@
 id = "W1"
 promise = "exact width"
 what = "fit_to_width pads on the left instead of the right"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_declared_enums_align_left_ordinary_numbers_right_and_overrides_win"]
+caught_by = ["tests/property/test_compose.py::test_fitting_pads_or_truncates_to_the_width"]
 [[fault.edits]]
 file = "core/compose.py"
 old = '''
@@ -17,7 +17,7 @@ new = '''
 id = "W2"
 promise = "exact width"
 what = "Block.column infers width from the first row, not the widest"
-caught_by = ["tests/unit/test_block_extended.py::TestBlockColumnNewlines::test_entry_with_newline_becomes_multiple_rows"]
+caught_by = ["tests/property/test_text.py::test_a_column_pads_each_row_in_its_own_style"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -29,7 +29,7 @@ width = display_width(rows[0][0])'''
 id = "W3"
 promise = "exact width"
 what = "truncate: skip refilling the gap a wide char leaves at the cut (marker shifts left)"
-open = "no test notices"
+open = "waits on the spare column question in vectors/questions.json"
 [[fault.edits]]
 file = "core/compose.py"
 old = '''
@@ -43,7 +43,7 @@ new = '''
 id = "W4"
 promise = "exact width"
 what = "wrapped rows are padded with default style, not pad_style"
-open = "no test notices"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -55,7 +55,7 @@ new = '''
 id = "W5"
 promise = "exact width"
 what = "ASCII clip/pad row pads with an unstyled space"
-caught_by = ["tests/property/test_span_line.py::test_single_style_line_wrap_equals_block_text"]
+caught_by = ["tests/property/test_text.py::test_every_way_to_turn_text_into_a_block_agrees"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -70,7 +70,7 @@ new = '''
 id = "W6"
 promise = "exact width"
 what = "table_lens skips the final fit_to_width"
-caught_by = ["tests/unit/test_table_lens.py::test_width_is_exact"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -94,7 +94,7 @@ new = '''
 id = "W8"
 promise = "exact width"
 what = "Fill columns drop the largest-remainder columns (CLIP)"
-caught_by = ["tests/unit/test_column_widths.py::TestFill::test_largest_remainder_is_deterministic"]
+caught_by = ["tests/property/test_column_widths.py::test_fill_columns_share_what_the_others_leave"]
 [[fault.edits]]
 file = "views/components/_table.py"
 old = '''
@@ -146,7 +146,7 @@ new = '''
 id = "C3"
 promise = "wide chars"
 what = "Block.paint clips a wide pair by keeping the visible half"
-caught_by = ["tests/unit/test_block_extended.py::TestBlockPaint::test_paint_wide_char_into_too_narrow_buffer_does_not_overflow"]
+caught_by = ["tests/property/test_block.py::test_painting_changes_only_the_cells_the_block_covers"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -184,7 +184,7 @@ new = '''
 id = "C6"
 promise = "wide chars"
 what = "wide pair detection ignores the placeholder's style"
-open = "no test notices"
+caught_by = ["tests/property/test_block.py::test_printing_drops_only_the_right_half_of_a_wide_character"]
 [[fault.edits]]
 file = "core/_row_ops.py"
 old = '''
@@ -196,7 +196,7 @@ new = '''
 id = "C7"
 promise = "wide chars"
 what = "row_visible_text keeps the placeholder space"
-caught_by = ["tests/property/test_block_rectangle.py::test_text_wrap_ellipsis_is_rectangular_and_bounded"]
+caught_by = ["tests/property/test_block.py::test_printing_drops_only_the_right_half_of_a_wide_character"]
 [[fault.edits]]
 file = "core/_row_ops.py"
 old = '''
@@ -208,7 +208,7 @@ new = '''
 id = "C8"
 promise = "wide chars"
 what = "word wrap measures runs with len()"
-caught_by = ["tests/unit/test_block_extended.py::TestBlockTextWordWrap::test_word_wrap_trailing_unrepresentable_char_no_phantom_row"]
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -220,7 +220,7 @@ new = '''
 id = "C9"
 promise = "wide chars"
 what = "index_for_col lets a wide char straddle the column"
-caught_by = ["tests/unit/test_text_width_extended.py::TestIndexForCol::test_wide_char_boundary"]
+caught_by = ["tests/property/test_text.py::test_measuring_finds_the_longest_start_that_fits"]
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
@@ -232,7 +232,7 @@ new = '''
 id = "C10"
 promise = "wide chars"
 what = "Line.truncate counts characters, not columns"
-caught_by = ["tests/unit/test_span.py::TestLineTruncate::test_truncate_wide_char_boundary"]
+caught_by = ["tests/property/test_text.py::test_a_cut_line_is_its_longest_start_that_fits"]
 [[fault.edits]]
 file = "core/span.py"
 old = '''
@@ -244,7 +244,7 @@ new = '''
 id = "F1"
 promise = "frozen state"
 what = "Block accepts attribute assignment"
-caught_by = ["tests/unit/test_block_extended.py::TestBlockImmutability::test_setattr_raises_after_frozen"]
+caught_by = ["tests/property/test_block.py::test_a_block_cannot_be_changed"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -258,7 +258,7 @@ new = '''
 id = "F2"
 promise = "frozen state"
 what = "Block keeps the caller's mutable rows"
-caught_by = ["tests/unit/test_block_extended.py::TestBlockTextNewlines::test_word_wrap_reflows_each_segment_independently"]
+caught_by = ["tests/property/test_block.py::test_a_block_cannot_be_changed"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -322,7 +322,7 @@ new = '''
 id = "F7"
 promise = "purity"
 what = "use_palette leaks: merge cache keyed on `other` only"
-caught_by = ["tests/unit/test_span.py"]
+caught_by = ["tests/property/test_cell_invariants.py::test_merging_keeps_each_field_the_overlay_leaves_unset"]
 [[fault.edits]]
 file = "core/cell.py"
 old = '''
@@ -726,7 +726,7 @@ evidence_row(start, n - end - 1, max_width)'''
 id = "O6"
 promise = "omission evidence"
 what = "table evidence ignores rows above the window"
-open = "no test notices"
+caught_by = ["tests/property/test_column_widths.py::test_a_scrolled_table_counts_every_row_it_hides"]
 [[fault.edits]]
 file = "views/components/_table.py"
 old = '''
@@ -774,7 +774,7 @@ new = '''
 id = "O10"
 promise = "omission evidence"
 what = "a cut border title is dropped with no mark"
-caught_by = ["tests/unit/test_wide_char.py::TestBorderTitleWide::test_title_guard_ellipsizes_wide_chars_by_display_width"]
+caught_by = ["tests/property/test_compose.py::test_a_title_is_whole_or_marked_or_not_there"]
 [[fault.edits]]
 file = "core/compose.py"
 old = '''
@@ -788,7 +788,7 @@ new = '''
 id = "O11"
 promise = "omission evidence"
 what = "Wrap.ELLIPSIS cuts without the marker"
-caught_by = ["tests/unit/test_block_extended.py::TestBlockTextNewlines::test_ellipsis_marks_each_overflowing_segment"]
+caught_by = ["tests/property/test_text.py::test_an_ellipsis_marks_a_cut_and_only_a_cut"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -1894,7 +1894,7 @@ new = "(0, 51, 102, 153, 204, 255)"
 id = "X1"
 promise = "private-helper behaviour"
 what = "CHAR wrap emits a phantom row for combining-only takes"
-caught_by = ["tests/property/test_wrap_rows.py"]
+caught_by = ["tests/property/test_text.py::test_char_wrap_fills_each_row_before_the_next"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -1908,7 +1908,7 @@ new = '''
 id = "X2"
 promise = "private-helper behaviour"
 what = "take cursor loses the ref on a split run"
-caught_by = ["tests/unit/test_block_extended.py::TestTakeRunsPrefix::test_boundary_mid_run_preserves_style_and_ref"]
+caught_by = ["tests/property/test_text.py::test_char_wrap_fills_each_row_before_the_next"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -1920,7 +1920,7 @@ new = '''
 id = "X3"
 promise = "private-helper behaviour"
 what = "_rest_runs restarts the split run"
-caught_by = ["tests/unit/test_block_extended.py::TestBlockTextWordWrap::test_word_wrap_long_word_broken"]
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -1932,7 +1932,7 @@ new = '''
 id = "X4"
 promise = "private-helper behaviour"
 what = "word split across two runs breaks between them"
-open = "no test notices"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -1944,7 +1944,7 @@ new = '''
 id = "X5"
 promise = "private-helper behaviour"
 what = "_cells_from_text stamps a wide pair's placeholder unstyled"
-caught_by = ["tests/unit/test_block_extended.py::TestBlockPaint::test_paint_left_clipped_wide_char_does_not_leave_placeholder"]
+caught_by = ["tests/property/test_text.py::test_a_cut_line_is_its_longest_start_that_fits"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -2032,7 +2032,7 @@ new = '''
 id = "X12"
 promise = "private-helper behaviour"
 what = "text input lets the cursor sit one column past the field"
-open = "no test notices"
+caught_by = ["tests/property/test_text_input.py::test_the_cursor_is_always_on_its_character_or_a_blank"]
 [[fault.edits]]
 file = "views/components/_text_input.py"
 old = '''
@@ -2170,7 +2170,7 @@ budget_ms=self._periods[-1]'''
 id = "L1"
 promise = "table_lens contract"
 what = "control characters deleted instead of replaced"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_nonbreak_controls_keep_a_space_in_formatted_cells_and_headers"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2182,7 +2182,7 @@ new = '''
 id = "L2"
 promise = "table_lens contract"
 what = "no scrub at the text boundary"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_nonbreak_controls_keep_a_space_in_formatted_cells_and_headers"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2194,7 +2194,7 @@ new = '''
 id = "L3"
 promise = "table_lens contract"
 what = "scrub covers C0 only (DEL and C1 pass)"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_nonbreak_controls_keep_a_space_in_formatted_cells_and_headers"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2206,7 +2206,7 @@ new = '''
 id = "L4"
 promise = "table_lens contract"
 what = "scrub misses the last C1 control (U+009F)"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_nonbreak_controls_keep_a_space_in_formatted_cells_and_headers"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2218,7 +2218,7 @@ new = '''
 id = "L5"
 promise = "table_lens contract"
 what = "scrub misses TAB"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_nonbreak_controls_keep_a_space_in_formatted_cells_and_headers"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2230,7 +2230,7 @@ new = '''
 id = "L6"
 promise = "table_lens contract"
 what = "explicit headers not scrubbed"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_explicit_styled_headers_keep_spaces_styles_refs_settings_and_caller_values"]
+caught_by = ["tests/property/test_table_lens.py::test_given_columns_are_used_as_they_are"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2242,7 +2242,7 @@ replace(span, text=span.text)'''
 id = "L7"
 promise = "table_lens contract"
 what = "header clone drops span refs"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_styled_ref_header_is_preserved_at_the_table_projection_boundary"]
+caught_by = ["tests/property/test_table_lens.py::test_a_header_reaches_table_with_its_refs_and_styles"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2254,7 +2254,7 @@ replace(span, text=scrub_control(span.text), ref=None)'''
 id = "L8"
 promise = "table_lens contract"
 what = "header clone drops line style"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_styled_ref_header_is_preserved_at_the_table_projection_boundary"]
+caught_by = ["tests/property/test_table_lens.py::test_a_header_reaches_table_with_its_refs_and_styles"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2269,7 +2269,7 @@ new = '''
 id = "L9"
 promise = "table_lens contract"
 what = "CR accepted"
-caught_by = ["tests/unit/test_table_lens_contract.py::test_multiline_input_is_refused_before_disclosure_or_clipping"]
+caught_by = ["tests/property/test_table_lens.py::test_a_line_break_anywhere_is_refused_at_every_depth"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2281,7 +2281,7 @@ new = '''
 id = "L10"
 promise = "table_lens contract"
 what = "bool counts as numeric"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_declared_enums_align_left_ordinary_numbers_right_and_overrides_win"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2293,7 +2293,7 @@ not isinstance(value, Enum)'''
 id = "L11"
 promise = "table_lens contract"
 what = "IntEnum counts as numeric"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_declared_enums_align_left_ordinary_numbers_right_and_overrides_win"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2305,7 +2305,7 @@ not isinstance(value, bool)'''
 id = "L12"
 promise = "table_lens contract"
 what = "missing field renders 'None'"
-caught_by = ["tests/unit/test_table_lens_contract.py::test_zero_field_rows_mixed_with_populated_records_keep_their_rows"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2317,7 +2317,7 @@ new = '''
 id = "L13"
 promise = "table_lens contract"
 what = "negative zoom renders the table"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_other_controls_are_valid_at_count_zoom"]
+caught_by = ["tests/property/test_table_lens.py::test_without_depth_or_fields_a_table_is_its_counts"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2329,7 +2329,7 @@ new = '''
 id = "L14"
 promise = "table_lens contract"
 what = "zero width falls through to validation"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_nonpositive_width_does_not_format_or_validate"]
+caught_by = ["tests/property/test_table_lens.py::test_no_width_shows_nothing_and_checks_nothing"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2341,7 +2341,7 @@ new = '''
 id = "L15"
 promise = "table_lens contract"
 what = "column-count mismatch ignored on empty data"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_empty_column_mismatch_has_no_empty_parentheses"]
+caught_by = ["tests/property/test_table_lens.py::test_columns_must_match_the_fields_and_the_refusal_is_safe_to_print"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2353,7 +2353,7 @@ new = '''
 id = "L16"
 promise = "table_lens contract"
 what = "row index in the refusal is one-based"
-caught_by = ["tests/unit/test_table_lens_contract.py::test_unsupported_row_refusal_identifies_index_type_and_remedy"]
+caught_by = ["tests/property/test_table_lens.py::test_a_row_that_is_not_a_record_is_named"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2365,7 +2365,7 @@ new = '''
 id = "L17"
 promise = "table_lens contract"
 what = "static table shows a selected row"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_unicode_noncontrols_keep_the_existing_table_renderer_behavior"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2379,7 +2379,7 @@ width=width
 id = "L18"
 promise = "table_lens contract"
 what = "derived header break accepted when explicit columns given"
-caught_by = ["tests/unit/test_table_lens_contract.py::test_multiline_input_is_refused_before_disclosure_or_clipping"]
+caught_by = ["tests/property/test_table_lens.py::test_a_line_break_anywhere_is_refused_at_every_depth"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2393,7 +2393,7 @@ new = '''
 id = "L19"
 promise = "table_lens contract"
 what = "columns come from the first record only"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_column_mismatch_keeps_distinct_keys_and_first_seen_union_order"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2407,7 +2407,7 @@ new = '''
 id = "L20"
 promise = "table_lens contract"
 what = "singular/plural lost in the count line"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_other_controls_are_valid_at_count_zoom"]
+caught_by = ["tests/property/test_table_lens.py::test_without_depth_or_fields_a_table_is_its_counts"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2419,7 +2419,7 @@ rows'''
 id = "L21"
 promise = "table_lens contract"
 what = "generators materialized instead of refused"
-caught_by = ["tests/unit/test_table_lens_contract.py::test_non_record_collections_refuse_even_when_empty"]
+caught_by = ["tests/property/test_table_lens.py::test_only_a_sequence_is_a_table"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2431,7 +2431,7 @@ or not hasattr(data, "__iter__"):'''
 id = "L22"
 promise = "table_lens contract"
 what = "explicit Column alignment overridden by derivation"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_declared_enums_align_left_ordinary_numbers_right_and_overrides_win"]
+caught_by = ["tests/property/test_table_lens.py::test_given_columns_are_used_as_they_are"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2866,3 +2866,218 @@ old = '''
 new = '''
     renderer.render(block)
 '''
+
+[[fault]]
+id = "W11"
+promise = "exact width"
+what = "Block.column pads its rows unstyled"
+caught_by = ["tests/property/test_text.py::test_a_column_pads_each_row_in_its_own_style"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+cells = _pad_row(cells, width, style)'''
+new = '''
+cells = _pad_row(cells, width, Style())'''
+
+[[fault]]
+id = "W12"
+promise = "exact width"
+what = "a word that fits the row exactly goes to the next one"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+            if line_w + sp_w + word_w <= width:'''
+new = '''
+            if line_w + sp_w + word_w < width:'''
+
+[[fault]]
+id = "W13"
+promise = "exact width"
+what = "a zero-width character alone between spaces takes a row to itself"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+        if not word_w:'''
+new = '''
+        if is_sp:'''
+
+[[fault]]
+id = "F8"
+promise = "purity"
+what = "a merge takes black (color 0) for unset"
+caught_by = ["tests/property/test_cell_invariants.py::test_merging_keeps_each_field_the_overlay_leaves_unset"]
+[[fault.edits]]
+file = "core/cell.py"
+old = '''
+fg=other.fg if other.fg is not None else self.fg,'''
+new = '''
+fg=other.fg or self.fg,'''
+
+[[fault]]
+id = "B1"
+promise = "composition"
+what = "a block with no ref leaves the refs it is painted over"
+caught_by = ["tests/property/test_block.py::test_painting_changes_only_the_cells_the_block_covers"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+clear_refs = [None] * span if dst_refs is not None else None'''
+new = '''
+clear_refs = None'''
+
+[[fault]]
+id = "B2"
+promise = "composition"
+what = "a wide character painted into a view loses its ref"
+caught_by = ["tests/property/test_block.py::test_painting_changes_only_the_cells_the_block_covers"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+                    for offset, cell in enumerate(span.cells):
+                        cref = span.refs[offset] if span.refs is not None else uniform_ref
+                        px = bx + offset
+                        if cref is None:'''
+new = '''
+                    for offset, cell in enumerate(span.cells):
+                        cref = span.refs[offset] if span.refs is not None else uniform_ref
+                        px = bx + offset
+                        if True:'''
+
+[[fault]]
+id = "W10"
+promise = "exact width"
+what = "truncate to a negative width raises"
+caught_by = ["tests/property/test_compose.py::test_truncating_keeps_the_start_and_marks_the_cut"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+    width = max(width, 0)
+    if block.width <= width:'''
+new = '''
+    if block.width <= width:'''
+
+[[fault]]
+id = "B3"
+promise = "composition"
+what = "centering in a stack puts the odd column on the left"
+caught_by = ["tests/property/test_compose.py::test_a_stack_of_blocks_holds_each_one_and_blanks"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+    diff = container_width - block_width
+    if align == Align.START:
+        return 0
+    elif align == Align.CENTER:
+        return diff // 2'''
+new = '''
+    diff = container_width - block_width
+    if align == Align.START:
+        return 0
+    elif align == Align.CENTER:
+        return (diff + 1) // 2'''
+
+[[fault]]
+id = "B4"
+promise = "composition"
+what = "border ignores title_style"
+caught_by = ["tests/property/test_compose.py::test_a_title_is_whole_or_marked_or_not_there"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+        ts = title_style if title_style is not None else style
+        pos = 2'''
+new = '''
+        ts = style
+        pos = 2'''
+
+[[fault]]
+id = "B5"
+promise = "omission evidence"
+what = "a border title that just fits is cut"
+caught_by = ["tests/property/test_compose.py::test_a_title_is_whole_or_marked_or_not_there"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+elif capacity >= title_width:'''
+new = '''
+elif capacity > title_width:'''
+
+[[fault]]
+id = "W14"
+promise = "exact width"
+what = "a Fill's min_width is left out of the share (CLIP)"
+caught_by = ["tests/property/test_column_widths.py::test_fill_columns_share_what_the_others_leave"]
+[[fault.edits]]
+file = "views/components/_table.py"
+old = '''
+floor = {i: (columns[i].min_width or 0) for i in fill_idx}'''
+new = '''
+floor = {i: 0 for i in fill_idx}'''
+
+[[fault]]
+id = "W15"
+promise = "exact width"
+what = "a Fill shrinks though the table fits (FIT)"
+caught_by = ["tests/property/test_column_widths.py::test_fit_shrinks_only_the_fills_and_never_drops_anything"]
+[[fault.edits]]
+file = "views/components/_table.py"
+old = '''
+        if natural_total <= available or not fill_idx:
+            return widths'''
+new = '''
+        if not fill_idx:
+            return widths'''
+
+[[fault]]
+id = "W16"
+promise = "exact width"
+what = "a shrunk table leaves columns nobody uses (FIT)"
+caught_by = ["tests/property/test_column_widths.py::test_fit_shrinks_only_the_fills_and_never_drops_anything"]
+[[fault.edits]]
+file = "views/components/_table.py"
+old = '''
+        for i in by_frac[:remainder]:
+            share[i] += 1
+        for i in fill_idx:
+            w = max('''
+new = '''
+        for i in fill_idx:
+            w = max('''
+
+[[fault]]
+id = "B6"
+promise = "composition"
+what = "a callout's detail is not muted"
+caught_by = ["tests/property/test_callout.py::test_each_part_is_one_row"]
+[[fault.edits]]
+file = "views/components/_callout.py"
+old = '''
+Span(_one_line(detail), muted)'''
+new = '''
+Span(_one_line(detail))'''
+
+[[fault]]
+id = "B7"
+promise = "composition"
+what = "a callout's box is not in the color of its severity"
+caught_by = ["tests/property/test_callout.py::test_a_box_goes_round_the_callout_and_counts_toward_the_width"]
+[[fault.edits]]
+file = "views/components/_callout.py"
+old = '''
+LIGHT, role)'''
+new = '''
+LIGHT)'''
+
+[[fault]]
+id = "B8"
+promise = "composition"
+what = "big text is mirrored"
+caught_by = ["tests/property/test_big_text.py::test_filled_text_shows_the_pixels_of_the_font"]
+[[fault.edits]]
+file = "views/big_text.py"
+old = '''
+[(byte >> col) & 1 for col in range(8)]'''
+new = '''
+[(byte >> (7 - col)) & 1 for col in range(8)]'''

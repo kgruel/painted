@@ -709,11 +709,12 @@ def _word_wrap_runs(runs: _StyledRuns, width: int) -> list[_StyledRuns]:
     pending: _StyledRuns = []  # space segment awaiting a following word
 
     for is_sp, seg in segments:
-        if is_sp:
-            pending = seg
+        word_w = 0 if is_sp else _runs_width(seg)
+        if not word_w:
+            # Spaces, and any zero-width characters alone between them.
+            pending = pending + seg
             continue
 
-        word_w = _runs_width(seg)
         if line:
             sp_w = _runs_width(pending)
             if line_w + sp_w + word_w <= width:
