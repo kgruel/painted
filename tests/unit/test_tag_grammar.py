@@ -578,8 +578,7 @@ class TestHelpPathLaws:
         assert _help(["-h", "--full", "--plain"]) == _help(["-h", "-vv", "--plain"])
 
     def test_interactive_flag_in_help_for_surface_delivery(self, capsys, monkeypatch):
-        """help_doc mirrors _get_parser: surface delivery makes -i exist, so
-        it must appear in help (the help surface matches the flag surface)."""
+        """A surface stream keeps -i, and help says so."""
         monkeypatch.setattr("sys.stdout.isatty", lambda: False)
 
         async def stream():

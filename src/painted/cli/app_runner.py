@@ -25,7 +25,15 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..core.errors import DeclarationError
-from .types import Format, OutputMode, Tag, Zoom, check_declarations, populate_parser
+from .types import (
+    BASE_MODES,
+    Format,
+    Tag,
+    Zoom,
+    check_declarations,
+    help_requested,
+    populate_parser,
+)
 
 if TYPE_CHECKING:
     from ..core.block import Block
@@ -218,7 +226,7 @@ class AppRunner:
                     or cmd.prompts is not None
                     or cmd.tags is not None
                 )
-                if intercepts and ("-h" in rest or "--help" in rest):
+                if intercepts and help_requested(rest):
                     return self._handle_subcommand_help(cmd, rest)
                 return cmd.handler(rest)
 
@@ -233,7 +241,7 @@ class AppRunner:
             return self.default.handler(argv)
 
         # No command matched — check for --help/-h (top-level help)
-        if "-h" in argv or "--help" in argv:
+        if help_requested(argv):
             return self._handle_help(argv)
 
         # Unknown command → error + help to stderr
@@ -402,9 +410,8 @@ def app_parser(
     ``tags``, ``prompts``) plus the framework's flags. Building it loads no renderer
     and runs no handler.
 
-    Two things are left out rather than guessed. The mode flags (``-i``, ``--live``,
-    ``--static``), because an ``AppCommand`` does not say which modes its handler
-    supports. And a ``default`` command's bare arguments, because argparse has no
+    Two things are left out rather than guessed. ``--live``, because an
+    ``AppCommand`` does not say whether its handler streams. And a ``default`` command's bare arguments, because argparse has no
     way to spell "a command name or else that command's first argument".
     """
     root = argparse.ArgumentParser(prog=prog, add_help=False)
@@ -422,6 +429,6 @@ def app_parser(
             add_args=cmd.add_args,
             tags=cmd.tags,
             prompts=cmd.prompts,
-            modes={OutputMode.STATIC},
+            modes=BASE_MODES,
         )
     return root

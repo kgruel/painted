@@ -19,6 +19,7 @@ from contextlib import AbstractContextManager, ExitStack, nullcontext
 
 from ..core.errors import ContractError, DeclarationError
 from .types import (
+    BASE_MODES,
     ArgsView,
     CliContext,
     Fidelity,
@@ -29,6 +30,7 @@ from .types import (
     build_parser,
     consumer_args,
     detect_context,
+    help_requested,
     parse_fidelity,
     parse_format,
     parse_mode,
@@ -110,6 +112,14 @@ class _RendererBinding(Generic[T]):
     call: Callable[..., Block]
     accepts_height: bool
     legacy: bool
+
+
+class _HelpAsked(Exception):
+    """argparse met a spelling of ``--help``."""
+
+
+def _ask_for_help(file: object = None) -> None:
+    raise _HelpAsked
 
 
 @dataclass
@@ -382,8 +392,7 @@ class CliRunner(Generic[T]):
 
     def run(self, args: list[str]) -> int:
         """Parse args, resolve context, dispatch."""
-        # Intercept --help before argparse
-        if "-h" in args or "--help" in args:
+        if help_requested(args):
             return self._handle_help(args)
 
         has_declarations = bool(self.tags) or bool(self.depth_aliases) or bool(self.prompts)
@@ -403,7 +412,10 @@ class CliRunner(Generic[T]):
             args_view = ArgsView()
         else:
             parser = self._get_parser()
-            parsed = parser.parse_args(args)
+            try:
+                parsed = parser.parse_args(args)
+            except _HelpAsked:
+                return self._handle_help(args)
 
             zoom = parse_zoom(parsed, self.default_zoom)
             mode = parse_mode(parsed)
@@ -471,28 +483,20 @@ class CliRunner(Generic[T]):
         except PromptContractError as exc:
             return self._emit_refusal(ctx, exc)
 
+    @property
+    def modes(self) -> frozenset[OutputMode]:
+        """The modes this command's flags offer. ``-i`` is always one: the host rung
+        mounts any renderer (docs/HOST_RUNG_DESIGN.md §1)."""
+        return BASE_MODES | {OutputMode.LIVE} if self.fetch_stream is not None else BASE_MODES
+
     def _get_parser(self) -> argparse.ArgumentParser:
         """Build and cache the parser for repeated invocations.
 
         Delegates to the standalone ``build_parser`` — the same parser
-        ``app_parser`` populates. The runner's only job here is to compute the
-        supported mode set (which depends on fetch_stream/handlers/delivery,
-        things build_parser deliberately doesn't know).
+        ``app_parser`` populates.
         """
         if self._parser_cache is not None:
             return self._parser_cache
-
-        modes: set[OutputMode] = {OutputMode.STATIC}
-        if self.fetch_stream is not None:
-            modes.add(OutputMode.LIVE)
-        # -i is honest for every command now (HOST_RUNG_DESIGN §1): the host rung
-        # mounts *any* renderer binding into an interactive Surface, so INTERACTIVE
-        # always does something on a TTY — the mode-filtering rationale
-        # (docs/MODE_RESOLUTION.md: hide -i when it is a no-op) is satisfied by the
-        # capability existing, not by gating. A custom INTERACTIVE handler still
-        # wins the dispatch (the escape), and a surface stream still converges -i
-        # onto StreamSurface; off a TTY, -i falls back to LIVE.
-        modes.add(OutputMode.INTERACTIVE)
 
         self._parser_cache = build_parser(
             add_args=self.add_args,
@@ -500,10 +504,13 @@ class CliRunner(Generic[T]):
             depth_aliases=self.depth_aliases,
             budgets=self.budgets,
             prompts=self.prompts,
-            modes=modes,
+            modes=self.modes,
             prog=self.prog,
             description=self.description,
         )
+        # The rest of --help's spellings (--hel, -h clustered with the app's own
+        # short flags) are argparse's to recognize; the page is painted's.
+        setattr(self._parser_cache, "print_help", _ask_for_help)
         return self._parser_cache
 
     def _handle_help(self, args: list[str]) -> int:

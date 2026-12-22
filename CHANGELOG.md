@@ -86,6 +86,10 @@ breaking changes.
   `chart_lens`, `sparkline` and `cost_meter`; they now show as a gap and leave the scale
   to the other values, as does a dict entry that is not a number, which used to be left
   out. `ProgressState` holds any value to 0.0–1.0 instead of overrunning the bar.
+- **`-h` lists every flag the command takes.** `-i`, `--static` and `--no-input` parsed
+  but were never shown; help now reads the parser. `-vh` and `--hel` show painted's help
+  instead of argparse's, `-h --verbose` deepens it, and `tool -- -h` passes `-h` through as
+  an argument. `app_parser` holds `-i` and `--static` too, so they complete.
 
 ## [0.15.0] — 2026-09-28
 

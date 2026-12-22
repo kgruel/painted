@@ -23,7 +23,7 @@ from painted.cli import (
     parse_zoom,
     resolve_mode,
 )
-from painted.cli.help import _add_args_defs, _arg_def
+from painted.cli.help import _arg_def, command_defs
 from painted.core.doc import Defs, Section, doc_lens
 from tests.helpers import block_to_text
 
@@ -496,7 +496,7 @@ class TestAddArgsDefs:
         def add_args(parser):
             parser.add_argument("name", help="The name")
 
-        defs = _add_args_defs(add_args)
+        defs = command_defs(None, add_args)
         assert len(defs) == 1
         assert defs[0].term == "name"
         assert defs[0].summary == "The name"
@@ -507,7 +507,7 @@ class TestAddArgsDefs:
         def add_args(parser):
             parser.add_argument("-k", "--kind", help="Filter by kind")
 
-        defs = _add_args_defs(add_args)
+        defs = command_defs(None, add_args)
         assert len(defs) == 1
         assert "-k" in defs[0].term
         assert "--kind" in defs[0].term
@@ -518,7 +518,7 @@ class TestAddArgsDefs:
             parser.add_argument("--internal", help=argparse.SUPPRESS)
             parser.add_argument("--visible", help="Shown")
 
-        defs = _add_args_defs(add_args)
+        defs = command_defs(None, add_args)
         assert len(defs) == 1
         assert defs[0].term == "--visible"
 

@@ -30,8 +30,8 @@ completer is argcomplete's own: set `.completer` on an argument, or pass
 
 Two things are left out rather than guessed:
 
-- **Mode flags** (`-i`, `--live`, `--static`). An `AppCommand` doesn't say which modes
-  its handler supports.
+- **`--live`.** An `AppCommand` doesn't say whether its handler streams. `-i` and
+  `--static` are in: every `run_cli` command takes them.
 - **A `default` command's bare arguments.** argparse can't spell "a command name, or
   else that command's first argument".
 
