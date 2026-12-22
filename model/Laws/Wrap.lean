@@ -143,7 +143,8 @@ theorem words_spec (gs : List (Placed σ)) :
 
 /-- A word broken into `rows`, with what follows it on the last of them. -/
 theorem broken_onto {n : Nat} {rows after : List (List (Placed σ))} {rest : List (Placed σ)}
-    (h : Greedy n n rows) (ne : rows ≠ []) (last : Broken n after (rows.getLastD [] ++ rest)) :
+    (h : Greedy n n rows) (ne : rows ≠ []) (one : ∀ g ∈ rows.flatten, g.isSpace = false)
+    (last : Broken n after (rows.getLastD [] ++ rest)) :
     Broken n (rows.dropLast ++ after) (rows.flatten ++ rest) := by
   induction rows with
   | nil => exact absurd rfl ne
@@ -152,7 +153,16 @@ theorem broken_onto {n : Nat} {rows after : List (List (Placed σ))} {rest : Lis
     | nil => simpa using last
     | cons b rows =>
       obtain ⟨⟨g, more, rfl, hg⟩, tail⟩ := h
-      simpa using Broken.inside hg (by simpa using ih tail (by simp) (by simpa using last))
+      simp only [List.flatten_cons, List.mem_append, List.mem_cons] at one
+      have word : Word (a ++ [g]) := ⟨by simp, by
+        intro x hx
+        simp only [List.mem_append, List.mem_singleton] at hx
+        grind⟩
+      simpa using Broken.inside word hg (by
+        simpa using ih tail (by simp) (by
+          intro x hx
+          simp only [List.flatten_cons, List.mem_append, List.mem_cons] at hx
+          grind) (by simpa using last))
 
 theorem greedy_starts {n room : Nat} {a : List (Placed σ)} {rows : List (List (Placed σ))}
     (h : Greedy n room (a :: rows)) : ∀ r ∈ rows, r ≠ [] := by
@@ -223,6 +233,7 @@ theorem layWords_broken (n : Nat) (row : List (Placed σ)) (ws) (tail : List (Pl
     · next over =>
       obtain ⟨first, rest', e, _, _, greedy⟩ := fill_spec n n word hw.1
       have here := broken_onto (e ▸ greedy) (fill_ne_nil n n word)
+        (by rw [fill_flatten]; exact shape.1.2.2)
         (ih ((fill n n word).getLastD []) (fill_last n word shape.1.2.1 hw.1) shape.2 gaps' hw.2)
       rw [fill_flatten] at here
       have := Broken.between (row := row) shape.1.1 shape.1.2
@@ -258,6 +269,7 @@ theorem wrapWords_broken (n : Nat) (gs : List (Placed σ)) :
     · next over =>
       obtain ⟨first, rest', e', _, _, greedy⟩ := fill_spec n n word small.1
       have here := broken_onto (e' ▸ greedy) (fill_ne_nil n n word)
+        (by rw [fill_flatten]; exact shape.1.2.2)
         (layWords_broken n _ more tail (fill_last n word shape.1.2.1 small.1) ht shape.2 gaps' small.2)
       rw [fill_flatten] at here
       refine ⟨gap, word ++ (joined more ++ tail), by simp, .inr ⟨shape.1.1, word, _, rfl, shape.1.2,

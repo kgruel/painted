@@ -513,7 +513,8 @@ def _flame_render_vertical(
         if cw <= 0:
             continue
 
-        bar_height = min(chart_height, max(1, round(val / max_value * chart_height)))
+        bar_height = max(1, round(val / max_value * chart_height)) if val > 0 else 0
+        bar_height = min(chart_height, bar_height)
         empty_height = chart_height - bar_height
 
         if is_rem:
@@ -528,7 +529,7 @@ def _flame_render_vertical(
             prev_color_idx = color_idx
             bar_style = palette[color_idx].merge(Style(reverse=True))
             label_style = Style(dim=True)
-            label_text = truncate_ellipsis(label, cw)
+            label_text = truncate_ellipsis(" ".join(label.splitlines()), cw)
 
         # Label row (bottom)
         if display_width(label_text) == len(label_text):

@@ -330,6 +330,58 @@ def test_in_place_the_terminal_shows_the_last_frame_or_nothing_once_cleared(
             assert colorless(terminal.grid) == colorless(meant(on))
 
 
+def test_a_frame_with_no_rows_does_not_draw_over_what_was_there() -> None:
+    terminal = Terminal(9, 5)
+    terminal.write("prior\n")
+    with InPlaceRenderer(terminal) as live:
+        for rows in (0, 0, 1, 0, 0):
+            live.render(Block.empty(1, rows))
+        live.render(Block.text("now"))
+    assert terminal.screen[:2] == ["prior", "now"]
+
+
+class Tty(Terminal):
+    def isatty(self) -> bool:
+        return True
+
+
+@pytest.mark.parametrize("columns", range(1, 12))
+def test_the_mark_for_the_rows_cut_off_fits_the_window(columns: int) -> None:
+    terminal = Tty(columns, 3)
+    with patch.dict(os.environ, COLUMNS=str(columns), LINES="3"), InPlaceRenderer(terminal) as live:
+        for letter in "abc":
+            live.render(Block.text(f"{letter}\n{letter}\n{letter}"))
+            assert terminal.screen[0] == letter and terminal.screen[1].startswith("…")
+    assert not terminal.scrollback
+
+
+@given(screen=printed, hyperlinks=st.booleans(), full=st.booleans())
+def test_a_frame_can_be_cut_short_anywhere_and_ended(
+    screen: Rows, hyperlinks: bool, full: bool
+) -> None:
+    """Ctrl-C can land between any two of its parts. What is drawn next is as it should be."""
+    block, sent = to_block(screen, 9), io.StringIO()
+    writer = Writer(sent, color_depth=ColorDepth.TRUECOLOR, hyperlinks=hyperlinks)
+    with use_refs(SCHEME):
+        if full:
+            on = Buffer(9, 5)
+            block.paint(on, 0, 0)
+            writer.write_frame(on.diff(Buffer(9, 5)))
+        else:
+            sent.write("\x1b[?2026h" + render_block_ansi(block, writer) + "\x1b[?2026l")
+    frame = sent.getvalue()
+    for cut in {0, len(frame), *(match.start() for match in re.finditer("\x1b(?!\\\\)", frame))}:
+        terminal = Terminal(9, 6)
+        before = set(terminal.modes)
+        terminal.write(frame[:cut])
+        end = writer.end_frame()
+        # Closing no link does nothing. This terminal is stricter, to notice it in a frame.
+        terminal.write(end if terminal._link else end.replace(writer.close_hyperlink(), ""))
+        assert terminal.modes == before
+        terminal.write("\x1b[6;1Hz")
+        assert terminal.grid[5][0] == Shown("z")
+
+
 @given(uri=st.text(min_size=1))
 def test_no_uri_ends_its_link_early_or_changes_where_it_goes(uri: str) -> None:
     terminal = Terminal(2, 1)

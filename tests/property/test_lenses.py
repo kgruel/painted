@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import enum
 import re
+import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -210,18 +211,48 @@ def test_a_count_is_whole_or_left_out(name: str) -> None:
         assert "…" in text(rows) or lines(rows) == lines(COUNTED[name](60))
 
 
+@pytest.mark.parametrize("width", [None, *range(1, 30)])
+def test_what_a_budget_left_out_never_comes_back(width: int | None) -> None:
+    two = transcribe({"a", "b"}, 1, width, fidelity=Fidelity(1, lines=1))
+    assert "b" not in text(two)
+    deep = {"a": [[[[[[["long"]]]]]]]}  # deeper than it looks for a budget
+    assert "lon" not in text(transcribe(deep, 1, width, fidelity=Fidelity(1, chars=1)))
+
+
+def test_one_list_in_many_places_is_looked_at_once() -> None:
+    many: list = []
+    many.extend([many] * 10)
+    for fidelity in (Fidelity(), Fidelity(1, lines=20)):
+        block, events = None, 0
+
+        def count(*_: Any) -> Any:
+            nonlocal events
+            events += 1
+            return count
+
+        sys.settrace(count)
+        try:
+            block = transcribe({"a": many}, 1, 40, fidelity=fidelity)
+        finally:
+            sys.settrace(None)
+        assert block.width == 40 and events < 20_000
+
+
 @pytest.mark.parametrize("items", [["1", "2", "3"], ["ab"], ["abcdef", "x"], ["漢字", "b", "c"]])
 def test_the_items_of_a_list_are_whole_or_marked(items: list[str]) -> None:
-    whole = ", ".join(items)
+    whole, before = ", ".join(items), 0
     for width in range(1, 16):
         (row,) = lines(transcribe(items, 1, width))
         if display_width(whole) <= width:
             assert row == whole
-        elif row.endswith("..."):  # after whole items, and as many as leave room for it
-            kept = [n for n in range(1, len(items)) if row == ", ".join([*items[:n], "..."])]
-            assert kept and display_width(", ".join([*items[: kept[0] + 1], "..."])) > width
+        elif row.endswith(", …"):  # after whole items, and as many as leave room for it
+            kept = [n for n in range(1, len(items)) if row == ", ".join([*items[:n], "…"])]
+            assert kept and display_width(", ".join([*items[: kept[0] + 1], "…"])) > width
         else:
             assert row.endswith("…") and whole.startswith(row[:-1])
+        letters = sum(ch.isalnum() for ch in row)
+        assert letters >= before, "a wider row shows less"
+        before = letters
 
 
 def test_labels_that_do_not_fit_are_counted_and_the_count_is_whole_or_marked() -> None:

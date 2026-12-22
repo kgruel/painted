@@ -49,6 +49,8 @@ from .core.errors import LifecycleError
 from .core.writer import Writer, render_block_ansi, render_row_ansi
 
 if TYPE_CHECKING:
+    import os
+
     from .core.block import Block
 
 # DEC private mode 2026: synchronized output. The terminal buffers
@@ -57,8 +59,8 @@ _SYNC_BEGIN = "\x1b[?2026h"
 _SYNC_END = "\x1b[?2026l"
 
 
-def _viewport_rows(stream: TextIO) -> int | None:
-    """The stream's viewport height, or ``None`` when it has none.
+def _viewport(stream: TextIO) -> os.terminal_size | None:
+    """The stream's viewport size, or ``None`` when it has none.
 
     Only a TTY has a viewport to tear against; a pipe/StringIO frame is
     never clipped. Geometry is ambient (``shutil.get_terminal_size``), the
@@ -73,20 +75,12 @@ def _viewport_rows(stream: TextIO) -> int | None:
         return None
     import shutil
 
-    return shutil.get_terminal_size().lines
+    return shutil.get_terminal_size()
 
 
-def _ref_row(block: Block, y: int):
-    """The ref row for a block row: per-cell grid, uniform block ref, or None.
-
-    Local to keep the arch invariant (a public module must not import a private
-    sibling symbol) — the same 3-branch idiom compose.py inlines throughout.
-    """
-    if block._refs is not None:
-        return block._refs[y]
-    if block.ref is not None:
-        return (block.ref,) * block.width
-    return None
+def _up(rows: int) -> str:
+    """Move the cursor up. Asked for no rows, a terminal goes up one."""
+    return f"\x1b[{rows}A" if rows else ""
 
 
 class InPlaceRenderer:
@@ -145,12 +139,13 @@ class InPlaceRenderer:
     def _fit_viewport(self, block: Block) -> Block:
         """Clip a frame that would reach the last row, marking the cut. The cursor rests
         there, below the frame: a taller one scrolls, and the next redraw starts too low."""
-        viewport = _viewport_rows(self._stream)
+        viewport = _viewport(self._stream)
         if viewport is None:
             return block
-        rows = max(1, viewport - 1)
+        rows = max(1, viewport.lines - 1)
         if block.height <= rows:
             return block
+        from .core._text_width import fit_marker
         from .core.block import Block as _Block
         from .core.cell import Style
         from .core.compose import join_vertical, vslice
@@ -158,7 +153,7 @@ class InPlaceRenderer:
 
         kept = rows - 1
         marker = f"{current_icons().ellipsis} +{block.height - kept} rows"
-        evidence = _Block.text(marker, Style(dim=True))
+        evidence = _Block.text(fit_marker(marker, viewport.columns), Style(dim=True))
         return join_vertical(vslice(block, 0, kept), evidence, gap=0)
 
     def _redraw(self, writer: Writer) -> None:
@@ -173,15 +168,15 @@ class InPlaceRenderer:
         stream = stream if stream is not None else self._stream
         parts: list[str] = [_SYNC_BEGIN]
         if self._prev is not None and self._prev.height == block.height:
-            parts.append(f"\x1b[{self._height}A")
+            parts.append(_up(self._height))
             skip = 0  # unchanged rows pending a cursor hop
             for row_idx in range(block.height):
                 # Row equality includes the ref row: a ref-only change (same
                 # glyphs + style, different denotation) must still redraw, or a
                 # stale hyperlink lingers on screen (design §5).
-                if block.row(row_idx) == self._prev.row(row_idx) and _ref_row(
-                    block, row_idx
-                ) == _ref_row(self._prev, row_idx):
+                if block.row(row_idx) == self._prev.row(row_idx) and block.ref_row(
+                    row_idx
+                ) == self._prev.ref_row(row_idx):
                     skip += 1
                     continue
                 if skip:
@@ -192,8 +187,7 @@ class InPlaceRenderer:
             if skip:
                 parts.append(f"\x1b[{skip}B")
         else:
-            if self._height > 0:
-                parts.append(f"\x1b[{self._height}A")
+            parts.append(_up(self._height))
             parts.append(render_block_ansi(block, self._writer, clear_eol=True))
             leftover = self._height - block.height
             if leftover > 0:

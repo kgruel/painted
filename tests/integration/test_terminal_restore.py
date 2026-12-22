@@ -6,10 +6,13 @@ in the first part of this file.
 
 from __future__ import annotations
 
+import io
 import signal
 import textwrap
 
 import pytest
+
+from painted import InPlaceRenderer, _terminal
 
 from tests.pty_job import Job, modes_left
 
@@ -172,6 +175,68 @@ with InPlaceRenderer():
         output = job.output
     assert _given_back(end), end
     assert "\x1b[0m" in output[output.index("CUT") :]
+
+
+_CUT = """
+import sys
+class Cut:
+    def __init__(self, stream, after):
+        self.stream, self.after = stream, after
+    def __getattr__(self, name):
+        return getattr(self.stream, name)
+    def write(self, text):
+        at = text.find(self.after)
+        if at < 0:
+            return self.stream.write(text)
+        self.stream.write(text[: at + len(self.after)])
+        self.stream.flush()
+        self.after = "never again"
+        raise KeyboardInterrupt
+"""
+
+
+def test_ctrl_c_inside_a_frame_with_a_flag_leaves_the_terminal_wrapping() -> None:
+    source = f"""{_SURFACE}{_CUT}
+class Flag(App):
+    def render(self):
+        Block.text("\U0001f1fa\U0001f1f8", Style()).paint(self._buf, 0, 0)
+
+sys.stdout = Cut(sys.stdout, "\\x1b[?7l")
+asyncio.run(Flag().run())
+"""
+    with Job(source) as job:
+        end = job.notice()
+        output = job.output
+    assert "\x1b[?7l" in output and _given_back(end), end
+
+
+def test_ctrl_c_inside_a_link_closes_it() -> None:
+    source = f"""{_CUT}
+from painted import Block, InPlaceRenderer, RefScheme, use_refs
+sys.stdout = Cut(sys.stdout, "CUT")
+with use_refs(RefScheme("doc", lambda name: "https://x/" + name)), InPlaceRenderer() as live:
+    live.render(Block.text("CUT HERE", ref="doc:a"))
+"""
+    with Job(source) as job:
+        end = job.notice()
+        output = job.output
+    assert "https://x/a" in output and _given_back(end), end
+    assert "\x1b]8;;\x1b\\" in output[output.index("CUT") :]
+
+
+def test_a_terminal_that_is_gone_is_let_go_of() -> None:
+    """Its restore fails for good, so the signals are the program's again."""
+
+    class Gone(io.StringIO):
+        def write(self, text: str) -> int:
+            if "?25h" in text:
+                raise OSError("gone")
+            return super().write(text)
+
+    before = signal.getsignal(signal.SIGTERM)
+    with pytest.raises(OSError, match="gone"), InPlaceRenderer(Gone()):
+        assert _terminal._held
+    assert not _terminal._held and signal.getsignal(signal.SIGTERM) == before
 
 
 def test_failing_teardown_does_not_skip_the_restore() -> None:

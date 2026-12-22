@@ -7,6 +7,7 @@ from math import inf, isfinite, nan
 from typing import TYPE_CHECKING, Any
 
 from ..._sparkline_core import fraction, sparkline_text
+from ...core._row_ops import row_text, tiled
 from ...core._text_width import display_width, truncate_count, truncate_ellipsis
 from ...core.block import Block
 from ...core.cell import Style
@@ -208,14 +209,15 @@ def _chart_bars_themed(
         if isfinite(val):
             end = round(fraction(val, lo, hi) * bar_width)
             left, right = min(zero, end), max(zero, end)
-            bar = bar_empty * left + bar_filled * (right - left) + bar_empty * (bar_width - right)
+            parts = (bar_empty, left), (bar_filled, right - left), (bar_empty, bar_width - right)
+            bar = "".join([row_text(tiled(char, columns, Style())) for char, columns in parts])
         else:
             bar = " " * bar_width
 
-        row_text = lbl_text + bar + val_text.rjust(value_col)
+        text = lbl_text + bar + val_text.rjust(value_col)
         # Block.text truncates width-aware to `width`; a codepoint slice here
         # ([:width]) would drop trailing content for emoji/combining-mark labels
-        # where len(row_text) > display width.
-        rows.append(Block.text(row_text, Style(), width=width))
+        # where len(text) > display width.
+        rows.append(Block.text(text, Style(), width=width))
 
     return join_vertical(*rows)

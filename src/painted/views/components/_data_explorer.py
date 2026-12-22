@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ...core._normalize import freeze_fields
-from ...core._text_width import truncate_ellipsis
+from ...core._text_width import truncate_count, truncate_ellipsis
 from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import join_vertical
@@ -254,7 +254,7 @@ def data_explorer(
             line_text += f": {_format_leaf_value(node.value)}"
         elif not node.expanded:
             line_text += f" [{child_count(node.value)}]"
-        line_text = truncate_ellipsis(" ".join(line_text.splitlines()), width)
+        line_text = truncate_count(" ".join(line_text.splitlines()), width)
 
         row_style = cursor_style if is_cursor else Style()
         rows.append(Block.text(line_text, row_style, width=width))

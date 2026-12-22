@@ -2,7 +2,8 @@
 
 The count is executed lines of Python, which is the same on a busy machine as on an idle
 one. So these can hold a promise a stopwatch can't: work follows what is shown, not what
-exists, and nothing grows faster than its input.
+exists, and nothing grows faster than its input. Work inside one call to C, such as copying
+a row that is a tuple, isn't counted.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from collections.abc import Callable
 
 import pytest
 
-from painted import Block, Line, Style, border, join_horizontal, join_vertical, vslice
+from painted import Block, Line, Span, Style, border, join_horizontal, join_vertical, vslice
 from painted.core.block import Wrap
 from painted.core.buffer import Buffer
 from painted.core.writer import Writer
@@ -149,13 +150,15 @@ def test_nothing_grows_faster_than_its_input(make: Callable[[int], Operation]) -
 
 @pytest.mark.parametrize("text", ["हिन्दी में ", "é la carte ", "some words "])
 @pytest.mark.parametrize("wrap", [Wrap.NONE, Wrap.ELLIPSIS])
-def test_a_cut_costs_what_is_shown(text: str, wrap: Wrap) -> None:
+@pytest.mark.parametrize("spans", [1, 2])
+def test_a_cut_costs_what_is_shown(text: str, wrap: Wrap, spans: int) -> None:
     """However long the line is that it cuts."""
-    cut = [
-        lines_run(lambda n=n: Block.text(text * n, Style(), width=40, wrap=wrap))
-        for n in (N, 10 * N)
-    ]
-    assert cut[1] <= cut[0]
+
+    def cut(n: int) -> int:
+        line = Line((Span("log "), Span(text * n, Style(bold=True)))[-spans:])
+        return lines_run(lambda: line.wrap(40, wrap=wrap))
+
+    assert cut(10 * N) <= cut(N)
 
 
 def bytes_written(new: Buffer, old: Buffer) -> int:

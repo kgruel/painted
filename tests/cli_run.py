@@ -24,7 +24,7 @@ from painted.cli import run_cli
 
 INTERRUPTED = 128 + signal.SIGINT  # what a shell reports for KeyboardInterrupt
 _LIMIT = 10  # seconds before a run is stuck; no test passes by waiting
-_MODES = {"25": "h", "1049": "l", "1002": "l", "1003": "l", "1006": "l", "2026": "l"}
+_MODES = {"7": "h", "25": "h", "1049": "l", "1002": "l", "1003": "l", "1006": "l", "2026": "l"}
 _ESCAPE = re.compile(r"\x1b(?:\[[?0-9;]*[A-Za-z]|\][^\x1b]*\x1b\\)")
 
 

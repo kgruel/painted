@@ -245,6 +245,11 @@ class Writer:
             return (None, None)
         return (ref, uri)
 
+    def end_frame(self) -> str:
+        """What ends a frame that was cut short, wherever that was: each thing that a frame
+        turns on and then off again."""
+        return self.close_hyperlink() + self.reset_style() + "\x1b[?7h\x1b[?2026l"
+
     def move_cursor(self, x: int, y: int) -> str:
         """CSI escape for cursor positioning (1-based)."""
         return f"\x1b[{y + 1};{x + 1}H"
@@ -378,7 +383,8 @@ class Writer:
         self._stream.flush()
 
     def exit_alt_screen(self) -> None:
-        self._stream.write("\x1b[?1049l")
+        # The scroll region too, which a frame that was cut short can have left set.
+        self._stream.write(self.reset_scroll_region() + "\x1b[?1049l")
         self._stream.flush()
 
     def hide_cursor(self) -> None:
@@ -453,22 +459,6 @@ def print_block(
     stream.flush()
 
 
-def _block_ref_row(block: Block, row_idx: int) -> Sequence[str | None] | None:
-    """The ref row for a block row: per-cell grid, uniform block ref, or None.
-
-    Mirrors compose.py's ref-row idiom — a per-cell ``_refs`` override wins, else
-    the uniform whole-block ``ref``, else no refs — so the ANSI reader threads
-    denotation without reaching into Block for a bespoke accessor. Returns None on
-    the common (ref-less) path.
-    """
-    refs = block._refs
-    if refs is not None:
-        return refs[row_idx]
-    if block.ref is not None:
-        return (block.ref,) * block.width
-    return None
-
-
 def render_row_ansi(block: Block, row_idx: int, writer: Writer, *, clear_eol: bool = False) -> str:
     """Render one row of a Block to an ANSI string (no trailing newline).
 
@@ -482,7 +472,7 @@ def render_row_ansi(block: Block, row_idx: int, writer: Writer, *, clear_eol: bo
     terminals differ on how wide those are. A printed row can't: it may not start
     in the first column. On a terminal that disagrees, the rest of the row shifts.
     """
-    row, refs = block.row(row_idx), _block_ref_row(block, row_idx)
+    row, refs = block.row(row_idx), block.ref_row(row_idx)
     # Blanks at the end are padding. Written, they could reach the last column and wrap.
     end = len(row)
     while end and row[end - 1].char == " ":

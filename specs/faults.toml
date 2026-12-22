@@ -46,9 +46,9 @@ caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_o
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-            word_rows.append(pad_row(cells, width, pad_style))'''
+pad_row(cells[a:b], width, pad_style)'''
 new = '''
-            word_rows.append(pad_row(cells, width, Style()))'''
+pad_row(cells[a:b], width, Style())'''
 
 [[fault]]
 id = "W5"
@@ -201,14 +201,14 @@ new = '''
 [[fault]]
 id = "C8"
 promise = "wide chars"
-what = "word wrap measures runs with len()"
-caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+what = "a row may end between the halves of a wide character"
+caught_by = ["tests/property/test_text.py::test_char_wrap_fills_each_row_before_the_next"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-    return sum(display_width(text) for text, _style, _ref in runs)'''
+return stop - (stop < len(cells) and cells[stop].char == "")'''
 new = '''
-    return sum(len(text) for text, _style, _ref in runs)'''
+return stop'''
 
 [[fault]]
 id = "C9"
@@ -784,9 +784,9 @@ caught_by = ["tests/property/test_text.py::test_an_ellipsis_marks_a_cut_and_only
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-if len(cells) > width and wrap == Wrap.ELLIPSIS:'''
+        if wrap is Wrap.ELLIPSIS:'''
 new = '''
-if False:'''
+        if False:'''
 
 [[fault]]
 id = "O12"
@@ -1886,39 +1886,41 @@ new = "(0, 51, 102, 153, 204, 255)"
 
 [[fault]]
 id = "X2"
-promise = "private-helper behaviour"
-what = "take cursor loses the ref on a split run"
+promise = "refs"
+what = "a wrapped link loses its ref after the first row"
 caught_by = ["tests/property/test_text.py::test_char_wrap_fills_each_row_before_the_next"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-            prefix.append(("".join(pieces), style, ref))'''
+(*refs[a:b], '''
 new = '''
-            prefix.append(("".join(pieces), style, None))'''
+(*(refs[a:b] if a == 0 else [None] * (b - a)), '''
 
 [[fault]]
 id = "X3"
-promise = "private-helper behaviour"
-what = "_rest_runs restarts the split run"
+promise = "text kept"
+what = "word wrap loses a character where it breaks a long word"
 caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-for char, _, _ in divided[text][pos:]'''
+                start = stop
+        stop = end'''
 new = '''
-for char, _, _ in divided[text]'''
+                start = stop + 1
+        stop = end'''
 
 [[fault]]
 id = "X4"
-promise = "private-helper behaviour"
-what = "word split across two runs breaks between them"
-caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+promise = "exact width"
+what = "character wrap adds a blank row after a full one"
+caught_by = ["tests/property/test_text.py::test_char_wrap_fills_each_row_before_the_next"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-            if segments and segments[-1][0] == sp:'''
+    while len(cells) - start > width:'''
 new = '''
-            if segments and segments[-1][0] == sp and sp:'''
+    while len(cells) - start >= width:'''
 
 [[fault]]
 id = "X5"
@@ -2599,12 +2601,12 @@ caught_by = ["tests/property/test_clusters.py::test_what_text_is_divided_into"]
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-            if columns := _columns(part):
-                found'''
+                if columns := _columns(part):
+'''
 new = '''
-            part = part[0]
-            if columns := _columns(part):
-                found'''
+                part = part[0]
+                if columns := _columns(part):
+'''
 
 [[fault]]
 id = "N22"
@@ -2695,9 +2697,11 @@ caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_o
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-        if (line or not lines) and line_w + sp_w + word_w <= width:'''
+        if end - start > width:
+            if stop'''
 new = '''
-        if (line or not lines) and line_w + sp_w + word_w < width:'''
+        if end - start >= width:
+            if stop'''
 
 [[fault]]
 id = "F8"
@@ -2914,9 +2918,11 @@ caught_by = ["tests/integration/test_vectors.py::test_vector"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-        if (line or not lines) and line_w'''
+        if end - start > width:
+            if stop'''
 new = '''
-        if line and line_w'''
+        if end - start > width or not stop:
+            if stop'''
 
 [[fault]]
 id = "V1"
@@ -2989,7 +2995,7 @@ caught_by = ["tests/property/test_windows.py::test_an_explorer_row_is_whole_or_m
 [[fault.edits]]
 file = "views/components/_data_explorer.py"
 old = '''
-truncate_ellipsis(" ".join(line_text.splitlines()), width)'''
+truncate_count(" ".join(line_text.splitlines()), width)'''
 new = '''
 " ".join(line_text.splitlines())'''
 
@@ -3403,9 +3409,9 @@ caught_by = ["tests/property/test_cell_invariants.py::test_a_control_character_b
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f]")'''
+_CONTROLS = re.compile(r"([\x00-\x1f\x7f-\x9f])")'''
 new = '''
-_CONTROLS = re.compile(r"[\x00-\x1f]")'''
+_CONTROLS = re.compile(r"([\x00-\x1f])")'''
 
 [[fault]]
 id = "G13"
@@ -3415,9 +3421,9 @@ caught_by = ["tests/property/test_cell_invariants.py::test_a_control_character_b
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f]")'''
+_CONTROLS = re.compile(r"([\x00-\x1f\x7f-\x9f])")'''
 new = '''
-_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9e]")'''
+_CONTROLS = re.compile(r"([\x00-\x1f\x7f-\x9e])")'''
 
 [[fault]]
 id = "G14"
@@ -3427,9 +3433,9 @@ caught_by = ["tests/property/test_cell_invariants.py::test_a_control_character_b
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f]")'''
+_CONTROLS = re.compile(r"([\x00-\x1f\x7f-\x9f])")'''
 new = '''
-_CONTROLS = re.compile(r"[\x00-\x08\x0a-\x1f\x7f-\x9f]")'''
+_CONTROLS = re.compile(r"([\x00-\x08\x0a-\x1f\x7f-\x9f])")'''
 
 [[fault]]
 id = "L22"
@@ -3453,23 +3459,11 @@ caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_o
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-        if line:
-            # Word does not fit'''
+            if stop > start:
+'''
 new = '''
-        if line or (pending and not lines):
-            # Word does not fit'''
-
-[[fault]]
-id = "W19"
-promise = "control characters"
-what = "a tab does not end a word"
-caught_by = ["tests/integration/test_vectors.py::test_vector"]
-[[fault.edits]]
-file = "core/block.py"
-old = '''
-re.compile(r"([ \x00-\x1f\x7f-\x9f]+)")'''
-new = '''
-re.compile(r"( +)")'''
+            if stop > start or not rows:
+'''
 
 [[fault]]
 id = "G15"
@@ -3704,11 +3698,10 @@ caught_by = ["tests/property/test_text.py::test_a_cut_line_is_its_longest_start_
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-    if len(runs) < 2 or all([text.isascii() for text, _, _ in runs]):
-        return runs
+    if len(runs) == 1 or all([text.isascii() for text, _, _ in runs]):
 '''
 new = '''
-    return runs
+    if True:
 '''
 
 [[fault]]
@@ -3719,9 +3712,9 @@ caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_o
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-key=" ".__eq__'''
+if cell.char == " " else "x"'''
 new = '''
-key=lambda char: char[0] == " "'''
+if cell.char[:1] == " " else "x"'''
 
 [[fault]]
 id = "K11"
@@ -3731,9 +3724,9 @@ caught_by = ["tests/property/test_clusters.py::test_what_text_is_divided_into"]
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-len(composed := normalize("NFC", part)) < len(part)'''
+composed = normalize("NFC", cluster)'''
 new = '''
-len(composed := normalize("NFD", part)) < len(part)'''
+composed = normalize("NFD", cluster)'''
 
 [[fault]]
 id = "K12"
@@ -3871,7 +3864,7 @@ caught_by = ["tests/property/test_lenses.py::test_a_count_of_what_is_left_out_is
 file = "views/lens/shape.py"
 old = '''
     if not more:
-        return truncate_ellipsis(text, width)
+        return truncate_count(text, width)
 '''
 new = '''
     if more:
@@ -3898,9 +3891,9 @@ caught_by = ["tests/property/test_lenses.py::test_what_a_budget_leaves_out_leave
 [[fault.edits]]
 file = "views/lens/shape.py"
 old = '''
-truncate_ellipsis(f"{text} {current_icons().ellipsis}", width)'''
+truncate_count(f"{text} {current_icons().ellipsis}", width)'''
 new = '''
-truncate_ellipsis(text, width)'''
+truncate_count(text, width)'''
 
 [[fault]]
 id = "M11"
@@ -3910,9 +3903,9 @@ caught_by = ["tests/property/test_lenses.py::test_what_a_budget_leaves_out_leave
 [[fault.edits]]
 file = "views/lens/shape.py"
 old = '''
-counted_items(tags, " ", width) or truncate_count(f"set[{len(s)}]", width)'''
+text = text or truncate_count(f"set[{len(s)}]", width)'''
 new = '''
-counted_items(tags, " ", width) or f"set[{len(s)}]"'''
+text = text or f"set[{len(s)}]"'''
 
 [[fault]]
 id = "M12"
@@ -4112,9 +4105,9 @@ caught_by = ["tests/property/test_text.py::test_measuring_finds_the_longest_star
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-truncate(text, max_width - display_width(marker)) + marker'''
+truncate(text, max_width - display_width(marker)) + truncate(marker, max_width)'''
 new = '''
-truncate(text, max_width - len(marker)) + marker'''
+truncate(text, max_width - len(marker)) + truncate(marker, max_width)'''
 
 [[fault]]
 id = "CU10"
@@ -4212,3 +4205,344 @@ old = '''
 Block.text(truncate_count(text, width), Style(), width=width)'''
 new = '''
 Block.text(text, Style(), width=width)'''
+
+[[fault]]
+id = "CL19"
+promise = "characters"
+what = "composing a character makes it wider than its cells"
+caught_by = ["tests/property/test_clusters.py::test_text_divided_again_is_the_same"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+ or _columns(composed) != _columns(cluster)'''
+new = '''
+'''
+
+[[fault]]
+id = "CL20"
+promise = "characters"
+what = "composing a character leaves a mark at its end that joins the next letter"
+caught_by = ["tests/property/test_clusters.py::test_text_divided_again_is_the_same"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+len(composed) == 1 or composed[-1] == cluster[-1]'''
+new = '''
+True'''
+
+[[fault]]
+id = "W20"
+promise = "exact width"
+what = "word wrap takes each code point for a column"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+    if not columns.isascii():'''
+new = '''
+    if len(columns) != len(cells):'''
+
+[[fault]]
+id = "W21"
+promise = "refs"
+what = "in one column, a link moves to the character after a wide one that is left out"
+caught_by = ["tests/property/test_text.py::test_char_wrap_fills_each_row_before_the_next"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+refs and [refs[x] for x in narrow]'''
+new = '''
+refs'''
+
+[[fault]]
+id = "AS1"
+promise = "terminal restore"
+what = "a frame that is cut short leaves the terminal not wrapping"
+caught_by = ["tests/property/test_screen.py::test_a_frame_can_be_cut_short_anywhere_and_ended"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+"\x1b[?7h\x1b[?2026l"'''
+new = '''
+"\x1b[?2026l"'''
+
+[[fault]]
+id = "AS2"
+promise = "terminal restore"
+what = "a frame that is cut short leaves a link open"
+caught_by = ["tests/property/test_screen.py::test_a_frame_can_be_cut_short_anywhere_and_ended"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+return self.close_hyperlink() + self.reset_style()'''
+new = '''
+return self.reset_style()'''
+
+[[fault]]
+id = "AS3"
+promise = "terminal restore"
+what = "the end of a cut frame is not sent"
+caught_by = ["tests/integration/test_terminal_restore.py::test_ctrl_c_inside_a_frame_with_a_flag_leaves_the_terminal_wrapping"]
+[[fault.edits]]
+file = "_terminal.py"
+old = '''
+writer.stream.write(writer.end_frame())'''
+new = '''
+pass'''
+
+[[fault]]
+id = "AS4"
+promise = "terminal restore"
+what = "a terminal that is gone keeps the program's signals"
+caught_by = ["tests/integration/test_terminal_restore.py::test_a_terminal_that_is_gone_is_let_go_of"]
+[[fault.edits]]
+file = "_terminal.py"
+old = '''
+                self._let_go()  #'''
+new = '''
+                pass  #'''
+
+[[fault]]
+id = "AS5"
+promise = "live delivery"
+what = "a stream that cannot be opened leaves a blank screen"
+caught_by = ["tests/integration/test_live_screen.py::test_a_stream_that_cannot_be_opened_is_an_error_and_not_a_blank_screen"]
+[[fault.edits]]
+file = "cli/stream_surface.py"
+old = '''
+        try:
+            self._agen = self._fetch_stream()
+'''
+new = '''
+        self._agen = self._fetch_stream()
+        try:
+'''
+
+[[fault]]
+id = "AS6"
+promise = "live delivery"
+what = "a frame with no rows moves up one"
+caught_by = ["tests/property/test_screen.py::test_a_frame_with_no_rows_does_not_draw_over_what_was_there"]
+[[fault.edits]]
+file = "inplace.py"
+old = '''
+return f"\x1b[{rows}A" if rows else ""'''
+new = '''
+return f"\x1b[{rows}A"'''
+
+[[fault]]
+id = "AS7"
+promise = "live delivery"
+what = "the mark for the rows cut off is wider than the window"
+caught_by = ["tests/property/test_screen.py::test_the_mark_for_the_rows_cut_off_fits_the_window"]
+[[fault.edits]]
+file = "inplace.py"
+old = '''
+fit_marker(marker, viewport.columns)'''
+new = '''
+marker'''
+
+[[fault]]
+id = "AS8"
+promise = "exact width"
+what = "a wide bar pushes its number off the row"
+caught_by = ["tests/property/test_gauges.py::test_a_wide_bar_never_cuts_the_number_after_it"]
+[[fault.edits]]
+file = "views/lens/chart.py"
+old = '''
+row_text(tiled(char, columns, Style()))'''
+new = '''
+char * columns'''
+
+[[fault]]
+id = "AS9"
+promise = "values as given"
+what = "gaps move the mean, and the lowest value is not shown"
+caught_by = ["tests/property/test_gauges.py::test_a_gap_does_not_hide_the_lowest_value"]
+[[fault.edits]]
+file = "_sparkline_core.py"
+old = '''
+sum(v / len(finite) for v in finite)'''
+new = '''
+sum(v / n for v in finite)'''
+
+[[fault]]
+id = "AS10"
+promise = "cost"
+what = "one list in many places is looked at again in each"
+caught_by = ["tests/property/test_lenses.py::test_one_list_in_many_places_is_looked_at_once"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+    if (id(value), level) in seen:
+'''
+new = '''
+    if False:
+'''
+
+[[fault]]
+id = "AS11"
+promise = "omission evidence"
+what = "what a budget left out of a set comes back"
+caught_by = ["tests/property/test_lenses.py::test_what_a_budget_left_out_never_comes_back"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+counted_items(shown, " ", width, len(s) - len(shown))'''
+new = '''
+counted_items(tags, " ", width)'''
+
+[[fault]]
+id = "AS12"
+promise = "omission evidence"
+what = "what is too deep to look at counts as inside the budget"
+caught_by = ["tests/property/test_lenses.py::test_what_a_budget_left_out_never_comes_back"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+    if level >= _MAX_DEPTH:
+        return False
+'''
+new = '''
+    if level >= _MAX_DEPTH:
+        return True
+'''
+
+[[fault]]
+id = "AS13"
+promise = "control characters"
+what = "a mark joins the space of a tab"
+caught_by = ["tests/property/test_clusters.py::test_nothing_joins_a_control_character"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+    for i, piece in enumerate(_CONTROLS.split(seen)):'''
+new = '''
+    for i, piece in enumerate([_CONTROLS.sub(" ", seen)]):'''
+
+[[fault]]
+id = "AS14"
+promise = "exact width"
+what = "a negative gap makes rows longer than their block"
+caught_by = ["tests/property/test_compose.py::test_less_than_no_space_is_none"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+height, gap = max(b.height for b in blocks), max(gap, 0)'''
+new = '''
+height = max(b.height for b in blocks)'''
+
+[[fault]]
+id = "AS15"
+promise = "omission evidence"
+what = "a wide marker with no room gives way to a letter"
+caught_by = ["tests/property/test_text.py::test_a_wide_marker_with_no_room_leaves_a_blank_not_a_letter"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+    return truncate(text, max_width - display_width(marker)) + truncate(marker, max_width)
+'''
+new = '''
+    marker = truncate(marker, max_width)
+    return truncate(text, max_width - display_width(marker)) + marker
+'''
+
+[[fault]]
+id = "AS16"
+promise = "refs"
+what = "the column left after a marker is not linked"
+caught_by = ["tests/property/test_text.py::test_the_column_a_wide_character_leaves_is_linked_like_the_marker_before_it"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+*[refs[room]] * rest]'''
+new = '''
+*[refs[room]] * display_width(marker), *[None] * (rest - display_width(marker))]'''
+
+[[fault]]
+id = "AS17"
+promise = "values as given"
+what = "nothing has a bar"
+caught_by = ["tests/property/test_flame.py::test_nothing_has_no_bar_and_a_label_is_one_row"]
+[[fault.edits]]
+file = "views/lens/flame.py"
+old = '''
+ if val > 0 else 0
+        bar_height'''
+new = '''
+
+        bar_height'''
+
+[[fault]]
+id = "AS18"
+promise = "values as given"
+what = "false and zero are left out of a record"
+caught_by = ["tests/property/test_records.py::test_false_and_zero_are_told_and_what_is_empty_is_not"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+isinstance(value, (bool, int, float)) or bool(value)'''
+new = '''
+bool(value)'''
+
+[[fault]]
+id = "AS19"
+promise = "purity"
+what = "a lens is asked for a record that is not shown"
+caught_by = ["tests/property/test_records.py::test_a_lens_is_asked_once_for_what_is_shown"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+    if score is None or score >= 0.3:
+        block = record_line'''
+new = '''
+    if True:
+        block = record_line'''
+
+[[fault]]
+id = "AS20"
+promise = "prompt refusal"
+what = "a challenge that is shown as another is accepted"
+caught_by = ["tests/integration/test_declarations.py::test_a_prompt_that_could_not_be_answered_honestly_raises"]
+[[fault.edits]]
+file = "cli/prompts.py"
+old = '''
+if (seen := "".join(shown([self.challenge]))) != self.challenge:'''
+new = '''
+if (seen := "") and False:'''
+
+[[fault]]
+id = "W22"
+promise = "exact width"
+what = "a long word that ends with its row leaves a blank one"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+            while end - start > width:'''
+new = '''
+            while end - start >= width:'''
+
+[[fault]]
+id = "W23"
+promise = "exact width"
+what = "a line of several rows is as wide as its first"
+caught_by = ["tests/property/test_text.py"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+for text, _, _ in line])) for line in lines])'''
+new = '''
+for text, _, _ in line])) for line in lines[:1]])'''
+
+[[fault]]
+id = "AS21"
+promise = "cost"
+what = "cutting a line of two spans divides all of it"
+caught_by = ["tests/property/test_cost.py::test_a_cut_costs_what_is_shown"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+clusters("".join(texts), max_width)'''
+new = '''
+clusters("".join(texts))'''

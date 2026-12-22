@@ -522,3 +522,24 @@ def test_a_record_with_no_room_beside_its_indent_leaves_one_mark(draw, width, ic
         assert block.width == width
         assert lines(block)[1:2] == [row]
         assert len([line for line in lines(block) if line]) == 2
+
+
+def test_false_and_zero_are_told_and_what_is_empty_is_not() -> None:
+    payload = {"ok": False, "count": 0, "note": "", "more": None, "tags": []}
+    assert lines(record_line(NOON, "log", payload, Zoom.SUMMARY, None)) == [
+        "12:05 [log] ok=False count=0"
+    ]
+
+
+@pytest.mark.parametrize("score, asked", [(0.0, [Zoom.SUMMARY]), (0.5, [Zoom.FULL])])
+def test_a_lens_is_asked_once_for_what_is_shown(score: float, asked: list[Zoom]) -> None:
+    seen: list[Zoom] = []
+
+    def lens(kind: str, payload: dict, zoom: Zoom) -> str:
+        seen.append(zoom)
+        return "X"
+
+    record_line_composed(
+        NOON, "a", {}, Zoom.FULL, 40, attention_fn=lambda *_: score, payload_lens=lens
+    )
+    assert seen == asked

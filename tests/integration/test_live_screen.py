@@ -259,3 +259,12 @@ def test_a_fault_in_the_apps_own_listener_is_never_lost(argv):
         assert str(exc) == "mine"
     else:
         assert (ran.code, ran.err) == (1, "mine\n")
+
+
+@pytest.mark.parametrize("delivery", ["surface", "inplace"])
+def test_a_stream_that_cannot_be_opened_is_an_error_and_not_a_blank_screen(delivery):
+    def stream():
+        raise ValueError("boom")
+
+    result = _go(stream, live_delivery=delivery)
+    assert result.code == 1 and "boom" in (result.err or result.out)

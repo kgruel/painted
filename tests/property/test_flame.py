@@ -55,13 +55,13 @@ def read(block: Block, y: int, start: int, stop: int) -> Row:
     row, muted = block.row(y), current_palette().muted
     segments, remainder, x = [], None, start
     for style, run in groupby(row[start:stop], key=lambda cell: cell.style):
-        run_text = "".join(cell.char for cell in run)
-        segment = Segment(run_text.rstrip(), x, len(run_text))
+        cells = list(run)
+        segment = Segment("".join([cell.char for cell in cells]).rstrip(), x, len(cells))
         if style == muted:
             remainder = segment
         elif style != Style():
             segments.append(segment)
-        x += len(run_text)
+        x += len(cells)
     return Row(segments, remainder)
 
 
@@ -182,3 +182,13 @@ def test_the_callers_colors_win_and_none_at_all_still_draws() -> None:
     assert row_text(flame_lens({"a": 1}, 1, 3, colors=()), 0) == "a  "
     with use_palette(Palette(series=())):
         assert row_text(flame_lens({"a": 1}, 1, 3), 0) == "a  "
+
+
+def test_a_wide_label_is_as_wide_as_its_columns() -> None:
+    assert read(flame_lens({"日": 1}, 1, 2), 0, 0, 2).segments == [Segment("日", 0, 2)]
+
+
+def test_nothing_has_no_bar_and_a_label_is_one_row() -> None:
+    block = flame_lens({"a": 0, "b": 1}, 1, 2, height=2)
+    assert [cell.style.reverse for cell in block.row(0)] == [False, True]
+    assert flame_lens({"a\nb": 1}, 1, 5, height=2).height == 2

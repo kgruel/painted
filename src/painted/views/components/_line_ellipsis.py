@@ -52,8 +52,9 @@ def ellipsize_line(
     text = "".join([span.text for span in line.spans])
     if fits(text, max_width):
         return line
-    marker = truncate(current_icons().ellipsis if marker is None else marker, max_width)
-    room = max_width - display_width(marker)
+    marker = current_icons().ellipsis if marker is None else marker
+    room = max(max_width - display_width(marker), 0)
+    marker = truncate(marker, max_width)
     if side is EllipsisSide.END:
         hidden = cut = fits_to(text, room)
         kept = line._between(0, cut)

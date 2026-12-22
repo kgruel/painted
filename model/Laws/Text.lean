@@ -173,6 +173,17 @@ theorem ellipsize_fits (n : Nat) (pad : σ) (marker gs : List (Placed σ))
   simp only [ellipsize, h, ite_true]
   exact fit_all n pad gs h
 
+/-- A marker keeps its characters. Only their style changes. -/
+theorem restyle_keeps (s : σ) (gs : List (Placed σ)) :
+    (restyle s gs).map (fun g => (g.glyph, g.wide)) = gs.map (fun g => (g.glyph, g.wide)) ∧
+      ∀ g ∈ restyle s gs, g.style = s := by
+  constructor
+  · simp [restyle]
+  · intro g hg
+    simp only [restyle, List.mem_map] at hg
+    obtain ⟨_, _, rfl⟩ := hg
+    rfl
+
 theorem restyle_width (s : σ) (gs : List (Placed σ)) :
     (cells (restyle s gs)).length = (cells gs).length := by
   induction gs with

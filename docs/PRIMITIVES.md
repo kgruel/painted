@@ -61,7 +61,7 @@ cell = Cell("x", style)
 | `put_text(x, y, text, style)` | Write string |
 | `fill(x, y, w, h, char, style)` | Fill rectangle |
 | `region(x, y, w, h)` | Get clipped BufferView |
-| `diff(other)` | List of changed CellWrites |
+| `diff(other)` | List of CellWrites: what changed, and what a flag or an accent could be drawn over |
 | `clone()` | Deep copy for diffing |
 
 A buffer never holds half of a wide character. Where an edge cuts one, or something is
@@ -70,7 +70,7 @@ written over one half, what is left is a blank with the same style and ref.
 ```python
 buf = Buffer(80, 24)
 buf.put_text(0, 0, "Hello", Style(fg="green"))
-changes = new_buf.diff(old_buf)  # only what changed
+changes = new_buf.diff(old_buf)  # not the whole screen
 ```
 
 **BufferView** — Clipped, translated window into a Buffer. Same API as Buffer for put/put_text/fill.

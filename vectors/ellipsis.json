@@ -213,6 +213,16 @@
     "expect": [["a", "plain"], ["b", "plain"], ["日", "link"], ["", "link"], ["…", "link"]]
   },
   {
+    "name": "the spare column after a marker carries the link too",
+    "kind": "ellipsis",
+    "law": "ellipsize_cuts",
+    "text": [{"text": "日本", "widths": [2, 2], "style": "link"}],
+    "width": 2,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "line": "plain",
+    "expect": [["…", "link"], [" ", "link"]]
+  },
+  {
     "name": "a marker after a link is not linked",
     "kind": "ellipsis",
     "law": "ellipsize_cuts",
