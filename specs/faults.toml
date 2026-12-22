@@ -2253,3 +2253,62 @@ new = '''
                 column,
                 align=Align.START,
                 header='''
+
+[[fault]]
+id = "Q1"
+promise = "cost"
+what = "table reads every row though no column needs it"
+caught_by = ["tests/property/test_cost.py::test_a_window_costs_the_window"]
+[[fault.edits]]
+file = "views/components/_table.py"
+old = '''
+    if sized:
+        for row in rows:
+            for i in sized:
+'''
+new = '''
+    if True:
+        for row in rows:
+            for i in range(n):
+'''
+
+[[fault]]
+id = "Q2"
+promise = "cost"
+what = "data_explorer flattens its data again on every move"
+caught_by = ["tests/property/test_cost.py::test_a_window_costs_the_window"]
+[[fault.edits]]
+file = "views/components/_data_explorer.py"
+old = '''
+        object.__setattr__(moved, "_nodes", self._nodes)
+'''
+new = '''
+        pass
+'''
+
+[[fault]]
+id = "Q3"
+promise = "cost"
+what = "list_view measures every item, not the visible ones"
+caught_by = ["tests/property/test_cost.py::test_a_window_costs_the_window"]
+[[fault.edits]]
+file = "views/components/_list_view.py"
+old = '''
+        content_w = max(items[i].width for i in range(start, end))
+'''
+new = '''
+        content_w = max([it.width for it in items][start:end])
+'''
+
+[[fault]]
+id = "Q4"
+promise = "cost"
+what = "a frame resends every cell"
+caught_by = ["tests/property/test_cost.py::test_one_changed_cell_writes_one_cell"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+            elif not cell_same:'''
+new = '''
+            else:'''
+

@@ -75,6 +75,7 @@ tier either: it's the curated tree `ty` type-checks (see below), executed by not
 |-----------|----------------|---------|
 | a pure function's behavior (a bug fix, a new branch) | `tests/unit/test_<module>.py` | a specific input→output regression |
 | an invariant that should hold for *any* input (width math, compose arithmetic, writer totality, frozen-state round-trips) | `tests/property/` | Hypothesis proves the law, not one case |
+| what an operation may cost (a window costs the window; nothing outgrows its input) | `tests/property/test_cost.py` | it counts executed lines, not seconds, so a busy machine can't fail it |
 | what a `Block` *looks like* (color, bold, borders, a palette role, a ref/link) | `tests/appearance/` | the char+style+ref grid is the contract object; plain-text asserts can't see Style |
 | CLI flag surface, mode dispatch, `run_cli`/`run_app`, exit codes, JSON/live/plain delivery | `tests/integration/` | the assembled path, not a piece of it |
 | when a terminal mode is taken or given back, or a signal is handled | `specs/terminal.spock` (a `bug_` model) and `tests/integration/test_terminal_restore.py` | only a real pseudo-terminal shows what the shell gets back; `tests/pty_job.py` runs the program as a shell's job |

@@ -128,6 +128,8 @@ breaking changes.
 - **`tool | head -1` ends quietly with status 141**, not with a traceback.
 - **Ctrl-C on a piped or `--plain` live stream prints its last frame.** It used to print
   nothing. The exit code is still 0.
+- **`table()` reads only the visible rows when no column is sized to its content.** With
+  fixed or `Fill` columns, 200,000 rows took over 200 ms a frame and now take about 2.
 
 ## [0.15.0] — 2026-09-28
 
