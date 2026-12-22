@@ -1,11 +1,7 @@
-"""Demo discovery — the render-free half of the demos CLI.
+"""Demo discovery — finding demo files and reading their docstrings.
 
-Split out of ``_demo_cli.py`` so the completion path can list demo names without
-dragging the renderer onto the no-renderer-on-TAB path: ``_demo_cli`` imports
-``painted`` (Block, Style, …) to *render* the demo list, but discovery itself is
-pure ``ast``/``pathlib`` — finding files and reading their docstrings. The
-``demos`` completer imports only this module, so ``painted demos <TAB>`` stays
-light. ``_demo_cli`` re-exports these names, so existing importers are unaffected.
+Pure ``ast``/``pathlib``: it imports neither the demos nor the renderer, so build
+tooling can use it as is. ``_demo_cli`` renders the list and re-exports these names.
 """
 
 from __future__ import annotations
@@ -33,17 +29,8 @@ class DemoEntry:
 # Discovery
 # ---------------------------------------------------------------------------
 
-# In-process memo, BY DESIGN not a cross-process one. It serves the `painted
-# demos` render path (one process, discover_demos called repeatedly); it is COLD
-# on every TAB, because each completion is a fresh subprocess that calls
-# discover_demos exactly once. So it does not reduce TAB latency — measured ~40ms
-# to ast.parse the ~39 demo files (of a ~65ms TAB). That cost was weighed and left
-# alone (docs/COMPLETION_DESIGN.md §7): nothing crosses the ~100ms perception
-# floor, and a cross-process disk cache would trade an imperceptible saving for a
-# write on the render-free TAB path plus a staleness class. If demo discovery is
-# ever measured genuinely hot, the home is a build-time drift-gated manifest
-# (the ./dev panels / outputgen pattern), not a runtime cache — a JSON read, zero
-# runtime write, zero staleness. Do not promote this memo to disk.
+# In-process memo: `painted demos` calls discover_demos repeatedly, and each call would
+# otherwise parse every demo file again.
 _CACHE: list[DemoEntry] | None = None
 
 # Public within this private discovery module so build tooling can consume the

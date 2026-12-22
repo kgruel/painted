@@ -16,6 +16,7 @@ Usage:
 
 from __future__ import annotations
 
+import argparse
 import json
 import shutil
 import sys
@@ -24,19 +25,17 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..core.errors import DeclarationError
-from .types import Format, Tag, Zoom, check_declarations
+from .types import Format, OutputMode, Tag, Zoom, check_declarations, populate_parser
 
 if TYPE_CHECKING:
-    import argparse
-
     from ..core.block import Block
     from ..core.doc import Doc, Node
     from .help import HelpArg
     from .prompts import Prompt
 
 # core.doc and .help are imported lazily inside the render methods below, never
-# at module top: constructing an AppCommand and completing it must not pull the
-# renderer (the no-renderer-on-TAB rule). The render path pays the import only
+# at module top: declaring commands and building app_parser must not pull the
+# renderer, because a TAB press pays for whatever they load. The render path pays the import only
 # when -h / no-args actually renders help — mirroring how _render_doc already
 # defers core.fidelity.
 
@@ -75,8 +74,8 @@ class AppCommand:
     the handler's ``run_cli(add_args=...)`` call (cf. ``tags``). Declaring it
     here lets one callback serve three consumers — the parse (the handler's
     run_cli), the intercepted ``-h`` (derived via ``command_defs``), and
-    completion (which walks ``build_parser(add_args=...)``) — without the
-    handler ceasing to be opaque. It supersedes ``help_args``: where
+    ``app_parser``, which shell completion reads — without the handler ceasing
+    to be opaque. It supersedes ``help_args``: where
     ``help_args`` re-describes args already declared in code, ``add_args`` *is*
     the declaration, introspected directly. The callback must be a pure parser
     builder (it is invoked to introspect the args; it must only call
@@ -86,7 +85,7 @@ class AppCommand:
     (docs/PROMPTS_DESIGN.md §6, §12 step 4): the author passes the *same* list
     to both this field and the handler's ``run_cli(prompts=...)`` call. Without
     the mirror, a declared prompt's flag would exist inside the handler's own
-    parser but stay invisible to the intercepted ``-h`` and to ``<TAB>`` — the
+    parser but stay invisible to the intercepted ``-h`` and to ``app_parser`` — the
     two surfaces that never construct or run the handler.
     """
 
@@ -197,16 +196,6 @@ class AppRunner:
 
     def run(self, argv: list[str]) -> int:
         """Route argv to command handler, or show help."""
-        # Completion gate first: when the shell glue calls back (the
-        # _PAINTED_COMPLETE env var), emit candidates and exit before any
-        # routing or rendering — the no-renderer-on-TAB path. The import is
-        # lazy so constructing/running normally never pulls the transport.
-        from .completion_shell import completion_active, run_completion
-
-        shell = completion_active()
-        if shell is not None:
-            return run_completion(self.commands, prog=self.prog, default=self.default, shell=shell)
-
         # No args → painted help
         if not argv:
             return self._handle_help([])
@@ -328,12 +317,9 @@ class AppRunner:
             body.append(Prose(cmd.description))
         if cmd_defs:
             body.append(Defs(cmd_defs))
-        # include_options: the second and third reflections must agree —
-        # completion (build_parser walk) offers the framework grammar for
-        # every command, so the intercepted -h must document it too, at the
-        # subordinated depth (terse under default -h when command args lead,
-        # expanded under -vv). Suppressing it entirely made TAB offer flags
-        # -h never showed (loops review: intercepted-help-omits-framework-flags).
+        # Every command accepts the framework's flags, and app_parser holds them, so the
+        # intercepted -h documents them too: terse under a default -h when the command's
+        # own args lead, expanded under -vv.
         body.extend(framework_sections(framework_depth, tags=cmd.tags, prompts=cmd.prompts))
 
         prog = f"{self.prog} {cmd.name}" if self.prog else cmd.name
@@ -365,7 +351,6 @@ def run_app(
     prog: str | None = None,
     description: str | None = None,
     default: AppCommand | None = None,
-    aliases: Sequence[str] = (),
 ) -> int:
     """Run an app with command routing and painted help.
 
@@ -379,7 +364,7 @@ def run_app(
     ``tags``, each mirroring the handler's own declarations — without any of
     them, ``-h`` falls through to the handler. Prefer ``add_args`` (the same
     callback the handler passes to ``run_cli``): one declaration introspected
-    for help and completion alike.
+    for help and ``app_parser`` alike.
 
     Args:
         argv: Command-line arguments (sys.argv[1:])
@@ -390,57 +375,53 @@ def run_app(
             shorthand). Its handler receives the *full* argv. Often the same
             AppCommand also appears in ``commands`` so it stays in help; omitted,
             an unmatched token is an error.
-        aliases: Alternate program entry points installed from the same main
-            (e.g. loops installs ``loops`` and ``sl``). Not routing aliases —
-            those are per-command (``AppCommand.aliases``) — this widens which
-            invoked names the generated ``completion`` command registers shell
-            glue for. Declared only, never auto-detected; default ``()`` keeps
-            emitted glue byte-identical to before.
 
     Returns:
         Exit code (0 for success)
     """
     return AppRunner(
-        commands=_with_completion(tuple(commands), prog, aliases),
+        commands=tuple(commands),
         prog=prog,
         description=description,
         default=default,
     ).run(argv)
 
 
-def _with_completion(
-    commands: tuple[AppCommand, ...], prog: str | None, aliases: Sequence[str] = ()
-) -> tuple[AppCommand, ...]:
-    """Append the framework's ``completion`` command unless the app owns the name.
+def app_parser(
+    commands: Sequence[AppCommand], *, prog: str | None = None
+) -> argparse.ArgumentParser:
+    """One argparse parser for a ``run_app`` command list.
 
-    Every ``run_app`` roster gains ``completion`` (emit shell glue) for free —
-    the third reflection delivered without per-app wiring. If the consumer
-    already declares a ``completion`` command or alias, theirs stands and the
-    injection is skipped: the auto-add must not turn a working app into a
-    construction-time collision (the alias-collision check would otherwise
-    raise). Lazy import keeps the transport off the module-load path.
+    ``run_app`` routes by hand and never builds this. It is for tools that read
+    parsers, shell completion above all::
 
-    ``aliases`` (alternate program names) rides straight into
-    ``completion_handler`` so the emitted glue registers every declared entry
-    point, not just ``prog``."""
-    from .completion_shell import (
-        COMPLETION_COMMAND_NAME,
-        completion_add_args,
-        completion_handler,
-    )
+        argcomplete.autocomplete(app_parser(COMMANDS, prog="hlab"))
+        sys.exit(run_app(sys.argv[1:], COMMANDS, prog="hlab"))
 
-    taken = {c.name for c in commands} | {a for c in commands for a in c.aliases}
-    if COMPLETION_COMMAND_NAME in taken:
-        return commands
-    return commands + (
-        AppCommand(
-            COMPLETION_COMMAND_NAME,
-            "Set up shell completion (print the glue, or --install it)",
-            completion_handler(prog, aliases),
-            detail=(
-                f"{prog or 'app'} completion --install"
-                f'   (or print: completion zsh > "${{fpath[1]}}/_{prog or "app"}")'
-            ),
-            add_args=completion_add_args,
-        ),
-    )
+    Every command is a subparser holding what the command declares (``add_args``,
+    ``tags``, ``prompts``) plus the framework's flags. Building it loads no renderer
+    and runs no handler.
+
+    Two things are left out rather than guessed. The mode flags (``-i``, ``--live``,
+    ``--static``), because an ``AppCommand`` does not say which modes its handler
+    supports. And a ``default`` command's bare arguments, because argparse has no
+    way to spell "a command name or else that command's first argument".
+    """
+    root = argparse.ArgumentParser(prog=prog, add_help=False)
+    root.add_argument("-h", "--help", action="help", help=argparse.SUPPRESS)
+    subparsers = root.add_subparsers(dest="command", metavar="COMMAND")
+    for cmd in commands:
+        sub = subparsers.add_parser(
+            cmd.name,
+            aliases=cmd.aliases,
+            help=cmd.description.replace("%", "%%"),
+            add_help=False,
+        )
+        populate_parser(
+            sub,
+            add_args=cmd.add_args,
+            tags=cmd.tags,
+            prompts=cmd.prompts,
+            modes={OutputMode.STATIC},
+        )
+    return root

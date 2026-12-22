@@ -139,8 +139,6 @@ its context manager.
 - `AttributeError` sites (module `__getattr__`, frozen-dataclass
   immutability) — the attribute protocol *requires* `AttributeError`;
   wrapping it would break `hasattr` and lazy-import machinery.
-- `_CompletionArgError` — private argparse control flow inside the
-  completion protocol, never crosses the public surface.
 - `_doc_pages.py:435` `RuntimeError` — dev-only docs server; environmental
   failure, not a painted contract, and not in the wheel's supported surface.
 - **The never-raise law is unaffected.** Delivery seams (diagnostics

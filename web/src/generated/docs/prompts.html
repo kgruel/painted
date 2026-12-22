@@ -10,7 +10,7 @@
 <dd class="detail">values= is an open tuple; vocabulary= is a declared Vocabulary whose members are the legal values — the mark channel styles them wherever the answer renders.</dd>
 <dt>Input(name, question, parse=, completer=, default=)</dt>
 <dd>A free-text question over an open domain.</dd>
-<dd class="detail">parse raises to reject; its return value becomes the answer. completer= rides the third reflection; without one the flag falls back to file/dir completion.</dd>
+<dd class="detail">parse raises to reject; its return value becomes the answer. completer= is an argcomplete completer for the generated flag.</dd>
 <dt>ctx.ask(name_or_prompt)</dt>
 <dd>The single door an answer comes through — memoized, fires at most once per run.</dd>
 <dd class="detail">A Tag&#x27;s answer lives in ctx.args; a Prompt&#x27;s answer lives behind ctx.ask — never both, so nothing silently bypasses the resolution ladder.</dd>
@@ -20,7 +20,7 @@
 </dl>
 <section id="what-you-get-for-free">
 <h2>What you get for free</h2>
-<p>Declare a prompt beside your tags and it generates its own flag, its own -h entry, and completion of its answer values — with zero prompt-specific code in any of the three. At a TTY, the same declaration renders and reads an answer; everywhere else, it resolves from the flag or the declared default and leaves one line of proof.</p>
+<p>Declare a prompt beside your tags and it generates its own flag and its own -h entry, and argcomplete can complete its answer values. At a TTY, the same declaration renders and reads an answer; everywhere else, it resolves from the flag or the declared default and leaves one line of proof.</p>
 <figure>
 <pre class="painted-output">✓ force: no (default)   
 ✓ scope: local (default)

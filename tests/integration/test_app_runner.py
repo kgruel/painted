@@ -245,8 +245,7 @@ class TestSubcommandHelp:
 
     def test_subcommand_help_shows_framework_groups(self, capsys):
         """Zoom/Format groups render in subcommand help — the -h reflection
-        must document the same framework grammar completion offers (the
-        second and third reflections agree)."""
+        must document the same framework grammar app_parser holds."""
         runner, _ = self._make_runner()
         rc = runner.run(["emit", "-h", "-vv", "--plain"])
         assert rc == 0
@@ -274,7 +273,7 @@ class TestSubcommandHelp:
         data = json.loads(captured.out)
         assert data["title"] == "loops emit"
         # The description is the leading Prose; framework grammar groups
-        # follow the command args (reflection parity with completion),
+        # follow the command args (as in app_parser),
         # Help last.
         headings = [n.get("heading") for n in data["body"] if "heading" in n]
         assert headings[-1] == "Help"
@@ -570,7 +569,7 @@ class TestNesting:
 
 class TestAddArgsDeclaration:
     """AppCommand.add_args — the convention-single-source arg mirror (decision
-    B, additive form): one callback drives intercepted -h and completion, and
+    B, additive form): one callback drives intercepted -h and app_parser, and
     coexists with help_args."""
 
     @staticmethod
@@ -610,6 +609,20 @@ class TestAddArgsDeclaration:
         assert "-s, --since" in out
         assert "--dry-run" in out
 
+    def test_add_args_help_strings_follow_argparse_percent_rules(self, capsys):
+        def add_args(p):
+            p.add_argument("--since", default="1h", help="Lower bound (default: %(default)s)")
+            p.add_argument("--fill", help="Stop at 90%% full")
+            # argparse itself refuses this one from 3.14; older versions let it in.
+            p.add_argument("--raw").help = "Up to 50% of disk"
+
+        cmd = AppCommand("read", "Read", lambda argv: 0, add_args=add_args)
+        assert AppRunner(commands=(cmd,), prog="x").run(["read", "-h", "--plain"]) == 0
+        out = capsys.readouterr().out
+        assert "Lower bound (default: 1h)" in out
+        assert "Stop at 90% full" in out
+        assert "Up to 50% of disk" in out
+
     def test_no_decls_still_passes_through(self):
         runner, called = self._make_runner()
         runner.run(["status", "-h"])
@@ -632,7 +645,7 @@ class TestAddArgsDeclaration:
         assert "--fresh" in out
 
     def test_build_parser_walks_command_add_args(self):
-        """The completion consumer: build_parser(add_args=cmd.add_args) lists the
+        """build_parser(add_args=cmd.add_args) lists the
         command's flags alongside the framework flags."""
         from painted.cli import build_parser
 

@@ -64,32 +64,48 @@ def _arg_def(arg: HelpArg) -> Def:
     return Def(term=arg.name, summary=summary)
 
 
-def _add_args_defs(add_args_fn: Callable[[argparse.ArgumentParser], None]) -> list[Def]:
-    """Introspect an add_args callback into Defs via the shared parser walk —
-    the help projection of ArgSpec (completion projects the same walk to
-    Candidates). Each option's full term ("-s, --since") is kept intact."""
-    from ._argwalk import walk_args
+def _action_rows(parser: argparse.ArgumentParser) -> list[argparse.Action]:
+    """The actions help lists: all but ``-h`` itself and SUPPRESS-ed ones."""
+    return [
+        a
+        for a in parser._actions
+        if not isinstance(a, argparse._HelpAction) and a.help is not argparse.SUPPRESS
+    ]
 
+
+def _term(action: argparse.Action) -> str:
+    """Every option string joined ("-s, --since"), or a positional's dest."""
+    return ", ".join(action.option_strings) or action.dest
+
+
+def _add_args_defs(add_args_fn: Callable[[argparse.ArgumentParser], None]) -> list[Def]:
+    """Introspect an add_args callback into Defs, off a throwaway parser.
+
+    These help strings are argparse's own, so ``%(default)s`` and ``%%`` expand here
+    as they would in argparse. A string argparse could not expand is shown as written.
+    """
     parser = argparse.ArgumentParser(add_help=False)
     add_args_fn(parser)
-    return [Def(term=spec.term, summary=spec.help) for spec in walk_args(parser)]
+    formatter = parser._get_formatter()
+
+    def summary(action: argparse.Action) -> str:
+        try:
+            return formatter._expand_help(action) if action.help else ""
+        except (ValueError, TypeError, KeyError):
+            return action.help or ""
+
+    return [Def(term=_term(a), summary=summary(a)) for a in _action_rows(parser)]
 
 
 def _prompts_defs(prompts: Sequence[Prompt[Any]]) -> list[Def]:
-    """Declared prompts as Defs — the help projection of the same ArgSpec walk
-    completion projects to Candidates (the one-walk principle, extended to the
-    fourth reflection, docs/PROMPTS_DESIGN.md §12 step 4). Mirrors
-    ``_add_args_defs`` exactly: register the real flag(s) on a throwaway
-    parser via ``Prompt.add_to_parser`` — the same call ``build_parser`` makes
-    for the live parser — then walk it, so a prompt's help text (and HARD's
-    two-row asymmetry: a value-carrying yes, a bare no) is read off the one
-    place it's authored, never re-described here."""
-    from ._argwalk import walk_args
-
+    """Declared prompts as Defs: register the real flags on a throwaway parser, via the
+    same ``Prompt.add_to_parser`` call ``build_parser`` makes, and read them back. So a
+    prompt's help text, HARD's two rows included, is authored in one place. A question
+    is plain text, never %-expanded."""
     parser = argparse.ArgumentParser(add_help=False)
     for prompt in prompts:
         prompt.add_to_parser(parser)
-    return [Def(term=spec.term, summary=spec.help) for spec in walk_args(parser)]
+    return [Def(term=_term(a), summary=a.help or "") for a in _action_rows(parser)]
 
 
 def command_defs(

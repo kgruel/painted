@@ -1662,13 +1662,12 @@ class TestCliRunnerLiveStreaming:
 
 
 # =============================================================================
-# Slice 1 — additive completion enablers: build_parser, ctx.args, fetch arity
+# build_parser, ctx.args, fetch arity
 # =============================================================================
 
 
 class TestBuildParser:
-    """build_parser builds the same parser without render/fetch — the parser
-    completion and help walk."""
+    """build_parser builds the same parser without render/fetch."""
 
     def test_builds_framework_flags(self):
         from painted.cli.types import build_parser

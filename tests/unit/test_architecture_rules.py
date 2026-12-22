@@ -156,14 +156,6 @@ def private_symbols(tree: Tree) -> Report:
         rule="public modules import no private name from a sibling",
         per="module",
         exclude=["painted.core.*"],
-        allow=Allow(
-            pin=1,
-            entries={
-                "painted.cli.completion_shell[painted.cli.complete:_tolerant_split]": Exempt(
-                    "the shell transport and complete_line share one tokenizer"
-                ),
-            },
-        ),
         fix="use the sibling's public name, or move the helper into a shared _module",
     )
 

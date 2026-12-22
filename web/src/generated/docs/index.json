@@ -5,7 +5,7 @@
   },
   {
     "name": "completion",
-    "description": "Shell completion: TAB completes commands, flags, choices, and dynamic values"
+    "description": "Shell completion: hand argcomplete a parser that holds every declaration"
   },
   {
     "name": "diagnostics",

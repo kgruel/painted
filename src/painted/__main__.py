@@ -11,17 +11,13 @@ from __future__ import annotations
 import sys
 from typing import TYPE_CHECKING
 
-from painted.cli import AppCommand, complete_via, run_app
+from painted.cli import AppCommand, run_app
 
 if TYPE_CHECKING:
     import argparse
 
-    from painted.cli import Candidate, CompletionContext
-
-# painted's own front door stays render-free until it actually renders: the
-# top-level `from painted import Block, …` is deferred into the dispatch
-# functions that print, so `painted <TAB>` (the completion gate) and the demos
-# completer below never pull the renderer.
+# The top-level `from painted import Block, …` is deferred into the functions that
+# print, so dispatching a command does not load the renderer first.
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -44,13 +40,6 @@ def main(argv: list[str] | None = None) -> int:
         ),
         AppCommand("tour", "Interactive tour", _tour_dispatch),
     ]
-    # Hidden completion smoke backdoor — a render-free way to eyeball the
-    # producer without the shell transport's env vars (the real path is the
-    # injected `completion` command + the _PAINTED_COMPLETE gate, S4). Pokes the
-    # *raw* roster directly: `painted __complete "painted de"` → demos/demo/docs.
-    if args and args[0] == "__complete":
-        return _complete_dispatch(args[1:], commands)
-
     return run_app(
         args,
         commands,
@@ -59,59 +48,15 @@ def main(argv: list[str] | None = None) -> int:
     )
 
 
-def _complete_dispatch(args: list[str], commands: list[AppCommand]) -> int:
-    """Print completion candidates for a raw line — value, then a tab and the
-    description when present (the zsh _describe shape the S4 transport formats)."""
-    from painted.cli.complete import complete_line
-
-    line = args[0] if args else ""
-    point = int(args[1]) if len(args) > 1 else None
-    for cand in complete_line(line, point, commands=commands, prog="painted"):
-        print(f"{cand.value}\t{cand.description}" if cand.description else cand.value)
-    return 0
-
-
 def _demos_add_args(parser: argparse.ArgumentParser) -> None:
-    """Declare the demos `name` positional and hang the demo-name completer.
-
-    The handler stays opaque (it dispatches name/list/run itself); this mirror
-    exists so completion and intercepted `-h` can see the one argument that
-    matters — the demo to run. The completer is the T3 dynamic seam: demo names
-    are runtime data no static `choices` can hold."""
-    complete_via(
-        parser.add_argument("name", nargs="?", help="Demo to run (omit to list)"),
-        _complete_demo_names,
-    )
-
-
-def _complete_demo_names(ctx: CompletionContext) -> list[Candidate]:
-    """Every runnable demo as a described candidate (render-free discovery)."""
-    from painted._demo_discovery import discover_demos
-    from painted.cli import Candidate
-
-    # tour has its own command (group == "") — exclude it, mirroring the list.
-    return [Candidate(e.name, e.description) for e in discover_demos() if e.group]
+    """Declare the demos `name` positional for the intercepted `-h`. The handler
+    dispatches name/list/run itself."""
+    parser.add_argument("name", nargs="?", help="Demo to run (omit to list)")
 
 
 def _docs_add_args(parser: argparse.ArgumentParser) -> None:
-    """Declare the docs `name` positional and hang the doc-name completer.
-
-    Unlike demos, the doc registry *is* doc-IR (each page carries live figures),
-    so this completer legitimately loads the renderer when invoked — the honest
-    contrast to the render-free demos completer: a domain completer pays for the
-    data it reflects (cf. loops `--key` hitting the store)."""
-    complete_via(
-        parser.add_argument("name", nargs="?", help="Doc to render (omit to list)"),
-        _complete_doc_names,
-    )
-
-
-def _complete_doc_names(ctx: CompletionContext) -> list[Candidate]:
-    """Every doc page as a described candidate."""
-    from painted._doc_pages import DOCS
-    from painted.cli import Candidate
-
-    return [Candidate(entry.name, entry.description) for entry in DOCS.values()]
+    """Declare the docs `name` positional for the intercepted `-h`."""
+    parser.add_argument("name", nargs="?", help="Doc to render (omit to list)")
 
 
 def _demo_dispatch(args: list[str]) -> int:

@@ -117,10 +117,10 @@ Format (serialization)
 ...
 ```
 
-Nothing was written twice, and none of it can drift: parsing, help, and TAB
-completion are three reflections of the one declared parser — the flag under
-`-h` is the flag that parses is the flag that completes (multi-command apps
-get the zsh/bash glue from `run_app`'s auto-injected `completion` command).
+Nothing was written twice, and none of it can drift: the flag under `-h` is
+the flag that parses, because both read the one declaration. TAB completion
+can read it too: hand [argcomplete](https://github.com/kislyuk/argcomplete)
+the parser from `app_parser` or `build_parser`.
 That's the library's governing rule — the **honesty rule**: a flag exists
 only because a capability was declared, and a declared capability must
 change output. Nothing invented, nothing dead.
@@ -232,8 +232,7 @@ for budgets. Add `fetch_stream=` for live updates (`--live` appears), and
 `live_delivery="surface"` to upgrade sustained streams to an alt-screen
 render loop (`-i` appears, converging with `--live`). Each rung is additive —
 climbing never rewrites the rung below. For multi-command apps, `run_app`
-routes subcommands through the same harness and injects a `completion`
-command that emits the zsh/bash glue. The full consumer guide lives in
+routes subcommands through the same harness. The full consumer guide lives in
 [`src/painted/README.md`](src/painted/README.md).
 
 ### Full TUI

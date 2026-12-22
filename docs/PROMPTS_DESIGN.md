@@ -37,7 +37,7 @@ A prompt is an **input**, and painted's CLI grammar already has an input
 channel: declared flags. `--force` and `Are you sure? [y/N]` are the same
 declaration at different fidelities — one resolves from argv, one resolves
 interactively at a TTY. The parser is already read three ways (parse, help,
-complete — COMPLETION_DESIGN §1); a declared prompt is the **fourth
+complete — COMPLETION_DESIGN §2); a declared prompt is the **fourth
 reflection**. One declaration generates:
 
 ```
@@ -265,7 +265,7 @@ renderer binding.
 | domain | flag | completion | CELL renderer |
 |--------|------|------------|---------------|
 | enumerable | `choices`-validated | candidates for free (third reflection) | `ListState` cursor |
-| open | typed value, validator runs | declared `completer=` riding the third reflection, else file/dir fallback (COMPLETION_DESIGN §5's classification) — `Input("reason")` must be able to refuse file completion | `TextInputState` editing |
+| open | typed value, validator runs | declared `completer=`, set on the generated flag, else argcomplete's file fallback — a completer that returns nothing offers no candidates | `TextInputState` editing |
 
 All three shapes ship in 0.9, at all rungs — the earlier draft deferred
 `Input`'s CELL rung on the belief that line editing was a subsystem to
@@ -312,7 +312,7 @@ One sentence teaches it: a Tag's answer is in `ctx.args`; a Prompt's answer
 is behind `ctx.ask`.
 
 `run_app` mirrors the declaration: `AppCommand` gains `prompts=`, and the
-app-level help/completion builders include them — without the mirror, a
+app-level help and `app_parser` include them — without the mirror, a
 multi-command consumer (loops, the first one) declares prompts that the
 intercepted `-h` and `<TAB>` can never see.
 

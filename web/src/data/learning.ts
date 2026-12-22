@@ -43,7 +43,7 @@ export const altitudeSteps: AltitudeStep[] = [
     shortTitle: "CLI",
     summary:
       "run_cli uses a broader renderer contract: it compiles declared flags into Fidelity, resolves format and mode, and offers current width at delivery time. A renderer can pass fidelity.depth to a zoom-based lens.",
-    outcome: "Gain quiet, verbose, plain, JSON, help, and completion behavior around one renderer.",
+    outcome: "Gain quiet, verbose, plain, JSON, and help behavior around one renderer.",
     contract: "renderer(data, fidelity, width) → Block",
   },
   {
