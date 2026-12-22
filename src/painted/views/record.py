@@ -509,6 +509,8 @@ def apply_attention(
     low-attention records collapse to a dimmed one-liner.
 
     Args:
+        payload_lens: Interprets the payload of a collapsed record; it is asked for
+            SUMMARY at most. ``block`` already carries it for the others.
         width: Target width. Required because the low-attention collapse path
             creates a Block at this width.
         score: Pre-computed attention score. Pass it when the caller has already
@@ -530,12 +532,15 @@ def apply_attention(
         return join_horizontal(Block.text("  ", Style()), block)
     else:
         # Collapse to dim one-liner regardless of zoom
-        summary = _default_payload_summary(kind, payload)
-        if width is not None and display_width(summary) > width - 10:
-            summary = truncate_ellipsis(summary, width - 10)
-        ts_str = ts.strftime("%H:%M") if ts else ""
-        prefix = f"{ts_str} " if ts_str else ""
-        return Block.text(f"{icons.rank_tail} {prefix}{kind}: {summary}", p.muted, width=width)
+        if payload_lens:
+            content = payload_lens(kind, payload, min(zoom, Zoom.SUMMARY))
+        else:
+            content = _default_payload_summary(kind, payload)
+        if not isinstance(content, Block):
+            content = Block.text(_oneline(str(content)), p.muted)
+        clock = f"{ts:%H:%M} " if ts else ""
+        prefix = Block.text(f"{icons.rank_tail} {clock}{kind}: ", p.muted)
+        return _fit(join_horizontal(prefix, content), width)
 
 
 # ---------------------------------------------------------------------------

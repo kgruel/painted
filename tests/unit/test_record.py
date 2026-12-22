@@ -1066,6 +1066,44 @@ class TestRecordLineComposed:
         text = block_to_text(block)
         assert "◆" in text
 
+    @pytest.mark.parametrize("zoom", list(Zoom))
+    @pytest.mark.parametrize("as_block", [False, True])
+    def test_low_attention_shows_what_the_lens_returns(self, zoom, as_block):
+        def lens(kind: str, payload: dict, zoom: Zoom) -> str | Block:
+            text = f"zoom {int(zoom)}"
+            return Block.text(text, Style()) if as_block else text
+
+        block = record_line_composed(
+            _ts(),
+            "login",
+            {"message": "pw=hunter2"},
+            zoom,
+            40,
+            payload_lens=lens,
+            attention_fn=lambda k, p: 0.1,
+        )
+        shown = f"zoom {min(zoom, Zoom.SUMMARY)}"
+        assert block_to_text(block).rstrip() == f"· 10:00 login: {shown}"
+
+    @pytest.mark.parametrize("lens", [None, lambda k, p, z: p["message"]])
+    def test_low_attention_marks_a_cut_and_uses_the_whole_row(self, lens):
+        def render(message: str) -> str:
+            return row_text(
+                record_line_composed(
+                    _ts(),
+                    "deployment-event",
+                    {"message": message},
+                    Zoom.SUMMARY,
+                    40,
+                    payload_lens=lens,
+                    attention_fn=lambda k, p: 0.1,
+                ),
+                0,
+            )
+
+        assert render("abcdefghijklmn") == "· 10:00 deployment-event: abcdefghijklmn"
+        assert render("abcdefghijklmno") == "· 10:00 deployment-event: abcdefghijklm…"
+
     def test_attention_fn_evaluated_once(self):
         """The AttentionFn callback runs exactly once per composed record. The
         protocol doesn't promise purity, so the marker-width reservation and the

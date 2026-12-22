@@ -70,6 +70,8 @@ breaking changes.
   your values are percentages, say so in the label.
 - **FULL record timestamps say Z only for UTC.** A time in another zone now shows its
   offset and a naive one shows neither; both used to be labelled Z unconverted.
+- **Low-attention records go through your `payload_lens`.** They printed the raw payload
+  whatever the lens returned, and cut it without an ellipsis.
 
 ## [0.15.0] — 2026-09-28
 
