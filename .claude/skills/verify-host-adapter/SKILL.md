@@ -104,6 +104,5 @@ twice from the same base. The model (then in TLA+) found:
 The identity was minted in `plan()` and carried on the ticket (`Plan.proposed`),
 so every publish of one plan stamped the same identity. Fixed by minting the
 `_GenerationId` in `publish`, once per accepted publish; `Plan` no longer carries
-an identity. Reuse is now harmless. The unit regression is
-`test_one_plan_published_twice_does_not_collide` in
-`tests/unit/test_host_adapter.py`.
+an identity. Reuse is now harmless. `test_the_viewport_does_what_the_model_does` in
+`tests/property/test_host_adapter.py` publishes old plans again.

@@ -163,6 +163,21 @@ breaking changes.
 - **Half a wide character no longer lands in the last column when a region hangs off the
   buffer.** Terminals wrapped it onto the next row, or scrolled the whole screen when it
   was on the last one. It is a blank now, as at any other edge.
+- **`text_input` always shows its cursor.** It vanished after a wide character at the end
+  of a full field, and inside a letter typed as letter plus accent.
+- **`data_explorer` shows the selected row after new data, and marks what it cuts.** A row
+  that grew past the frame could sit behind the evidence row; long keys and numbers were
+  cut without an ellipsis; a line break in a value added rows; an empty explorer ignored
+  its height.
+- **A value whose `__str__` raises, or an integer too long to print, no longer stops a
+  lens, a record or `data_explorer`.** It shows as `<unrepresentable>`; a chart shows an
+  integer too large for a float as a gap.
+- **Records take payload values of any type.** A number as the topic of a `decision`, or a
+  list as the name of a `task`, raised.
+- **`record_timeline` and `record_map` mark their counts when cut**, as every other row.
+- **An object inside a list is marked when cut to its ten characters**, and an enum there
+  keeps its name instead of showing its number.
+- **`flame_lens(height=1)` is one row and `height=0` none.** They were two and one.
 
 ## [0.15.0] — 2026-09-28
 

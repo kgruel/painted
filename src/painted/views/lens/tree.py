@@ -14,7 +14,7 @@ from ...core.block import Block
 from ...core.cell import EMPTY_CELL, Cell, Style
 from ...core.compose import join_vertical
 from ...core.errors import ContractError
-from ._records import child_items, format_value
+from ._records import child_items, format_value, text_of
 
 if TYPE_CHECKING:
     from ...icon_set import IconSet
@@ -123,8 +123,8 @@ def _tree_extract(data: Any) -> tuple[str | None, list[tuple[str, Any]] | None]:
     # Node protocol: has .children attribute
     if hasattr(data, "children") and not isinstance(data, dict):
         if isinstance(data.children, (list, tuple)):
-            return str(data), child_items(data.children) or None
-        return str(data), None
+            return text_of(data), child_items(data.children) or None
+        return text_of(data), None
 
     children = child_items(data)
     if children:

@@ -508,8 +508,8 @@ def test_demos_render_paths_do_not_read_use_ansi() -> None:
 # S1–S5) remediated the open silent-cut sites the 2026-07-10 audit found —
 # viewport windows (list_view/table/data_explorer), the table column badge,
 # tree subtree drops, flame sub-minimum segments, and the record/border
-# caller-owned marks — each now MARKS, pinned in
-# ``tests/unit/test_render_model_laws.py::TestLaw6EvidencePins``.
+# caller-owned marks — each now MARKS, held to it by the properties in
+# ``tests/property/``.
 #
 # What is left SILENT is now a *closed, ruled* set (store decision
 # ``design/honesty-remediation-scope``, Kyle 2026-07-18): mechanisms that merely
@@ -821,8 +821,8 @@ def test_law6_silent_exemptions_are_real_and_shrink_only() -> None:
     or an entry never held (the site already marks, or moved). Both are ownership
     calls under RENDER_MODEL.md §4 — a decider owes evidence; only a mechanism
     executing an explicit contract, or a fidelity-driven selection, may cut
-    silently. A genuinely new silent path belongs in the marked pins
-    (tests/unit/test_render_model_laws.py::TestLaw6EvidencePins), not here.
+    silently. A genuinely new silent path belongs in a property that counts what is
+    left out, not here.
     """
     painted_root = _painted_root()
 

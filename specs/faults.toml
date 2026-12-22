@@ -82,7 +82,7 @@ new = '''
 id = "W7"
 promise = "exact width"
 what = "list_view ignores the width cap"
-caught_by = ["tests/unit/test_render_model_laws.py::TestLaw6EvidencePins::test_list_view_row_tail_ellipsis_marks_and_fits_clean"]
+caught_by = ["tests/property/test_windows.py::test_a_list_row_is_whole_or_marked_as_cut"]
 [[fault.edits]]
 file = "views/components/_list_view.py"
 old = '''
@@ -110,7 +110,7 @@ new = '''
 id = "W9"
 promise = "exact width"
 what = "record_line_composed reserves no marker columns"
-caught_by = ["tests/unit/test_record.py::TestRecordLineComposed::test_attention_marker_reserves_its_own_columns"]
+caught_by = ["tests/property/test_records.py::test_a_gutter_and_a_marker_stand_beside_the_record"]
 [[fault.edits]]
 file = "views/record.py"
 old = '''
@@ -666,7 +666,7 @@ new = '''
 id = "O1"
 promise = "omission evidence"
 what = "evidence_row counts only rows below"
-caught_by = ["tests/unit/test_frame.py::TestAssembleFrame::test_overflow_at_offset_counts_both_directions"]
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
 [[fault.edits]]
 file = "views/_frame.py"
 old = '''
@@ -678,7 +678,7 @@ f"{below or above} more rows"'''
 id = "O2"
 promise = "omission evidence"
 what = "assemble_frame overcounts hidden-below by the visible rows"
-caught_by = ["tests/unit/test_frame.py::TestAssembleFrame::test_overflow_shows_f_minus_1_rows_plus_evidence"]
+caught_by = ["tests/property/test_host_adapter.py::test_a_frame_is_its_height_and_says_how_much_it_leaves_out"]
 [[fault.edits]]
 file = "views/_frame.py"
 old = '''
@@ -714,7 +714,7 @@ new = '''
 id = "O5"
 promise = "omission evidence"
 what = "list_view evidence counts one row too few"
-caught_by = ["tests/unit/test_render_model_laws.py::TestLaw6EvidencePins::test_list_view_overflow_marks_and_fit_is_clean"]
+caught_by = ["tests/property/test_windows.py::test_the_selection_is_on_screen_and_what_is_hidden_is_counted"]
 [[fault.edits]]
 file = "views/components/_list_view.py"
 old = '''
@@ -738,7 +738,7 @@ evidence_row(0, n - end, total_width)'''
 id = "O7"
 promise = "omission evidence"
 what = "table +Nc badge misses a column that starts exactly at the cut"
-caught_by = ["tests/unit/test_render_model_laws.py::TestLaw6EvidencePins::test_table_column_badge_renders_at_exact_marker_width"]
+caught_by = ["tests/property/test_table_cells.py::test_a_table_wider_than_asked_counts_the_columns_that_are_gone"]
 [[fault.edits]]
 file = "views/components/_table.py"
 old = '''
@@ -750,7 +750,7 @@ if start > cutoff)'''
 id = "O8"
 promise = "omission evidence"
 what = "list_view cuts a wide item silently"
-caught_by = ["tests/unit/test_render_model_laws.py::TestLaw6EvidencePins::test_list_view_row_tail_ellipsis_marks_and_fits_clean"]
+caught_by = ["tests/property/test_windows.py::test_a_list_row_is_whole_or_marked_as_cut"]
 [[fault.edits]]
 file = "views/components/_list_view.py"
 old = '''
@@ -762,7 +762,7 @@ new = '''
 id = "O9"
 promise = "omission evidence"
 what = "budget_fields drops whole fields without counting them"
-caught_by = ["tests/unit/test_budget_fields.py::TestFirstFieldWins::test_first_field_claims_full_budget"]
+caught_by = ["tests/property/test_budget_fields_properties.py::test_what_is_shown_and_what_is_dropped_add_up"]
 [[fault.edits]]
 file = "core/compose.py"
 old = '''
@@ -800,7 +800,7 @@ new = '''
 id = "O12"
 promise = "omission evidence"
 what = "record MINIMAL summary clipped silently"
-caught_by = ["tests/unit/test_record.py::TestRecordLineMinimalMark::test_marks_the_cut"]
+caught_by = ["tests/property/test_records.py::test_a_record_is_as_wide_as_asked_and_marks_each_cut"]
 [[fault.edits]]
 file = "views/record.py"
 old = '''
@@ -814,7 +814,7 @@ new = '''
 id = "O13"
 promise = "omission evidence"
 what = "record rows with no room for content vanish instead of leaving a marker"
-caught_by = ["tests/unit/test_record.py::TestFitIndentedRow::test_content_width_zero_degrades_to_bare_marker"]
+caught_by = ["tests/property/test_records.py::test_a_record_with_no_room_beside_its_indent_leaves_one_mark"]
 [[fault.edits]]
 file = "views/record.py"
 old = '''
@@ -828,7 +828,7 @@ new = '''
 id = "H1"
 promise = "viewport anchoring"
 what = "publish drops follow intent"
-caught_by = ["tests/unit/test_host_adapter.py::TestIntentThenGeometry::test_at_bottom_survives_content_growth"]
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
 [[fault.edits]]
 file = "host.py"
 old = '''
@@ -842,7 +842,7 @@ new = '''
 id = "H2"
 promise = "viewport anchoring"
 what = "publish accepts a stale ticket"
-caught_by = ["tests/unit/test_host_adapter.py::TestTicketedPublication::test_out_of_order_publish_is_rejected"]
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
 [[fault.edits]]
 file = "host.py"
 old = '''
@@ -854,7 +854,7 @@ new = '''
 id = "H3"
 promise = "viewport anchoring"
 what = "re-anchor scans from the content top, not the window top"
-caught_by = ["tests/property/test_host_adapter.py::TestAnchorObservables::test_carried_ref_stays_on_screen"]
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
 [[fault.edits]]
 file = "host.py"
 old = '''
@@ -868,7 +868,7 @@ new = '''
 id = "H4"
 promise = "viewport anchoring"
 what = "no shared ref: scroll resets to top instead of holding the offset"
-caught_by = ["tests/unit/test_host_adapter.py::TestIntentThenGeometry::test_content_shrink_forces_clamp"]
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
 [[fault.edits]]
 file = "host.py"
 old = '''
@@ -880,7 +880,7 @@ new = '''
 id = "H5"
 promise = "viewport anchoring"
 what = "retained cursor survives a new content identity"
-open = "only the source hash notices"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
 [[fault.edits]]
 file = "host.py"
 old = '''
@@ -892,7 +892,7 @@ new = '''
 id = "H6"
 promise = "viewport anchoring"
 what = "height resize drops follow"
-caught_by = ["tests/unit/test_host_adapter.py::TestIntentThenGeometry::test_at_bottom_survives_resize"]
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
 [[fault.edits]]
 file = "host.py"
 old = '''
@@ -910,7 +910,7 @@ new = '''
 id = "H7"
 promise = "viewport anchoring"
 what = "frame token omits the frame height"
-caught_by = ["tests/unit/test_host_adapter.py::TestFrameProduction::test_scroll_mints_a_distinct_token"]
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
 [[fault.edits]]
 file = "host.py"
 old = '''
@@ -922,7 +922,7 @@ offset=self.viewport.offset, height=0)'''
 id = "H8"
 promise = "viewport anchoring"
 what = "click resolves against the live mapping, not the displayed frame"
-caught_by = ["tests/unit/test_host_surface.py::test_resize_between_paint_and_queued_click_drops_stale_event"]
+caught_by = ["tests/property/test_host_events.py::test_each_input_is_told_once_with_the_frame_it_was_aimed_at"]
 [[fault.edits]]
 file = "host.py"
 old = '''
@@ -934,7 +934,7 @@ new = '''
 id = "H9"
 promise = "viewport anchoring"
 what = "evidence row hit-tests as content"
-caught_by = ["tests/unit/test_host_adapter.py::TestCoordinateResolution::test_evidence_row_resolves_to_host_ref"]
+caught_by = ["tests/property/test_host_adapter.py::test_a_point_is_what_the_frame_shows_there"]
 [[fault.edits]]
 file = "host.py"
 old = '''
@@ -948,7 +948,7 @@ new = '''
 id = "H10"
 promise = "viewport anchoring"
 what = "page_down to the bottom does not re-follow"
-open = "only the source hash notices"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
 [[fault.edits]]
 file = "host.py"
 old = '''
@@ -976,7 +976,7 @@ new = '''
 id = "H12"
 promise = "viewport anchoring"
 what = "cursor row not clamped on publish"
-open = "only the source hash notices"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
 [[fault.edits]]
 file = "host.py"
 old = '''
@@ -990,7 +990,7 @@ new = '''
 id = "H13"
 promise = "viewport anchoring"
 what = "quit event copies `observed` into `current`"
-caught_by = ["tests/unit/test_host_events.py::test_quit_current_is_the_live_mapping_not_a_copy_of_observed"]
+caught_by = ["tests/property/test_host_events.py::test_each_input_is_told_once_with_the_frame_it_was_aimed_at"]
 [[fault.edits]]
 file = "host.py"
 old = '''
@@ -1002,7 +1002,7 @@ HostQuitEvent(observed=observed, current=observed)'''
 id = "H14"
 promise = "viewport anchoring"
 what = "up-scroll at the bottom of fitted content keeps follow"
-open = "only the source hash notices"
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
 [[fault.edits]]
 file = "host.py"
 old = '''
@@ -1014,7 +1014,7 @@ following=view.is_at_bottom, cursor=None)'''
 id = "H15"
 promise = "viewport anchoring"
 what = "one Plan published twice yields equal tokens (gid minted per plan)"
-caught_by = ["tests/unit/test_host_adapter.py::TestTicketedPublication::test_out_of_order_publish_is_rejected"]
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
 [[fault.edits]]
 file = "host.py"
 old = '''
@@ -1026,7 +1026,7 @@ gid=plan.base or _GenerationId(), seq=seq)'''
 id = "H16"
 promise = "viewport anchoring"
 what = "re-anchor picks the last matching row"
-caught_by = ["tests/unit/test_host_adapter.py::TestAnchorPolicy::test_ref_anchors_to_first_occurrence_when_repeated"]
+caught_by = ["tests/property/test_host_adapter.py::test_the_viewport_does_what_the_model_does"]
 [[fault.edits]]
 file = "host.py"
 old = '''
@@ -1960,7 +1960,7 @@ new = '''
 id = "X6"
 promise = "omission evidence"
 what = "flame remainder reserves one cell instead of its merged share"
-caught_by = ["tests/unit/test_flame_lens.py::TestFlameMergedRemainder::test_layout_footprint_is_the_merged_share"]
+caught_by = ["tests/property/test_flame.py::test_every_cost_is_a_segment_under_its_parent_or_counted_in_the_tail"]
 [[fault.edits]]
 file = "views/lens/flame.py"
 old = '''
@@ -1972,7 +1972,7 @@ new = '''
 id = "X7"
 promise = "omission evidence"
 what = "flame remainder counts dropped zero segments"
-caught_by = ["tests/unit/test_flame_lens.py::TestFlameMergedRemainder::test_layout_zero_segments_owe_no_remainder"]
+caught_by = ["tests/property/test_flame.py::test_every_cost_is_a_segment_under_its_parent_or_counted_in_the_tail"]
 [[fault.edits]]
 file = "views/lens/flame.py"
 old = '''
@@ -1984,7 +1984,7 @@ if cells[j] <= 0]'''
 id = "X8"
 promise = "omission evidence"
 what = "flame remainder count off by one"
-caught_by = ["tests/unit/test_flame_lens.py::TestFlameMergedRemainder::test_layout_footprint_is_the_merged_share"]
+caught_by = ["tests/property/test_flame.py::test_every_cost_is_a_segment_under_its_parent_or_counted_in_the_tail"]
 [[fault.edits]]
 file = "views/lens/flame.py"
 old = '''
@@ -1996,7 +1996,7 @@ new = '''
 id = "X9"
 promise = "private-helper behaviour"
 what = "indented record row keeps its content one column short"
-caught_by = ["tests/unit/test_record.py::TestFitIndentedRow::test_normal_path_pads_the_render_at_content_width"]
+caught_by = ["tests/property/test_records.py::test_a_timeline_is_each_record_once_under_its_day"]
 [[fault.edits]]
 file = "views/record.py"
 old = '''
@@ -2008,7 +2008,7 @@ new = '''
 id = "X10"
 promise = "private-helper behaviour"
 what = "sparkline tail sampling takes the head"
-caught_by = ["tests/unit/test_sparkline_core.py::TestSample::test_tail_takes_last_n"]
+caught_by = ["tests/property/test_gauges.py::test_a_sparkline_shows_the_last_values_at_their_height"]
 [[fault.edits]]
 file = "_sparkline_core.py"
 old = '''
@@ -2020,7 +2020,7 @@ new = '''
 id = "X11"
 promise = "private-helper behaviour"
 what = "sparkline uniform sampling skips the scale step"
-caught_by = ["tests/property/test_lens_width.py::test_chart_lens_honors_width"]
+caught_by = ["tests/property/test_gauges.py::test_a_sparkline_shows_the_last_values_at_their_height"]
 [[fault.edits]]
 file = "_sparkline_core.py"
 old = '''
@@ -2032,13 +2032,13 @@ new = '''
 id = "X12"
 promise = "private-helper behaviour"
 what = "text input lets the cursor sit one column past the field"
-caught_by = ["tests/property/test_text_input.py::test_the_cursor_is_always_on_its_character_or_a_blank"]
+caught_by = ["tests/property/test_text_input.py::test_the_cursor_is_in_the_field_between_what_is_before_and_after_it"]
 [[fault.edits]]
 file = "views/components/_text_input.py"
 old = '''
-        elif cursor_col >= offset_col + width:'''
+        while display_width(text[offset_idx:cursor_idx]) >= width:'''
 new = '''
-        elif cursor_col > offset_col + width:'''
+        while display_width(text[offset_idx:cursor_idx]) > width:'''
 
 [[fault]]
 id = "X13"
@@ -3147,3 +3147,350 @@ old = '''
         if (line or not lines) and line_w'''
 new = '''
         if line and line_w'''
+
+[[fault]]
+id = "V1"
+promise = "selection in view"
+what = "data_explorer keeps the old window after new data"
+caught_by = ["tests/property/test_windows.py::test_the_selection_is_on_screen_and_what_is_hidden_is_counted"]
+[[fault.edits]]
+file = "views/components/_data_explorer.py"
+old = '''
+state.viewport.with_visible(height).with_content(n), cursor_index
+'''
+new = '''
+state.viewport.with_visible(height).with_content(n), 0
+'''
+
+[[fault]]
+id = "V2"
+promise = "selection in view"
+what = "text input does not scroll back to the cursor"
+caught_by = ["tests/property/test_text_input.py::test_the_cursor_is_in_the_field_between_what_is_before_and_after_it"]
+[[fault.edits]]
+file = "views/components/_text_input.py"
+old = '''
+        offset_idx = min(offset_idx, cursor_idx)
+'''
+new = '''
+        pass
+'''
+
+[[fault]]
+id = "V3"
+promise = "selection in view"
+what = "the cursor inside a combined character is not drawn"
+caught_by = ["tests/property/test_text_input.py::test_the_cursor_is_in_the_field_between_what_is_before_and_after_it"]
+[[fault.edits]]
+file = "views/components/_text_input.py"
+old = '''
+focused and used_cols == cursor_col) else'''
+new = '''
+focused and used_cols == cursor_col - 1) else'''
+
+[[fault]]
+id = "V4"
+promise = "selection in view"
+what = "content that shrinks leaves the viewport past its end"
+caught_by = ["tests/property/test_windows.py::test_a_viewport_never_leaves_its_content"]
+[[fault.edits]]
+file = "viewport.py"
+old = '''
+        new = replace(self, content=content)
+        return replace(new, offset=new._clamp(new.offset))'''
+new = '''
+        return replace(self, content=content)'''
+
+[[fault]]
+id = "V5"
+promise = "selection in view"
+what = "a wrapping cursor stops at the last item"
+caught_by = ["tests/property/test_windows.py::test_a_cursor_is_on_an_item_or_at_zero"]
+[[fault.edits]]
+file = "cursor.py"
+old = '''
+            index %= count'''
+new = '''
+            index = max(0, min(index, count - 1))'''
+
+[[fault]]
+id = "V6"
+promise = "omission evidence"
+what = "data_explorer cuts a wide row silently"
+caught_by = ["tests/property/test_windows.py::test_an_explorer_row_is_whole_or_marked_as_cut"]
+[[fault.edits]]
+file = "views/components/_data_explorer.py"
+old = '''
+truncate_ellipsis(" ".join(line_text.splitlines()), width)'''
+new = '''
+" ".join(line_text.splitlines())'''
+
+[[fault]]
+id = "V7"
+promise = "omission evidence"
+what = "the evidence arrows point the wrong way"
+caught_by = ["tests/property/test_windows.py::test_the_selection_is_on_screen_and_what_is_hidden_is_counted"]
+[[fault.edits]]
+file = "views/_frame.py"
+old = '''
+        direction = icons.scroll_down
+'''
+new = '''
+        direction = icons.scroll_up
+'''
+
+[[fault]]
+id = "V8"
+promise = "omission evidence"
+what = "a tree counts one node too many as hidden"
+caught_by = ["tests/property/test_lenses.py::test_a_tree_counts_the_nodes_its_width_has_no_room_for"]
+[[fault.edits]]
+file = "views/lens/tree.py"
+old = '''
+label=f"{count} {noun} hidden"'''
+new = '''
+label=f"{count + 1} {noun} hidden"'''
+
+[[fault]]
+id = "V9"
+promise = "omission evidence"
+what = "an object in a list is cut to ten characters silently"
+caught_by = ["tests/property/test_lenses.py::test_a_value_in_its_containers_row_is_short_but_still_itself"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+return truncate_ellipsis(" ".join(text_of(item).splitlines()), 10)'''
+new = '''
+return text_of(item)[:10]'''
+
+[[fault]]
+id = "V10"
+promise = "omission evidence"
+what = "a list past the item limit counts one too few"
+caught_by = ["tests/property/test_lenses.py::test_items_past_the_limit_are_counted"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+    truncated = len(lst) - max_items if len(lst) > max_items else 0'''
+new = '''
+    truncated = len(lst) - max_items - 1 if len(lst) > max_items else 0'''
+
+[[fault]]
+id = "V11"
+promise = "omission evidence"
+what = "the counts of a timeline are cut silently"
+caught_by = ["tests/property/test_records.py::test_the_first_zoom_counts_the_records_or_marks_the_cut"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+Block.text(", ".join(parts), Style(), width=width, wrap=Wrap.ELLIPSIS)'''
+new = '''
+Block.text(", ".join(parts), Style(), width=width)'''
+
+[[fault]]
+id = "V12"
+promise = "omission evidence"
+what = "a map shows the oldest record of a group, not the latest"
+caught_by = ["tests/property/test_records.py::test_a_map_counts_each_group_and_shows_its_latest_or_all"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+sub_records[-1]'''
+new = '''
+sub_records[0]'''
+
+[[fault]]
+id = "V13"
+promise = "omission evidence"
+what = "a long series is sampled by position, so a spike is lost"
+caught_by = ["tests/property/test_gauges.py::test_one_odd_value_survives_however_long_the_series"]
+[[fault.edits]]
+file = "_sparkline_core.py"
+old = '''
+key=lambda v: abs(v - mean) if isfinite(v) else inf,'''
+new = '''
+key=lambda v: 0,'''
+
+[[fault]]
+id = "V14"
+promise = "depth adds"
+what = "at the third zoom a definition loses its detail"
+caught_by = ["tests/property/test_documents.py::test_how_each_node_is_laid_out"]
+[[fault.edits]]
+file = "core/doc.py"
+old = '''
+show_detail = eff >= 2'''
+new = '''
+show_detail = eff >= 3'''
+
+[[fault]]
+id = "V15"
+promise = "depth adds"
+what = "a hidden tag is shown"
+caught_by = ["tests/property/test_documents.py::test_a_document_shows_what_was_asked_for_and_links_only_its_links"]
+[[fault.edits]]
+file = "core/doc.py"
+old = '''
+if node.tag is not None and not fidelity.shows(node.tag):'''
+new = '''
+if False:'''
+
+[[fault]]
+id = "V16"
+promise = "values as given"
+what = "bars of negative values grow from the lowest value, not from zero"
+caught_by = ["tests/property/test_gauges.py::test_a_bar_is_as_long_as_its_value_on_one_scale_from_zero"]
+[[fault.edits]]
+file = "views/lens/chart.py"
+old = '''
+zero = round(fraction(0.0, lo, hi) * bar_width)'''
+new = '''
+zero = 0'''
+
+[[fault]]
+id = "V17"
+promise = "values as given"
+what = "the meter judges the first sample, not the last"
+caught_by = ["tests/property/test_gauges.py::test_the_meter_keeps_its_width_and_judges_the_last_sample"]
+[[fault.edits]]
+file = "views/components/_meter.py"
+old = '''
+cost = samples_ms[-1]'''
+new = '''
+cost = samples_ms[0]'''
+
+[[fault]]
+id = "V18"
+promise = "values as given"
+what = "a collapsed stack that ends in a caller replaces its cost"
+caught_by = ["tests/property/test_profile.py::test_every_sample_is_counted_in_each_of_its_callers"]
+[[fault.edits]]
+file = "views/_profile.py"
+old = '''
+node[leaf]["[self]"] = node[leaf].get("[self]", 0) + count'''
+new = '''
+node[leaf]["[self]"] = count'''
+
+[[fault]]
+id = "V19"
+promise = "values as given"
+what = "a threshold excludes its own floor"
+caught_by = ["tests/property/test_vocabulary.py::test_an_ordered_vocabulary_compares_in_the_order_declared"]
+[[fault.edits]]
+file = "vocabulary.py"
+old = '''
+if value >= floor and'''
+new = '''
+if value > floor and'''
+
+[[fault]]
+id = "V20"
+promise = "values as given"
+what = "a theme cannot change a role of the application"
+caught_by = ["tests/property/test_vocabulary.py::test_a_value_has_the_style_of_its_role_and_a_theme_can_change_it"]
+[[fault.edits]]
+file = "vocabulary.py"
+old = '''
+    if role_name in overrides:'''
+new = '''
+    if False:'''
+
+[[fault]]
+id = "V21"
+promise = "values as given"
+what = "a rail keeps its full weight below the first row"
+caught_by = ["tests/property/test_records.py::test_a_rail_is_lighter_below_its_first_row"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+cont_ch = _GUTTER_STEP.get(ch, ch)'''
+new = '''
+cont_ch = ch'''
+
+[[fault]]
+id = "V22"
+promise = "hostile values"
+what = "a value whose __str__ raises stops the render"
+caught_by = ["tests/property/test_hostile_values.py::test_any_value_renders_the_same_twice_at_the_width_asked"]
+[[fault.edits]]
+file = "views/lens/_records.py"
+old = '''
+    except Exception:
+        return "<unrepresentable>"'''
+new = '''
+    except OSError:
+        return "<unrepresentable>"'''
+
+[[fault]]
+id = "V23"
+promise = "hostile values"
+what = "a list that holds itself is followed to the depth limit"
+caught_by = ["tests/property/test_lenses.py::test_a_deep_or_cyclic_value_ends_in_a_mark"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+        return _muted_marker(_CYCLE_MARKER, width)'''
+new = '''
+        pass'''
+
+[[fault]]
+id = "V24"
+promise = "hostile values"
+what = "a huge integer stops a chart"
+caught_by = ["tests/property/test_hostile_values.py::test_any_value_renders_the_same_twice_at_the_width_asked"]
+[[fault.edits]]
+file = "views/lens/chart.py"
+old = '''
+except OverflowError:'''
+new = '''
+except ValueError:'''
+
+[[fault]]
+id = "V25"
+promise = "traceback"
+what = "a secret local is shown"
+caught_by = ["tests/property/test_traceback.py::test_a_secret_is_never_shown_and_other_locals_are_at_the_last_zoom"]
+[[fault.edits]]
+file = "views/_traceback.py"
+old = '''
+if redact is not None and redact(name):'''
+new = '''
+if False:'''
+
+[[fault]]
+id = "V26"
+promise = "traceback"
+what = "the caret counts characters, not columns"
+caught_by = ["tests/property/test_traceback.py::test_the_caret_is_under_the_failing_code"]
+[[fault.edits]]
+file = "views/_traceback.py"
+old = '''
+    offset = display_width(line[:start])'''
+new = '''
+    offset = start'''
+
+[[fault]]
+id = "V27"
+promise = "traceback"
+what = "a suppressed context is shown"
+caught_by = ["tests/property/test_traceback.py::test_every_exception_in_the_chain_is_named_once_per_place"]
+[[fault.edits]]
+file = "views/_traceback.py"
+old = '''
+if exc.__context__ is not None and not exc.__suppress_context__'''
+new = '''
+if exc.__context__ is not None'''
+
+[[fault]]
+id = "V28"
+promise = "traceback"
+what = "folded frames are counted one short"
+caught_by = ["tests/property/test_traceback.py::test_folded_frames_are_counted"]
+[[fault.edits]]
+file = "views/_traceback.py"
+old = '''
+            n = j - i
+'''
+new = '''
+            n = j - i - 1
+'''

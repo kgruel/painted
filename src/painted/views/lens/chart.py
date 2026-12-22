@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from math import isfinite, nan
+from math import inf, isfinite, nan
 from typing import TYPE_CHECKING, Any
 
 from ..._sparkline_core import fraction, sparkline_text
@@ -11,7 +11,7 @@ from ...core._text_width import display_width, truncate_ellipsis, truncate
 from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import join_vertical
-from ._records import counted_items
+from ._records import counted_items, text_of
 
 if TYPE_CHECKING:
     from ...core.fidelity import Fidelity
@@ -103,20 +103,27 @@ def _chart_extract(data: Any) -> tuple[list[float], list[str] | None]:
         labels = []
         values = []
         for k, v in data.items():
-            labels.append(str(k))
-            values.append(float(v) if isinstance(v, (int, float)) else nan)
+            labels.append(text_of(k))
+            values.append(_number(v))
         return (values, labels) if _any_number(data.values()) else ([], None)
 
     # List/tuple of numbers
     if isinstance(data, (list, tuple)):
-        values = [float(item) if isinstance(item, (int, float)) else nan for item in data]
+        values = [_number(item) for item in data]
         return (values if _any_number(data) else []), None
 
     # Single number
     if isinstance(data, (int, float)):
-        return [float(data)], None
+        return [_number(data)], None
 
     return [], None
+
+
+def _number(value: Any) -> float:
+    try:
+        return float(value) if isinstance(value, (int, float)) else nan
+    except OverflowError:
+        return inf if value > 0 else -inf
 
 
 def _any_number(items: Iterable[Any]) -> bool:

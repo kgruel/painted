@@ -269,7 +269,7 @@ def len_guardrail(tree: Tree) -> Report:
             "painted.views.components._data_explorer",
         ],
         allow=Allow(
-            pin=11,
+            pin=10,
             entries={
                 "painted.core.block::_take_runs_prefix[len(text)]": Exempt(_CURSOR, count=2),
                 "painted.core.block::_rest_runs[len(text)]": Exempt(_CURSOR),
@@ -278,7 +278,7 @@ def len_guardrail(tree: Tree) -> Report:
                 f"{_TEXT_INPUT}.move_right[len(self.text)]": Exempt(_CURSOR),
                 f"{_TEXT_INPUT}.move_end[len(self.text)]": Exempt(_CURSOR),
                 f"{_TEXT_INPUT}.set_text[len(text)]": Exempt(_CURSOR),
-                f"{_TEXT_INPUT}._ensure_visible[len(text)]": Exempt(_CURSOR, count=3),
+                f"{_TEXT_INPUT}._ensure_visible[len(text)]": Exempt(_CURSOR, count=2),
             },
         ),
         fix="measure with painted.core._text_width",

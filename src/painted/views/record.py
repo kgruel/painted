@@ -29,6 +29,7 @@ from ..icon_set import current_icons
 from ..palette import CORE_ROLE_NAMES, current_palette
 from ..core._text_width import display_width, truncate_ellipsis
 from ..vocabulary import Thresholds, Vocabulary, vocab_style
+from .lens._records import text_of
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -155,42 +156,40 @@ def _payload_summary_raw(kind: str, payload: dict) -> str:
     if kind == "decision":
         topic = payload.get("topic", "")
         msg = payload.get("message", "")
-        if topic and msg:
-            return f"{topic}: {msg}"
-        return topic or msg
+        return ": ".join(text_of(part) for part in (topic, msg) if part)
 
     if kind in ("thread", "task"):
         name = payload.get("name", "")
         status = payload.get("status", "")
         summary = payload.get("summary", "")
         if name:
-            parts.append(name)
+            parts.append(text_of(name))
         if status:
-            parts.append(f"[{status}]")
+            parts.append(f"[{text_of(status)}]")
         if summary:
-            parts.append(summary)
+            parts.append(text_of(summary))
         return " ".join(parts)
 
     if kind == "exchange":
         prompt = payload.get("prompt", "")
         response = payload.get("response", "")
         if prompt:
-            return f"→ {prompt}" + (f" ← {response}" if response else "")
+            return f"→ {text_of(prompt)}" + (f" ← {text_of(response)}" if response else "")
 
     if kind == "tick":
         name = payload.get("name", "")
         status = payload.get("status", "")
         fold = payload.get("fold", "")
-        parts = [p for p in [name, status, fold] if p]
+        parts = [text_of(p) for p in [name, status, fold] if p]
         return " ".join(parts)
 
     # Generic: try well-known keys
     for key in _SUMMARY_KEYS:
         if key in payload and payload[key]:
-            return str(payload[key])
+            return text_of(payload[key])
 
     # Fallback: k=v
-    return " ".join(f"{k}={v}" for k, v in payload.items() if v)
+    return " ".join(f"{k}={text_of(v)}" for k, v in payload.items() if v)
 
 
 # ---------------------------------------------------------------------------
@@ -348,7 +347,7 @@ def record_line(
             # multiline value must be collapsed — otherwise the embedded '\n'
             # lands in a single row and breaks the gutter rail. (FULL splits
             # into real rows instead; see below.)
-            sv = _oneline(str(v))
+            sv = _oneline(text_of(v))
             if (
                 k in ("description", "message", "body", "response", "output")
                 or display_width(sv) > 40
@@ -391,7 +390,7 @@ def record_line(
         # Each value line wraps to the exact width; Wrap.WORD hard-breaks over-long
         # tokens, so no data is lost. Block.text honors the value's newlines;
         # splitlines-then-join normalizes exotic breaks and drops a trailing one.
-        sv = "\n".join(str(v).splitlines())
+        sv = "\n".join(text_of(v).splitlines())
         # width=None → natural sizing, no wrap (nothing to reflow against).
         wrap = Wrap.WORD if width is not None else Wrap.NONE
         lines.append(Block.text(f"{indent}{k}: {sv}", p.muted, width=width, wrap=wrap))
@@ -419,13 +418,13 @@ def record_timeline(
     """
     if not records:
         # Honor the exact-width contract even when empty (pad/clip to width).
-        return Block.text("(no records)", current_palette().muted, width=width)
+        return Block.text("(no records)", current_palette().muted, width=width, wrap=Wrap.ELLIPSIS)
 
     # --- MINIMAL: counts ---
     if zoom <= Zoom.MINIMAL:
         counts = Counter(kind for _, kind, _ in records)
         parts = [f"{n} {k}" for k, n in counts.most_common()]
-        return Block.text(", ".join(parts), Style(), width=width)
+        return Block.text(", ".join(parts), Style(), width=width, wrap=Wrap.ELLIPSIS)
 
     # --- Group by date ---
     p = current_palette()
@@ -646,7 +645,7 @@ def record_map(
     """
     if not records:
         # Honor the exact-width contract even when empty (pad/clip to width).
-        return Block.text("(no records)", current_palette().muted, width=width)
+        return Block.text("(no records)", current_palette().muted, width=width, wrap=Wrap.ELLIPSIS)
 
     p = current_palette()
 
@@ -669,7 +668,7 @@ def record_map(
     # --- MINIMAL: group names + counts ---
     if zoom <= Zoom.MINIMAL:
         parts = [f"{k} ({len(v)})" for k, v in [(k, groups[k]) for k in sorted_keys]]
-        return Block.text("  ".join(parts), Style(), width=width)
+        return Block.text("  ".join(parts), Style(), width=width, wrap=Wrap.ELLIPSIS)
 
     # --- Build tree structure ---
     # Parse hierarchy from '/' in keys
