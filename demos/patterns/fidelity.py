@@ -34,7 +34,6 @@ from painted import (
     Block,
     Fidelity,
     Style,
-    Tag,
     Zoom,
     border,
     join_vertical,
@@ -42,9 +41,8 @@ from painted import (
     pad,
     truncate,
     ROUNDED,
-    run_cli,
 )
-from painted.cli import implied_visible
+from painted.cli import implied_visible, Tag, run_cli
 
 
 # --- Data model ---

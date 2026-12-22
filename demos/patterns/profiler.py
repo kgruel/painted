@@ -17,17 +17,8 @@ from __future__ import annotations
 import sys
 from dataclasses import dataclass
 
-from painted import (
-    Block,
-    Fidelity,
-    Style,
-    border,
-    join_vertical,
-    pad,
-    run_cli,
-    truncate,
-    ROUNDED,
-)
+from painted import Block, Fidelity, Style, border, join_vertical, pad, truncate, ROUNDED
+from painted.cli import run_cli
 from painted.views import chart_lens, flame_lens, profile, tree_lens
 from painted.palette import current_palette
 from painted.tui import Layer, Pop, Push, Quit, Stay, Surface, TestSurface, render_layers

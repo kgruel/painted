@@ -6,10 +6,9 @@ it has no side effects (the calls below would otherwise *run* ``run_cli``). It
 lives in the curated ``tests/typing/`` tree the gate points ty at, alongside
 ``src/``. Its job is to pin two guarantees the runtime tests cannot see:
 
-  1. The `@overload`s reach consumers through **every public facade** — the root
-     ``from painted import run_cli`` that CLAUDE.md Level 2 teaches, plus
-     ``from painted.cli import run_cli`` and ``from painted.core import Renderer``.
-     If any facade regressed to exposing ``run_cli`` as ``Any`` (dropping its
+  1. The `@overload`s and the renderer aliases reach consumers through **every
+     public facade**: ``from painted.cli import run_cli``, and ``Renderer`` from
+     ``painted``, ``painted.core`` and ``painted.cli``. If the CLI facade regressed to exposing ``run_cli`` as ``Any`` (dropping its
      ``TYPE_CHECKING`` re-export), the ``assert_type(..., int)`` below would fail
      ``type-assertion-failure`` and break the gate (`int` and `Any` are not
      equivalent).
@@ -28,11 +27,10 @@ from __future__ import annotations
 
 from typing import assert_type
 
-from painted import Block, CliContext, Fidelity, RefScheme, Style
+from painted import Block, Fidelity, RefScheme, Style
 from painted import HeightRenderer as RootHeightRenderer  # the taught root facade
 from painted import Renderer as RootRenderer  # the taught root facade
-from painted import run_cli as root_run_cli
-from painted.cli import HeightRenderer as CliHeightRenderer, run_cli
+from painted.cli import CliContext, HeightRenderer as CliHeightRenderer, run_cli
 from painted.core import HeightRenderer, Renderer
 
 
@@ -99,9 +97,6 @@ def _typecheck() -> None:
     )
     run_cli([], height_renderer=_height_renderer)  # type: ignore[no-matching-overload]
 
-    # The taught root facade (`from painted import run_cli`) carries the same
-    # overload/alias truth — not just the painted.cli/painted.core paths.
+    # The root facade carries the same alias truth, not just painted.cli/painted.core.
     root_typed: RootRenderer[str] = _renderer
-    assert_type(root_run_cli([], renderer=root_typed, fetch=_fetch), int)
-    assert_type(root_run_cli([], _legacy, _fetch), int)
-    root_run_cli([], renderer=_renderer)  # type: ignore[no-matching-overload]
+    assert_type(run_cli([], renderer=root_typed, fetch=_fetch), int)

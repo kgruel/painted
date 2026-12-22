@@ -14,7 +14,8 @@ It never mentions flags, pipes, JSON, or help text.
 
 ```python
 import sys
-from painted import Block, Fidelity, Style, Tag, join_vertical, run_cli
+from painted import Block, Fidelity, Style, join_vertical
+from painted.cli import Tag, run_cli
 
 STATE_STYLE = {
     "ok": Style(fg="green"),
@@ -192,7 +193,8 @@ One render function, three output modes. Pipe gets static, TTY gets live updates
 `-i` gets full interactive.
 
 ```python
-from painted import run_cli, Fidelity, Block
+from painted import Block, Fidelity
+from painted.cli import run_cli
 
 def renderer(data: dict, fidelity: Fidelity, width: int | None) -> Block:
     # your render logic — returns a Block

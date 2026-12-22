@@ -45,6 +45,7 @@ def tree() -> Tree:
 _LAYERS = {
     "core": ["painted.core.*", "painted.icon_set", "painted.palette", "painted.refs"],
     "library": [
+        "painted",  # the root facade: renderer names only
         "painted.views.*",
         "painted._sparkline_core",
         "painted._timer",
@@ -63,9 +64,8 @@ _LAYERS = {
     ],
     "tui": ["painted.tui.*", "painted.focus", "painted.search"],
     "cli": ["painted.cli.*"],
-    # painted's own command, docs and demo launcher, plus the root facade.
+    # painted's own command, docs and demo launcher.
     "app": [
-        "painted",
         "painted.__main__",
         "painted._demo_cli",
         "painted._demo_discovery",
@@ -361,6 +361,12 @@ _PLANTS: tuple[tuple[Callable[[Tree], Report], str, str, str], ...] = (
         "painted/tui/region.py",
         "if TYPE_CHECKING:\n    from painted.cli import runner",
         "painted.tui.region -> painted.cli.runner",
+    ),
+    (
+        layer_order,
+        "painted/__init__.py",
+        "if TYPE_CHECKING:\n    from .cli import run_cli",
+        "painted -> painted.cli",
     ),
     (
         layer_order,

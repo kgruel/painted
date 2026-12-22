@@ -13,8 +13,14 @@ Render one: ``painted docs primitives -v --rationale``.
 
 from __future__ import annotations
 
-from painted import Block, Fidelity, Style, join_vertical, print_block, run_cli
-from painted.cli import OutputMode, Tag
+from painted import (
+    Block,
+    Fidelity,
+    Style,
+    join_vertical,
+    print_block,
+)
+from painted.cli import OutputMode, Tag, run_cli
 from painted.core.doc import Doc, Node, Section, doc_lens
 from painted._doc_pages import DOCS
 

@@ -19,6 +19,14 @@ breaking changes.
   `painted demos gallery_walk` lets you explore it yourself, and new showcases are
   hung automatically. ([712ec18](https://github.com/kgruel/painted/commit/712ec18))
 
+### Changed
+
+- **Breaking: the CLI names live only in `painted.cli`.** `run_cli`, `run_app`, `Tag`,
+  `CliContext`, `OutputMode`, `AppCommand` and eleven more no longer import from the
+  `painted` root. Migrate: `from painted.cli import run_cli`. In return the root is the
+  renderer alone, and using it no longer loads the CLI or `argparse`; `Fidelity`,
+  `Renderer` and `HeightRenderer` stay at the root.
+
 ### Fixed
 
 - **`painted demos disk` works on Python 3.11 again.** The demo used 3.12-only

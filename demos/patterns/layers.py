@@ -23,16 +23,8 @@ from __future__ import annotations
 import sys
 from dataclasses import dataclass, replace
 
-from painted import (
-    Block,
-    Fidelity,
-    Style,
-    border,
-    join_vertical,
-    pad,
-    run_cli,
-    ROUNDED,
-)
+from painted import Block, Fidelity, Style, border, join_vertical, pad, ROUNDED
+from painted.cli import run_cli
 from painted.icon_set import current_icons
 from painted.palette import current_palette
 from painted.tui import Layer, Pop, Push, Quit, Stay

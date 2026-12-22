@@ -16,9 +16,9 @@ from painted import (
     join_vertical,
     pad,
     print_block,
-    run_cli,
     truncate,
 )
+from painted.cli import run_cli
 
 # Discovery lives in the render-free _demo_discovery module so the demos
 # completer can list names without pulling the renderer (no-renderer-on-TAB).

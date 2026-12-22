@@ -49,8 +49,8 @@ def test_law4_fidelity_compiles_identically_across_destinations(monkeypatch, cap
     differ (proof the environment change was real, and that geometry lives in
     CliContext); ctx.fidelity MUST NOT.
     """
-    from painted import Block, Style, Tag
-    from painted.cli import CliContext, run_cli
+    from painted import Block, Style
+    from painted.cli import CliContext, run_cli, Tag
 
     argv = ["-v", "--thinking", "--max-chars", "40"]
     declarations = dict(

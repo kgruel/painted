@@ -59,7 +59,8 @@ Use `run_cli()` when you want one entrypoint that can produce quiet/verbose outp
 
 ```python
 import sys
-from painted import Block, Fidelity, run_cli
+from painted import Block, Fidelity
+from painted.cli import run_cli
 
 def renderer(data: dict, fidelity: Fidelity, width: int | None) -> Block:
     return Block.text(f"status: {data['status']}")

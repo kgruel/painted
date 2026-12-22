@@ -31,11 +31,11 @@ from painted import (
     join_horizontal,
     join_responsive,
     join_vertical,
-    run_cli,
     use_icons,
     use_palette,
     ROUNDED,
 )
+from painted.cli import run_cli
 from painted.views import ProgressState, SpinnerState, chart_lens, progress_bar, spinner, tree_lens
 
 

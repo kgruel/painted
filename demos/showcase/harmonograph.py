@@ -44,10 +44,9 @@ from painted import (
     fit_to_width,
     join_horizontal,
     join_vertical,
-    run_cli,
 )
 from painted.capabilities import current_capabilities
-from painted.cli import HelpArg, Tag
+from painted.cli import HelpArg, Tag, run_cli
 from painted.core.doc import Def, Defs, Doc, Prose, Section, doc_lens
 from painted.palette import current_palette
 

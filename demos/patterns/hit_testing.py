@@ -26,10 +26,10 @@ from painted import (
     join_horizontal,
     join_vertical,
     pad,
-    run_cli,
     truncate,
     ROUNDED,
 )
+from painted.cli import run_cli
 from painted.palette import current_palette
 from painted.tui import Buffer
 

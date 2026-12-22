@@ -30,10 +30,10 @@ from painted import (
     join_horizontal,
     join_vertical,
     resolve_ref,
-    run_cli,
     truncate,
     use_refs,
 )
+from painted.cli import run_cli
 from painted.palette import current_palette
 from painted.tui import Buffer
 from painted.views import record_line
