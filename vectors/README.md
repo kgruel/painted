@@ -38,8 +38,13 @@ case here has such a pair.
 
 **A row** is a list of cells, and **a buffer** is a list of rows of one width.
 
-**A style** is one of three names, `plain`, `bold` and `reverse`. Map them to any
-three styles you can tell apart, with `plain` for text that has none.
+**A style** is one of six names. `plain` is text with no style, `bold` and `reverse` are
+marks, and `red` and `blue` are colors. `link` is text with no style that carries a link:
+if you keep links apart from styles, compare both. Colors matter here because two cells
+can differ in nothing else.
+
+**A line's own style** is `line`, where a case has it. The line's padding takes it, and so
+does any run that is `plain`. A run with a style of its own keeps that.
 
 **A run** is `{"text", "widths", "style"}`. `widths` has the columns each character
 takes: 0, 1 or 2. Use these widths, or check that yours agree before you run the
@@ -57,13 +62,13 @@ no case has a newline.
 ### `text`
 
 Turn the runs in `text` into one row. If `width` is a number, clip or pad to exactly
-that many columns. If it is null, use as many as the text takes. Padding is blanks in
-the style `pad`. Compare the row with `expect`.
+that many columns. If it is null, use as many as the text takes. Compare the row with
+`expect`.
 
 ### `ellipsis`
 
-The same with a `width`, but text that doesn't fit ends in the run `marker`. Compare
-the row with `expect`.
+The same with a `width`, but text that doesn't fit ends in the run `marker`, in the line's
+own style. Compare the row with `expect`.
 
 ### `paint`
 
@@ -82,7 +87,8 @@ Ask for the writes that take a terminal from the buffer `before` to the buffer
 3. If `expect.touches` is empty, nothing at all was written.
 
 If you send bytes, read them back from the bytes: a cell can be lost between the diff
-and what is sent.
+and what is sent. Your terminal must add styles up as a real one does: a new style adds to
+the one before it until a reset.
 
 ### `terminal`
 

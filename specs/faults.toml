@@ -2670,3 +2670,15 @@ old = '''
             if (w.x, w.y) in covered:'''
 new = '''
             if any(w.x == x for x, _ in covered):'''
+
+[[fault]]
+id = "N23"
+promise = "writer"
+what = "the cursor moves only when the column differs, not the row"
+caught_by = ["tests/integration/test_vectors.py::test_vector"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+            if w.x != cursor_x or w.y != cursor_y:'''
+new = '''
+            if w.x != cursor_x:'''
