@@ -93,8 +93,8 @@ Ask for the writes that take a terminal from the buffer `before` to the buffer
 `after`. Play them on a terminal that shows `before`. Then:
 
 1. The terminal shows exactly `after`, with nothing unknown.
-2. The writes touched no place that is not in `expect.touches`. A wide character
-   touches two. Writing less is fine, if the first point still holds.
+2. The writes touched no place that is not in `expect.touches`, and none twice. A wide
+   character touches two. Writing less is fine, if the first point still holds.
 3. If `expect.touches` is empty, nothing at all was written.
 
 If you send bytes, read them back from the bytes: a cell can be lost between the diff

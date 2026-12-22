@@ -348,6 +348,7 @@ def diff_paths(case: Case) -> Iterator[tuple[str, Check]]:
         assert terminal.grid == shown(case["after"])
         may_touch = {(y, x) for y, x in case["expect"]["touches"]}
         assert terminal.touched <= may_touch
+        assert not terminal.rewritten
         assert may_touch or output == ""
 
     yield "Buffer.diff and Writer", check

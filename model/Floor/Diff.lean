@@ -19,6 +19,10 @@ structure Write (σ : Type) where
   what : Placed σ
   deriving DecidableEq
 
+/-- The columns a write puts something in. -/
+def Write.places (w : Write σ) : List (Nat × Nat) :=
+  (List.range w.what.cells.length).map fun k => (w.y, w.x + k)
+
 /-- The write that puts a cell on screen. A right half comes with its left. -/
 def Cell.placed : Cell σ → Option (Placed σ)
   | .one g s => some ⟨g, false, s⟩

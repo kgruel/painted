@@ -246,7 +246,7 @@ def unknownJ : Option (Cell Style) → J
 
 /-- The places the writes put something, in order. -/
 def touched (ws : List (Write Style)) : List J :=
-  ws.flatMap fun w => (List.range w.what.cells.length).map fun k => placeJ w.y (w.x + k)
+  (ws.flatMap Write.places).map fun (y, x) => placeJ y x
 
 def diffCase (name : String) (law : Lean.Name) (before after : List (List Run)) : Made := do
   let old ← bufferOf before

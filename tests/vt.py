@@ -77,6 +77,7 @@ class Terminal(io.StringIO):
         self.scrollback: list[str] = []
         self.modes = {"25"}  # the cursor is visible
         self.touched: set[tuple[int, int]] = set()
+        self.rewritten: set[tuple[int, int]] = set()  # touched when it already had been
         self.scrolls = 0
         self.idle_moves = 0  # to where the last character of the frame left the cursor
         self._after_char = False
@@ -108,7 +109,9 @@ class Terminal(io.StringIO):
         if end < len(row) and (cut := row[end]) is not None and cut.char == "":
             row[end] = None
         row[x:end] = new
-        self.touched |= {(y, column) for column in range(x, end)}
+        places = {(y, column) for column in range(x, end)}
+        self.rewritten |= self.touched & places
+        self.touched |= places
 
     def write(self, text: str) -> int:
         self.feed(text)

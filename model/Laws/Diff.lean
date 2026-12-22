@@ -339,6 +339,77 @@ theorem diff_shows (columns : Nat) (old new : Buffer σ) (rows : old.length = ne
   rw [diff, puts_diffFrom old new 0 _ size (fun r h => (ho r h).2) (fun r h => (hn r h).2) (by simp)]
   simp
 
+theorem once_diffRow (y x : Nat) (os ns : Row σ) {new : Nat → Option (Cell σ)} (hn : Whole new)
+    (hns : ∀ k, ns[k]? = new (x + k)) :
+    ((diffRow y x os ns).flatMap Write.places).Nodup := by
+  induction os generalizing ns x with
+  | nil => simp [diffRow]
+  | cons o os ih =>
+    cases ns with
+    | nil => simp [diffRow]
+    | cons n ns =>
+      have hns' : ∀ k, ns[k]? = new (x + 1 + k) := fun k => by
+        have := hns (k + 1); rw [List.getElem?_cons_succ] at this; rw [this]; congr 1; omega
+      simp only [diffRow, List.flatMap_append, List.nodup_append]
+      refine ⟨?_, ih (x + 1) ns hns', ?_⟩
+      · unfold diffCell
+        split
+        · simp
+        · cases n <;> simp [Cell.placed, Write.places, Placed.cells, List.range_succ]
+      · rintro p hp q hq rfl
+        simp only [List.mem_flatMap] at hp hq
+        obtain ⟨a, ha, hp⟩ := hp
+        obtain ⟨b, hb, hq⟩ := hq
+        obtain ⟨k, c, _, hx, hc, placed, _⟩ := mem_diffRow hb
+        have hnx : new x = some n := by simpa using (hns 0).symm
+        have hcx := (hns' k).symm.trans hc
+        unfold diffCell at ha
+        split at ha
+        · simp at ha
+        · simp only [Option.mem_toList, Option.map_eq_some_iff] at ha
+          obtain ⟨w, hw, rfl⟩ := ha
+          simp only [Write.places, List.mem_map, List.mem_range] at hp hq
+          obtain ⟨i, hi, rfl⟩ := hp
+          obtain ⟨j, hj, e⟩ := hq
+          simp only [Prod.mk.injEq] at e
+          cases n with
+          | right s => simp [Cell.placed] at hw
+          | one g s =>
+            simp only [Cell.placed, Option.some.injEq] at hw
+            subst hw; simp [Placed.cells] at hi; omega
+          | left g s =>
+            simp only [Cell.placed, Option.some.injEq] at hw
+            subst hw; simp [Placed.cells] at hi
+            have right := hn.1 _ _ _ hnx
+            have : k = 0 := by omega
+            subst this
+            rw [Nat.add_zero, right] at hcx
+            cases hcx
+            simp [Cell.placed] at placed
+
+/-- A diff writes each place at most once. -/
+theorem diff_once (old new : Buffer σ) (hn : ∀ row ∈ new, Whole (row[·]?)) :
+    ((diff old new).flatMap Write.places).Nodup := by
+  suffices ∀ y, ((diffFrom y old new).flatMap Write.places).Nodup from this 0
+  induction old generalizing new with
+  | nil => simp [diffFrom]
+  | cons o os ih =>
+    intro y
+    cases new with
+    | nil => simp [diffFrom]
+    | cons n ns =>
+      simp only [diffFrom, List.flatMap_append, List.nodup_append]
+      refine ⟨once_diffRow y 0 o n (hn n (by simp)) (by simp),
+        ih ns (fun r h => hn r (by simp [h])) (y + 1), ?_⟩
+      rintro p hp q hq rfl
+      simp only [List.mem_flatMap, Write.places, List.mem_map] at hp hq
+      obtain ⟨a, ha, i, _, rfl⟩ := hp
+      obtain ⟨b, hb, j, _, e⟩ := hq
+      obtain ⟨_, _, ya, _⟩ := mem_diffRow ha
+      obtain ⟨_, _, yb, _⟩ := mem_diffFrom hb
+      simp only [Prod.mk.injEq] at e
+      omega
+
 end
 
 end Floor

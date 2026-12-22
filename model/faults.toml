@@ -276,6 +276,15 @@ claim = "∀ w ∈ diff [cells [⟨⟨' ', []⟩, false, 0⟩, ⟨⟨' ', []⟩,
 by_law = "diff_fits 2 _ _ (by simp; decide) (by simp [cells_whole])"
 
 [[fault]]
+law = "diff_once"
+what = "the diff is sent twice"
+file = "Floor/Diff.lean"
+old = "List (Write σ) := diffFrom 0 old new"
+new = "List (Write σ) := diffFrom 0 old new ++ diffFrom 0 old new"
+claim = "((diff [cells [⟨⟨' ', []⟩, false, 0⟩]] [cells [⟨⟨'x', []⟩, false, 0⟩]]).flatMap Write.places).Nodup"
+by_law = "diff_once _ _ (by simp [cells_whole])"
+
+[[fault]]
 law = "write_off_edge"
 what = "the terminal shows a wide character that starts in its last column"
 file = "Floor/Diff.lean"
