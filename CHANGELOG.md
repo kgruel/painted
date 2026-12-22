@@ -130,6 +130,10 @@ breaking changes.
   nothing. The exit code is still 0.
 - **`table()` reads only the visible rows when no column is sized to its content.** With
   fixed or `Fill` columns, 200,000 rows took over 200 ms a frame and now take about 2.
+- **A prompt keeps the colours it began with.** Its question, record line and refusal read
+  `NO_COLOR` again while the command ran, so an app that changed it recoloured them.
+- **`²` typed at a one-line choice is asked again.** It ended the command with a
+  `ValueError`.
 
 ## [0.15.0] — 2026-09-28
 

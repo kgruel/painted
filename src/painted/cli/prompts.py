@@ -621,6 +621,11 @@ class PromptSession:
         # `sys.stdin` reference would drift if something reassigned it mid-run.
         self._stdin: TextIO = stdin if stdin is not None else sys.stdin
         self._answers: dict[str, Any] = {}
+        from ..capabilities import resolve_no_color
+
+        # Read as the run begins, like the rest of the delivery: an app that changes
+        # NO_COLOR while it runs recolours nothing (RENDERER_CONTRACT_DESIGN §9.1).
+        self.no_color = resolve_no_color()
 
     @property
     def _use_ansi(self) -> bool:
@@ -730,11 +735,17 @@ class PromptSession:
             if cbreak_supported(self._stdin):
                 from ._prompt_cell import resolve_cell
 
-                return resolve_cell(p, stdin=self._stdin, stderr=sys.stderr)
+                return resolve_cell(p, stdin=self._stdin, stderr=sys.stderr, no_color=self.no_color)
 
         from ._prompt_line import resolve_line
 
-        return resolve_line(p, stdin=self._stdin, stderr=sys.stderr, use_ansi=self._use_ansi)
+        return resolve_line(
+            p,
+            stdin=self._stdin,
+            stderr=sys.stderr,
+            use_ansi=self._use_ansi,
+            no_color=self.no_color,
+        )
 
     def _refusal(self, p: Prompt[Any]) -> PromptContractError:
         """The terraform-shaped rule-3 refusal (design §3, §8), stderr-routed."""
@@ -793,4 +804,4 @@ class PromptSession:
             )
         )
         block = line.to_block(max(1, line.width))
-        print_block(block, sys.stderr, use_ansi=self._use_ansi)
+        print_block(block, sys.stderr, use_ansi=self._use_ansi, no_color=self.no_color)

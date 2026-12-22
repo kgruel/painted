@@ -33,7 +33,14 @@ from .prompts import MISSING, Confirm, Danger, Input, Prompt, PromptAbort, Selec
 __all__ = ["resolve_line"]
 
 
-def resolve_line(prompt: Prompt[Any], *, stdin: TextIO, stderr: TextIO, use_ansi: bool) -> Any:
+def resolve_line(
+    prompt: Prompt[Any],
+    *,
+    stdin: TextIO,
+    stderr: TextIO,
+    use_ansi: bool,
+    no_color: bool | None = None,
+) -> Any:
     """Render ``prompt`` at the LINE rung and return its answer.
 
     Dispatches by domain shape — each shares the read/re-prompt/abort
@@ -42,14 +49,15 @@ def resolve_line(prompt: Prompt[Any], *, stdin: TextIO, stderr: TextIO, use_ansi
     (``_hard_confirm_line``) instead of the y/n loop — HARD lives at LINE too,
     the accessibility floor speaks the ceremony as one shown line to type.
     """
+    writer = Writer(stderr, no_color=no_color) if use_ansi else None
     if isinstance(prompt, Confirm):
         if prompt.danger is Danger.HARD:
-            return _hard_confirm_line(prompt, stdin, stderr, use_ansi)
-        return _confirm_line(prompt, stdin, stderr, use_ansi)
+            return _hard_confirm_line(prompt, stdin, stderr, writer)
+        return _confirm_line(prompt, stdin, stderr, writer)
     if isinstance(prompt, Select):
-        return _select_line(prompt, stdin, stderr, use_ansi)
+        return _select_line(prompt, stdin, stderr, writer)
     if isinstance(prompt, Input):
-        return _input_line(prompt, stdin, stderr, use_ansi)
+        return _input_line(prompt, stdin, stderr, writer)
     raise TypeError(  # pragma: no cover — exhaustive over the three shipped shapes
         f"no LINE renderer for prompt shape {type(prompt).__name__}"
     )
@@ -87,11 +95,11 @@ def _read_line(stdin: TextIO, stderr: TextIO) -> str:
 
 
 # =============================================================================
-# Rendering — plain or SGR-styled spans, styled only when stderr is a TTY
+# Rendering — SGR-styled spans, or plain when there is no writer
 # =============================================================================
 
 
-def _render(spans: tuple[Span, ...], *, stderr: TextIO, use_ansi: bool) -> str:
+def _render(spans: tuple[Span, ...], writer: Writer | None) -> str:
     """Spans to a plain or SGR-styled string, no trailing newline.
 
     Every span's text is scrubbed of C0/C1 control characters through the same
@@ -101,9 +109,8 @@ def _render(spans: tuple[Span, ...], *, stderr: TextIO, use_ansi: bool) -> str:
     otherwise issue raw escapes; the CELL rung is already covered because it
     composes Blocks, whose cells neutralize on construction.
     """
-    if not use_ansi:
+    if writer is None:
         return "".join(scrub_control(s.text) for s in spans)
-    writer = Writer(stderr)
     palette = current_palette()
     out: list[str] = []
     for span in spans:
@@ -116,24 +123,24 @@ def _render(spans: tuple[Span, ...], *, stderr: TextIO, use_ansi: bool) -> str:
     return "".join(out)
 
 
-def _write_lines(stderr: TextIO, use_ansi: bool, *lines: tuple[Span, ...]) -> None:
+def _write_lines(stderr: TextIO, writer: Writer | None, *lines: tuple[Span, ...]) -> None:
     """Write complete, newline-terminated lines to stderr."""
     for spans in lines:
-        stderr.write(_render(spans, stderr=stderr, use_ansi=use_ansi))
+        stderr.write(_render(spans, writer))
         stderr.write("\n")
     stderr.flush()
 
 
-def _write_cue(stderr: TextIO, use_ansi: bool, spans: tuple[Span, ...]) -> None:
+def _write_cue(stderr: TextIO, writer: Writer | None, spans: tuple[Span, ...]) -> None:
     """Write the trailing input cue — no newline; the cursor stays on the line."""
-    stderr.write(_render(spans, stderr=stderr, use_ansi=use_ansi))
+    stderr.write(_render(spans, writer))
     stderr.flush()
 
 
-def _hint(stderr: TextIO, use_ansi: bool, message: str) -> None:
+def _hint(stderr: TextIO, writer: Writer | None, message: str) -> None:
     """A brief styled re-prompt hint (design: invalid input never errors out)."""
     icons = current_icons()
-    _write_lines(stderr, use_ansi, (Span(f"{icons.warn} {message}", current_palette().warning),))
+    _write_lines(stderr, writer, (Span(f"{icons.warn} {message}", current_palette().warning),))
 
 
 # =============================================================================
@@ -141,7 +148,7 @@ def _hint(stderr: TextIO, use_ansi: bool, message: str) -> None:
 # =============================================================================
 
 
-def _confirm_line(prompt: Confirm, stdin: TextIO, stderr: TextIO, use_ansi: bool) -> bool:
+def _confirm_line(prompt: Confirm, stdin: TextIO, stderr: TextIO, writer: Writer | None) -> bool:
     palette = current_palette()
     has_default = prompt.default is not MISSING
     if has_default:
@@ -152,7 +159,7 @@ def _confirm_line(prompt: Confirm, stdin: TextIO, stderr: TextIO, use_ansi: bool
 
     _write_cue(
         stderr,
-        use_ansi,
+        writer,
         (
             Span("? ", palette.accent),
             Span(f"{prompt.question} ", Style()),
@@ -168,8 +175,8 @@ def _confirm_line(prompt: Confirm, stdin: TextIO, stderr: TextIO, use_ansi: bool
             return True
         if text in ("n", "no"):
             return False
-        _hint(stderr, use_ansi, f"Please answer y or n {cue_text}.")
-        _write_cue(stderr, use_ansi, cue)
+        _hint(stderr, writer, f"Please answer y or n {cue_text}.")
+        _write_cue(stderr, writer, cue)
 
 
 # =============================================================================
@@ -177,7 +184,9 @@ def _confirm_line(prompt: Confirm, stdin: TextIO, stderr: TextIO, use_ansi: bool
 # =============================================================================
 
 
-def _hard_confirm_line(prompt: Confirm, stdin: TextIO, stderr: TextIO, use_ansi: bool) -> bool:
+def _hard_confirm_line(
+    prompt: Confirm, stdin: TextIO, stderr: TextIO, writer: Writer | None
+) -> bool:
     """HARD's type-the-challenge ceremony at LINE (design §9).
 
     The challenge is *shown* — proof of aim, not a secret. One line is read,
@@ -197,12 +206,12 @@ def _hard_confirm_line(prompt: Confirm, stdin: TextIO, stderr: TextIO, use_ansi:
     assert prompt.challenge is not None
     _write_lines(
         stderr,
-        use_ansi,
+        writer,
         (Span("? ", palette.accent), Span(prompt.question, Style())),
     )
     _write_cue(
         stderr,
-        use_ansi,
+        writer,
         (
             Span(f"{icons.warn} Type ", palette.error),
             Span(prompt.challenge, palette.error),
@@ -214,7 +223,7 @@ def _hard_confirm_line(prompt: Confirm, stdin: TextIO, stderr: TextIO, use_ansi:
         return True
     _write_lines(
         stderr,
-        use_ansi,
+        writer,
         (Span(f"{icons.warn} Did not match the challenge — nothing done.", palette.warning),),
     )
     return False
@@ -225,7 +234,7 @@ def _hard_confirm_line(prompt: Confirm, stdin: TextIO, stderr: TextIO, use_ansi:
 # =============================================================================
 
 
-def _select_line(prompt: Select, stdin: TextIO, stderr: TextIO, use_ansi: bool) -> str:
+def _select_line(prompt: Select, stdin: TextIO, stderr: TextIO, writer: Writer | None) -> str:
     palette = current_palette()
     choices = prompt.choices
     has_default = prompt.default is not MISSING
@@ -244,23 +253,23 @@ def _select_line(prompt: Select, stdin: TextIO, stderr: TextIO, use_ansi: bool) 
         if i == default_idx:
             spans.append(Span(" (default)", palette.muted))
         lines.append(tuple(spans))
-    _write_lines(stderr, use_ansi, *lines)
+    _write_lines(stderr, writer, *lines)
 
     suffix = f" [{default_idx}]" if has_default else ""
     cue = (Span(f"Enter 1-{len(choices)}{suffix}: ", palette.muted),)
-    _write_cue(stderr, use_ansi, cue)
+    _write_cue(stderr, writer, cue)
 
     while True:
         raw = _read_line(stdin, stderr)
         text = raw.strip()
         if text == "" and has_default:
             return str(prompt.default)
-        if text.isdigit():
+        if text.isdecimal():
             n = int(text)
             if 1 <= n <= len(choices):
                 return choices[n - 1]
-        _hint(stderr, use_ansi, f"Please enter a number between 1 and {len(choices)}.")
-        _write_cue(stderr, use_ansi, cue)
+        _hint(stderr, writer, f"Please enter a number between 1 and {len(choices)}.")
+        _write_cue(stderr, writer, cue)
 
 
 # =============================================================================
@@ -268,7 +277,7 @@ def _select_line(prompt: Select, stdin: TextIO, stderr: TextIO, use_ansi: bool) 
 # =============================================================================
 
 
-def _input_line(prompt: Input, stdin: TextIO, stderr: TextIO, use_ansi: bool) -> Any:
+def _input_line(prompt: Input, stdin: TextIO, stderr: TextIO, writer: Writer | None) -> Any:
     palette = current_palette()
     has_default = prompt.default is not MISSING
     suffix = f" [{prompt.default}]" if has_default else ""
@@ -276,7 +285,7 @@ def _input_line(prompt: Input, stdin: TextIO, stderr: TextIO, use_ansi: bool) ->
         Span("? ", palette.accent),
         Span(f"{prompt.question}{suffix}: ", Style()),
     )
-    _write_cue(stderr, use_ansi, cue)
+    _write_cue(stderr, writer, cue)
 
     while True:
         raw = _read_line(stdin, stderr)
@@ -288,5 +297,5 @@ def _input_line(prompt: Input, stdin: TextIO, stderr: TextIO, use_ansi: bool) ->
             return prompt.parse(raw)
         except Exception as exc:
             message = str(exc).strip() or type(exc).__name__
-            _hint(stderr, use_ansi, f"Invalid input: {message}")
-            _write_cue(stderr, use_ansi, cue)
+            _hint(stderr, writer, f"Invalid input: {message}")
+            _write_cue(stderr, writer, cue)

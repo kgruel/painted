@@ -1338,7 +1338,12 @@ class CliRunner(Generic[T]):
         """
         from ..core.writer import print_block
 
-        print_block(self._fetch_error_block(ctx, exc), sys.stderr, use_ansi=ctx.stderr_use_ansi)
+        print_block(
+            self._fetch_error_block(ctx, exc),
+            sys.stderr,
+            use_ansi=ctx.stderr_use_ansi,
+            no_color=ctx._session.no_color,
+        )
         return 1
 
     @staticmethod
