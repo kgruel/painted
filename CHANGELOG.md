@@ -63,6 +63,11 @@ breaking changes.
   their key, so `shape_lens` lost every list in an ordinary nested dict; items are now
   child nodes, and any other leaf shows its value. A set too wide for its row counts the
   items it leaves out.
+- **`chart_lens` bars start at zero and carry no invented `%`.** The smallest value drew
+  an empty bar and any data between 0 and 100 was printed as percentages; negative values
+  now extend left of a shared zero. A dict keeps its labels at zoom 2, a lone spike
+  survives when a long series is sampled down, and wide numbers are no longer cut. If
+  your values are percentages, say so in the label.
 
 ## [0.15.0] — 2026-09-28
 

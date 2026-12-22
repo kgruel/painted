@@ -1,5 +1,7 @@
 """Tests for lens functions (shape, tree, chart, flame)."""
 
+import pytest
+
 from painted.core.fidelity import Fidelity
 from painted.views import (
     chart_lens,
@@ -491,13 +493,60 @@ class TestChartLensData:
         text = block_to_text(block)
         assert "no data" in text
 
-    def test_percentage_format(self):
-        """Values 0-100 format as percentages."""
-        data = {"test": 50}
-        block = chart_lens(data, 3, 40)
+    def test_values_carry_no_unit(self):
+        """A number between 0 and 100 is not evidence of a percentage."""
+        text = block_to_text(chart_lens({"errors": 3, "warnings": 7}, 3, 40))
+        assert "%" not in text
+        assert _bars({"errors": 3, "warnings": 7}, 40)["errors"][1] == "3"
 
-        text = block_to_text(block)
-        assert "%" in text
+    def test_zoom_2_keeps_labels(self):
+        rows = block_to_text(chart_lens({"cpu": 70, "mem": 50}, 2, 40)).splitlines()
+        assert [row.rstrip() for row in rows] == ["[2 values, 50–70]", "█▁", "cpu, mem"]
+
+    def test_zoom_2_counts_labels_that_do_not_fit(self):
+        data = {f"host{i}": i for i in range(30)}
+        last = block_to_text(chart_lens(data, 2, 30)).splitlines()[-1]
+        assert last.rstrip() == "host0, host1 ... +28 more"
+
+    def test_zoom_2_counts_labels_when_none_fit(self):
+        data = {"a-rather-long-label": 1, "another-long-label": 2}
+        last = block_to_text(chart_lens(data, 2, 12)).splitlines()[-1]
+        assert last.rstrip() == "2 labels"
+
+
+def _bars(data, width):
+    """{label: (bar, value)} as chart_lens draws it at zoom 3."""
+    rows = (row.split() for row in block_to_text(chart_lens(data, 3, width)).splitlines())
+    return {label: (bar, value) for label, bar, value in rows}
+
+
+class TestChartLensBars:
+    @pytest.mark.parametrize(
+        "data",
+        [{"cpu": 50, "mem": 100}, {"cpu": 500, "mem": 1000}, {"cpu": 0.05, "mem": 0.1}],
+    )
+    def test_bar_length_is_proportional_to_the_value(self, data):
+        bars = _bars(data, 30)
+        assert bars["mem"][0].count("█") == 2 * bars["cpu"][0].count("█") > 0
+        assert "░" not in bars["mem"][0]
+
+    def test_zero_draws_an_empty_bar(self):
+        assert "█" not in _bars({"a": 0, "b": 0}, 30)["a"][0]
+
+    def test_negative_bars_grow_left_from_a_shared_zero(self):
+        bars = _bars({"down": -10, "flat": 0, "up": 20}, 41)
+        assert bars["down"][0] == "█" * 10 + "░" * 20
+        assert bars["flat"][0] == "░" * 30
+        assert bars["up"][0] == "░" * 10 + "█" * 20
+
+    def test_all_negative_bars_grow_from_the_right_edge(self):
+        bars = _bars({"a": -10, "b": -5}, 30)
+        assert "░" not in bars["a"][0]
+        assert bars["b"][0].startswith("░") and bars["b"][0].endswith("█")
+
+    def test_long_values_are_not_cut(self):
+        assert _bars({"bytes": 123456, "delta": -0.00012345}, 40)["bytes"][1] == "1.235e+05"
+        assert _bars({"bytes": 123456, "delta": -0.00012345}, 40)["delta"][1] == "-0.0001234"
 
 
 class TestChartLensSparkline:
@@ -522,6 +571,15 @@ class TestChartLensSparkline:
         text = block_to_text(block).strip()
         # Should fit within width (minus padding)
         assert len(text) <= 20
+
+    @pytest.mark.parametrize("at", [0, 57, 99])
+    @pytest.mark.parametrize("zoom", [1, 2])
+    def test_lone_spike_survives_sampling(self, at, zoom):
+        spike = [0] * 100
+        spike[at] = 1000
+        dip = [1000 - v for v in spike]
+        assert block_to_text(chart_lens(spike, zoom, 20)).count("█") == 1
+        assert block_to_text(chart_lens(dip, zoom, 20)).count("▁") == 1
 
 
 class TestChartLensWidth:

@@ -90,7 +90,7 @@ def demo_explicit():
     print_block(
         join_vertical(
             spacer(),
-            header("chart_lens: zoom 2 → bar chart"),
+            header("chart_lens: zoom 2 → stats, sparkline, labels"),
         )
     )
     paint(chart_lens(METRICS, zoom=2, width=60))

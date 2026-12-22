@@ -367,7 +367,7 @@ class TestTreeLensExtended:
 
 # ---------------------------------------------------------------------------
 # chart_lens: empty values (line 637, 657, 679), single number (line 637),
-# bars too narrow (lines 695-699), non-percent values (line 726),
+# bars too narrow (lines 695-699),
 # all-same values stats (line 647)
 # ---------------------------------------------------------------------------
 
@@ -401,14 +401,6 @@ class TestChartLensExtended:
         text = block_to_text(block)
         assert "cpu" in text
         assert "mem" in text
-
-    def test_non_percent_values_in_bars(self):
-        """Values outside 0-100 use raw format, not percentage."""
-        data = {"x": 500, "y": 1000}
-        block = chart_lens(data, 3, 40)
-        text = block_to_text(block)
-        assert "%" not in text
-        assert "500" in text
 
     def test_negative_values_in_bars(self):
         """Negative values render without crashing."""

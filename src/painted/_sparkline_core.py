@@ -52,6 +52,8 @@ def sparkline_text(
 
 
 def _sample(values: Sequence[float], width: int, sampling: SamplingStrategy) -> list[float]:
+    """``tail`` keeps the last values; ``uniform`` splits the series into equal
+    stretches and keeps the value in each that is furthest from the mean."""
     if len(values) <= width:
         return list(values)
 
@@ -59,8 +61,12 @@ def _sample(values: Sequence[float], width: int, sampling: SamplingStrategy) -> 
         return list(values[-width:])
 
     if sampling == "uniform":
-        step = len(values) / width
-        return [float(values[int(i * step)]) for i in range(width)]
+        n = len(values)
+        mean = sum(v / n for v in values)
+        return [
+            max(values[i * n // width : (i + 1) * n // width], key=lambda v: abs(v - mean))
+            for i in range(width)
+        ]
 
     raise ContractError(f"Unknown sampling strategy: {sampling}")
 

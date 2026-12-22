@@ -7,7 +7,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any
 
 from ...core._text_width import display_width, truncate, truncate_ellipsis
-from ._records import format_value, is_namedtuple
+from ._records import counted_items, format_value, is_namedtuple
 
 if TYPE_CHECKING:
     from ...core.fidelity import Fidelity
@@ -488,19 +488,9 @@ def _render_set(s: set | frozenset, zoom: int, width: int | None) -> Block:
         return Block.text("{}", style, width=width)
 
     tags = [f"[{item}]" for item in sorted(s, key=str)]
-    text = " ".join(tags)
-    if width is None or display_width(text) <= width:
-        return Block.text(text, style, width=width)
-
-    used = shown = 0
-    for tag in tags:
-        used += display_width(tag) + 1
-        if used + len(f"... +{len(tags) - shown - 1} more") > width:
-            break
-        shown += 1
-    if not shown:
-        return Block.text(f"set[{len(s)}]", style, width=width)
-    text = " ".join(tags[:shown]) + f" ... +{len(tags) - shown} more"
+    if width is None:
+        return Block.text(" ".join(tags), style)
+    text = counted_items(tags, " ", width) or f"set[{len(s)}]"
     return Block.text(text, style, width=width)
 
 

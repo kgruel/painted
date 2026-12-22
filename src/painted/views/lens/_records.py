@@ -13,9 +13,12 @@ The module is private; its names are not, so public siblings may import them
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import fields, is_dataclass
 from enum import Enum
 from typing import Any
+
+from ...core._text_width import display_width
 
 
 def is_namedtuple(x: Any) -> bool:
@@ -40,6 +43,22 @@ def format_value(value: Any) -> str:
     if isinstance(value, str):
         return value
     return str(value)
+
+
+def counted_items(items: Sequence[str], sep: str, width: int) -> str | None:
+    """Join items on one row, counting those that do not fit; None if none do."""
+    text = sep.join(items)
+    if display_width(text) <= width:
+        return text
+    used = shown = 0
+    for item in items:
+        used += display_width(item) + (len(sep) if shown else 0)
+        if used + len(f" ... +{len(items) - shown - 1} more") > width:
+            break
+        shown += 1
+    if not shown:
+        return None
+    return f"{sep.join(items[:shown])} ... +{len(items) - shown} more"
 
 
 def record_fields(item: Any) -> dict[Any, Any] | None:

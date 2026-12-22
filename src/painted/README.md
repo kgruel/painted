@@ -207,7 +207,7 @@ from painted.views import table_lens, tree_lens, chart_lens, flame_lens, shape_l
 |---|---|---|
 | rows of records (dicts, dataclasses, NamedTuples) | **`table_lens`** | aligned columns derived from declared fields; int/float columns right-align (excluding bool/Enum) |
 | nested/hierarchical data | **`tree_lens`** | indented tree with branch glyphs; `node_renderer` for custom node content |
-| numbers to compare | **`chart_lens`** | horizontal bars, labeled |
+| numbers to compare | **`chart_lens`** | sparkline at zoom 1–2, labeled horizontal bars from zoom 3 |
 | proportions of a whole, nested | **`flame_lens`** | flame-graph segments |
 | no idea yet — exploring | **`shape_lens`** | dispatch by shape. The *inference* lens: use it to explore, never as the spine |
 
