@@ -39,7 +39,6 @@ reapplies per-emit (the ``PaintedHandler`` precedent).
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable, Mapping
 from contextlib import AbstractContextManager
 from contextvars import ContextVar, Token
@@ -47,15 +46,10 @@ from dataclasses import KW_ONLY, dataclass, field
 from types import MappingProxyType
 from typing import Any
 
+from .core._names import is_kebab_case
 from .core.cell import Style
 from .core.errors import ContractError, DeclarationError
 from .palette import CORE_ROLE_NAMES, current_palette, series_index
-
-# Deliberate local duplicate of ``cli.types._DECLARED_NAME_RE``. The kebab
-# discipline is shared by *convention*, not import: honesty rule 4 forbids this
-# module depending on ``cli`` (a vocabulary classifies data; it is not user
-# grammar). Two spellings of one rule, kept in sync by review.
-_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
 
 
 @dataclass(frozen=True)
@@ -78,7 +72,7 @@ class Role:
     style: Style
 
     def __post_init__(self) -> None:
-        if not _NAME_RE.match(self.name):
+        if not is_kebab_case(self.name):
             raise DeclarationError(
                 f"Role name {self.name!r} must be lowercase kebab-case "
                 "(it names a themeable target, like a core role)"
@@ -132,7 +126,7 @@ class Vocabulary:
     _app_roles: tuple[Role, ...] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        if not _NAME_RE.match(self.name):
+        if not is_kebab_case(self.name):
             raise DeclarationError(f"Vocabulary name {self.name!r} must be lowercase kebab-case")
 
         values = tuple(self.values)

@@ -33,21 +33,14 @@ module imports neither ``painted.cli`` nor ``argparse`` (vocabularies rule 4).
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from .core._names import is_kebab_case
 from .core.errors import DeclarationError
-
-# Deliberate local duplicate of ``cli.types._DECLARED_NAME_RE`` (the same choice
-# ``vocabulary.py`` makes). The kebab discipline is shared by *convention*, not
-# import: a ref scheme names a denotation channel; it is not user grammar, and
-# this module must not depend on ``cli``. Two spellings of one rule, kept in sync
-# by review.
-_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
 
 
 @dataclass(frozen=True)
@@ -63,7 +56,7 @@ class RefScheme:
     resolve: Callable[[str], str | None]
 
     def __post_init__(self) -> None:
-        if not isinstance(self.name, str) or not _NAME_RE.match(self.name):
+        if not is_kebab_case(self.name):
             raise DeclarationError(
                 f"RefScheme name {self.name!r} must be lowercase kebab-case "
                 "(it names a denotation scheme, like a role)"

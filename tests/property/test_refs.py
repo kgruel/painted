@@ -12,7 +12,9 @@ from painted.refs import RefScheme, current_ref_schemes, reset_refs, resolve_ref
 names = st.sampled_from(["fact", "doc", "a1-b2"])
 
 
-@pytest.mark.parametrize("name", ["Fact", "bad_name", "a--b", "-a", "1a", "", None, 3, b"fact"])
+@pytest.mark.parametrize(
+    "name", ["Fact", "bad_name", "a--b", "-a", "1a", "", "fact\n", None, 3, b"fact"]
+)
 def test_a_scheme_name_is_lowercase_kebab_case(name: object) -> None:
     with pytest.raises(DeclarationError, match="kebab-case"):
         RefScheme(name, str)  # ty: ignore[invalid-argument-type]

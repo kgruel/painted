@@ -26,6 +26,7 @@ from enum import Enum
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
+from ..core._names import is_kebab_case
 from ..core.errors import DeclarationError
 from ..core.fidelity import Fidelity
 from ..core.zoom import Zoom
@@ -407,8 +408,6 @@ _RESERVED_FLAG_SPELLINGS = frozenset(f"--{name}" for name in _FRAMEWORK_FLAG_NAM
     "-i",
 }
 
-_DECLARED_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
-
 
 def _dest(name: str) -> str:
     """argparse dest for a declared flag name (kebab → snake)."""
@@ -443,7 +442,7 @@ def check_declarations(
     seen: set[str] = set()
     declared = [t.name for t in tags or ()] + list(depth_aliases or ())
     for name in declared:
-        if not _DECLARED_NAME_RE.match(name):
+        if not is_kebab_case(name):
             raise DeclarationError(
                 f"Declared flag name {name!r} must be lowercase kebab-case "
                 "(it becomes both the --flag and the visible-set key)"

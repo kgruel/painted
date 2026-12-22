@@ -3081,3 +3081,15 @@ old = '''
 [(byte >> col) & 1 for col in range(8)]'''
 new = '''
 [(byte >> (7 - col)) & 1 for col in range(8)]'''
+
+[[fault]]
+id = "A4"
+promise = "declarations"
+what = "a declared name may end in a newline"
+caught_by = ["tests/property/test_refs.py::test_a_scheme_name_is_lowercase_kebab_case"]
+[[fault.edits]]
+file = "core/_names.py"
+old = '''
+_KEBAB.fullmatch(name)'''
+new = '''
+re.match(_KEBAB.pattern + "$", name)'''

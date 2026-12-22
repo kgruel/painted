@@ -32,7 +32,6 @@ function that draws it, matching ``cli/runner.py``'s framework→renderer bounda
 from __future__ import annotations
 
 import argparse
-import re
 import signal
 import sys
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -43,6 +42,7 @@ from functools import total_ordering
 from typing import Any, Generic, TextIO, TypeVar
 
 from .._terminal import handling
+from ..core._names import is_kebab_case
 from ..core.errors import ContractError, DeclarationError
 from ..vocabulary import Vocabulary, vocab_style
 
@@ -138,14 +138,6 @@ class Danger(Enum):
         return self.value < other.value
 
 
-# A prompt name becomes both a ``--flag`` spelling and a record-line label, so
-# it obeys the same kebab discipline as ``Tag``/``Vocabulary``. Deliberate local
-# duplicate of ``cli.types._DECLARED_NAME_RE`` (kept in sync by review): this
-# module is duck-typed *into* ``cli.types`` — types calls a prompt's methods,
-# never the reverse — so importing types' private regex would invert that.
-_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
-
-
 class PromptContractError(ContractError):
     """A prompt refusal, routed to stderr by the runner (design §8).
 
@@ -223,7 +215,7 @@ class Prompt(Generic[T]):
     danger: Danger = Danger.NONE
 
     def __post_init__(self) -> None:
-        if not _NAME_RE.match(self.name):
+        if not is_kebab_case(self.name):
             raise DeclarationError(
                 f"Prompt name {self.name!r} must be lowercase kebab-case "
                 "(it becomes both the --flag and the record-line label)"

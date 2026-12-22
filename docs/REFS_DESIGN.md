@@ -132,7 +132,7 @@ from painted import RefScheme, use_refs
 use_refs(RefScheme("fact", lambda value: f"https://loops.dev/f/{value}"))
 ```
 
-- Frozen dataclass: `name: str` (kebab-case, same `_NAME_RE` discipline as
+- Frozen dataclass: `name: str` (kebab-case, the same rule as
   `Role`), `resolve: Callable[[str], str | None]`. The resolver receives
   the ref's value part (after the colon) and returns a URI or `None` —
   `None` is a legal "no URI for this one," which a bare template string

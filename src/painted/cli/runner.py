@@ -42,7 +42,6 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
     from ..core.block import Block
-    from ..core.cell import Style
     from ..core.renderer import HeightRenderer, Renderer
     from ..host import HostEventSink
     from ..refs import RefScheme

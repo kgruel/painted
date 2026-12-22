@@ -95,7 +95,7 @@ def test_a_prompt_cannot_generate_one_of_the_frameworks_flags():
             run_cli([], renderer=_draw, fetch=_never, prompts=[Confirm(name, "x")])
 
 
-@pytest.mark.parametrize("name", ["Raw", "show_refs", "-refs", "refs-", "a b", ""])
+@pytest.mark.parametrize("name", ["Raw", "show_refs", "-refs", "refs-", "a b", "", "refs\n"])
 @pytest.mark.parametrize("kind", ["tag", "alias", "confirm", "select", "input"])
 def test_a_name_is_lowercase_words_joined_by_dashes(kind, name):
     with pytest.raises(DeclarationError, match="kebab-case"):
