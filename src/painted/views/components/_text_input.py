@@ -4,8 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from ...core._text_width import char_width, display_width, index_for_col, take_prefix
-from ...core.block import Block
+from ...core._text_width import (
+    char_width,
+    clusters,
+    compose_marks,
+    display_width,
+    index_for_col,
+    take_prefix,
+)
+from ...core.block import Block, _cells_from_text
 from ...core.cell import Cell, Style
 
 
@@ -100,19 +107,7 @@ def text_input(
     if not state.text and not focused and placeholder:
         # Show placeholder
         display, _ = take_prefix(placeholder, width)
-        placeholder_style = Style(dim=True)
-        cells: list[Cell] = []
-        used = 0
-        for ch in display:
-            w = char_width(ch)
-            if w == 0:
-                continue
-            if used + w > width:
-                break
-            cells.append(Cell(ch, placeholder_style))
-            if w == 2 and used + 2 <= width:
-                cells.append(Cell(" ", placeholder_style))
-            used += w
+        cells = _cells_from_text(display, Style(dim=True))
         while len(cells) < width:
             cells.append(Cell(" ", style))
         return Block([cells], width)
@@ -123,8 +118,11 @@ def text_input(
 
     cells: list[Cell] = []
     used_cols = 0
-    for i, ch in enumerate(visible_text):
-        actual_pos = state.scroll_offset + i
+    next_pos = state.scroll_offset
+    for cluster in clusters(visible_text):
+        actual_pos = next_pos
+        next_pos += len(cluster)
+        ch = compose_marks(cluster)[0]
         w = char_width(ch)
         if w == 0:
             continue

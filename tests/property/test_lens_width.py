@@ -10,7 +10,9 @@ the "honors width" half of painted's width contract (see docs/PRIMITIVES.md).
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from math import inf, nan
 
 from hypothesis import example, given
 from hypothesis import strategies as st
@@ -42,20 +44,49 @@ def _stripped_rows(block: Block) -> list[str]:
 
 _numbers = st.one_of(
     st.integers(min_value=-1000, max_value=1000),
-    st.floats(min_value=-1e6, max_value=1e6, allow_nan=False, allow_infinity=False),
+    st.floats(min_value=-1e6, max_value=1e6),
 )
+_any_numbers = _numbers | st.floats() | st.sampled_from([nan, inf, -inf])
 
 _chart_data = st.one_of(
-    st.lists(_numbers, max_size=8),
-    st.dictionaries(text_st(max_size=8), _numbers, max_size=6),
-    _numbers,
+    st.lists(_any_numbers, max_size=8),
+    st.lists(_any_numbers, min_size=81, max_size=90),
+    st.dictionaries(text_st(max_size=8), _any_numbers, max_size=6),
+    _any_numbers,
 )
 
 _tree_data = st.recursive(
     st.one_of(text_st(max_size=8), st.integers(), _numbers),
-    lambda children: st.dictionaries(text_st(max_size=6), children, min_size=1, max_size=4),
+    lambda children: st.one_of(
+        st.dictionaries(text_st(max_size=6), children, min_size=1, max_size=4),
+        st.lists(children, max_size=4),
+        st.lists(children, max_size=4).map(tuple),
+        st.frozensets(st.one_of(text_st(max_size=8), st.integers()), max_size=4),
+    ),
     max_leaves=15,
 )
+
+# Leaves too long to be mistaken for an index or a key, so the rendered text can be
+# searched for them.
+_marked_leaf = st.integers(min_value=10**6, max_value=10**9)
+_marked_tree = st.recursive(
+    _marked_leaf,
+    lambda children: st.one_of(
+        st.dictionaries(st.sampled_from("abcd"), children, min_size=1),
+        st.lists(children, max_size=4),
+        st.lists(children, max_size=4).map(tuple),
+        st.sets(_marked_leaf, max_size=4),
+    ),
+    max_leaves=15,
+)
+
+
+def _leaves(data: object) -> list[int]:
+    if isinstance(data, int):
+        return [data]
+    items = data.values() if isinstance(data, dict) else data
+    return [leaf for item in items for leaf in _leaves(item)]
+
 
 _flame_data = st.one_of(
     st.dictionaries(text_st(max_size=6), _numbers, max_size=5),
@@ -69,7 +100,7 @@ _flame_data = st.one_of(
 
 _shape_data = st.one_of(
     st.recursive(
-        st.one_of(st.none(), st.booleans(), text_st(max_size=8), st.integers(), _numbers),
+        st.one_of(st.none(), st.booleans(), text_st(max_size=8), st.integers(), _any_numbers),
         lambda children: st.one_of(
             st.lists(children, max_size=5),
             st.dictionaries(text_st(max_size=6), children, max_size=5),
@@ -114,6 +145,12 @@ def test_chart_lens_honors_width(data, z: int, w: int) -> None:
 )
 def test_tree_lens_honors_width(data, z: int, w: int) -> None:
     assert tree_lens(data, zoom=z, width=w).width == w
+
+
+@given(data=_marked_tree)
+def test_tree_lens_shows_every_leaf(data) -> None:
+    text = "\n".join(_stripped_rows(tree_lens(data, zoom=99, width=200)))
+    assert sorted(map(int, re.findall(r"\d{7,}", text))) == sorted(_leaves(data))
 
 
 @given(

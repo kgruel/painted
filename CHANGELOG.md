@@ -59,6 +59,33 @@ breaking changes.
   frame tokens.** Each accepted `publish` now mints its own generation identity,
   so a stale click can't resolve through different content; `Plan` loses its
   `proposed` field. No shipped host published a plan twice. ([02d8f6b](https://github.com/kgruel/painted/commit/02d8f6b))
+- **`tree_lens` shows the contents of lists, tuples and sets.** They were reduced to
+  their key, so `shape_lens` lost every list in an ordinary nested dict; items are now
+  child nodes, and any other leaf shows its value. A set too wide for its row counts the
+  items it leaves out.
+- **`chart_lens` bars start at zero and carry no invented `%`.** The smallest value drew
+  an empty bar and any data between 0 and 100 was printed as percentages; negative values
+  now extend left of a shared zero. A dict keeps its labels at zoom 2, a lone spike
+  survives when a long series is sampled down, and wide numbers are no longer cut. If
+  your values are percentages, say so in the label.
+- **FULL record timestamps say Z only for UTC.** A time in another zone now shows its
+  offset and a naive one shows neither; both used to be labelled Z unconverted.
+- **Low-attention records go through your `payload_lens`.** They printed the raw payload
+  whatever the lens returned, and cut it without an ellipsis.
+- **`data_explorer` reaches every item and shows the data it is given.** Containers
+  stopped at 50 items with no way past; tuples, sets and dataclasses did not open; and
+  after `replace(state, data=...)` it kept showing the old data. Two states with equal
+  inputs now compare equal.
+- **`--json` writes dataclasses as objects wherever they sit.** A list of rows came out
+  as a list of repr strings, exit 0. Data JSON cannot encode, such as a tuple used as a
+  dict key, now gives the `{"error": …}` object on stderr and exit 1, not a traceback.
+- **Accents typed as separate marks are kept.** `e` followed by a combining acute, as
+  macOS writes filenames, rendered as a bare `e`, and Korean text in that form lost its
+  vowels. A mark with no composed form is still dropped.
+- **One missing metric no longer takes down a live view.** NaN and infinity raised in
+  `chart_lens`, `sparkline` and `cost_meter`; they now show as a gap and leave the scale
+  to the other values, as does a dict entry that is not a number, which used to be left
+  out. `ProgressState` holds any value to 0.0–1.0 instead of overrunning the bar.
 
 ## [0.15.0] — 2026-09-28
 

@@ -9,7 +9,7 @@ from enum import Enum
 from typing import cast
 
 from ._row_ops import blank_cell, iter_row_spans
-from ._text_width import char_width, display_width
+from ._text_width import char_width, compose_marks, display_width
 from .buffer import Buffer, BufferView
 from .cell import Cell, Style
 from .errors import ContractError
@@ -428,7 +428,9 @@ def _pad_row(cells: list[Cell], width: int, style: Style) -> list[Cell]:
 def _cells_from_text(text: str, style: Style, *, max_width: int | None = None) -> list[Cell]:
     """Convert text to cells, expanding wide chars into 2 columns.
 
-    Uses a space placeholder for the trailing cell of a wide character.
+    Uses a space placeholder for the trailing cell of a wide character. A combining
+    mark is composed into its base; one with no composed form is dropped, as is
+    every other zero-width character.
     """
     if text.isascii():
         m = _style_cell_maps.get(style)
@@ -455,7 +457,7 @@ def _cells_from_text(text: str, style: Style, *, max_width: int | None = None) -
     append = cells.append
     m_get = m.get
 
-    for ch in text:
+    for ch in compose_marks(text):
         if ch.isascii():
             if max_width is not None and used + 1 > max_width:
                 break
@@ -615,8 +617,6 @@ def _take_runs_prefix(
             remaining -= cw
             consumed += cw
             j += 1
-            if remaining == 0:
-                break
         if j > start:
             pieces.append(text[start:j])
         if pieces:

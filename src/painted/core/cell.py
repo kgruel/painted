@@ -74,7 +74,10 @@ def scrub_control(text: str) -> str:
     diff renderer. The C0/C1 ranges (U+0000–U+001F, U+007F–U+009F) ARE exactly
     Unicode category Cc, so an ordinal test — no ``unicodedata`` import — lets
     zero-width joiners (Cf, emoji glue), private-use icon glyphs (Co), box-
-    drawing, and combining marks pass through. Width stays stable: a control char
+    drawing, and combining marks pass through *this function*. The next step does not
+    keep them all: text becomes one character per cell, so a mark is composed into its
+    base where a single composed character exists, and a mark with none is dropped
+    along with every other zero-width character. Width stays stable: a control char
     already measures as one column, as does the replacement space. Mirrors
     render_big's \t\n\r→space, generalized.
     """

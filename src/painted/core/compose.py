@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from enum import Enum
 from typing import NamedTuple
 
-from ._text_width import char_width, display_width, truncate_ellipsis
+from ._text_width import char_width, compose_marks, display_width, truncate_ellipsis
 from .block import Block, _ALIAS_UNSET, _cells_from_text, _resolve_ref_alias
 from .borders import ROUNDED, BorderChars
 from .cell import Cell, Style
@@ -243,7 +243,7 @@ def _paint_title_run(top_row: list[Cell], text: str, style: Style, pos: int, lim
     Returns the position just past the last painted cell, so the caller can
     place a trailing space when room remains.
     """
-    for ch in text:
+    for ch in compose_marks(text):
         w = char_width(ch)
         if w == 0:
             continue

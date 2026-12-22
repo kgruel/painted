@@ -93,8 +93,10 @@ class TestTakePrefix:
         assert prefix == "a\u0301b"
         assert consumed == 3
 
+    def test_mark_after_the_last_column_is_kept(self):
+        assert take_prefix("a\u0301b", 1) == ("a\u0301", 2)
+
     def test_max_width_exact_match_breaks(self):
-        # When used == max_width, loop breaks.
         prefix, consumed = take_prefix("ab", 1)
         assert prefix == "a"
         assert consumed == 1

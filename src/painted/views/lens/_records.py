@@ -13,9 +13,12 @@ The module is private; its names are not, so public siblings may import them
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import fields, is_dataclass
 from enum import Enum
 from typing import Any
+
+from ...core._text_width import display_width
 
 
 def is_namedtuple(x: Any) -> bool:
@@ -42,6 +45,22 @@ def format_value(value: Any) -> str:
     return str(value)
 
 
+def counted_items(items: Sequence[str], sep: str, width: int) -> str | None:
+    """Join items on one row, counting those that do not fit; None if none do."""
+    text = sep.join(items)
+    if display_width(text) <= width:
+        return text
+    used = shown = 0
+    for item in items:
+        used += display_width(item) + (len(sep) if shown else 0)
+        if used + len(f" ... +{len(items) - shown - 1} more") > width:
+            break
+        shown += 1
+    if not shown:
+        return None
+    return f"{sep.join(items[:shown])} ... +{len(items) - shown} more"
+
+
 def record_fields(item: Any) -> dict[Any, Any] | None:
     """Project one item to its declared field mapping, or None if it declares none.
 
@@ -58,3 +77,26 @@ def record_fields(item: Any) -> dict[Any, Any] | None:
         # repr=False is declared suppression, as in transcribe().
         return {f.name: getattr(item, f.name) for f in fields(item) if f.repr}
     return None
+
+
+def child_items(value: Any) -> list[tuple[str, Any]]:
+    """A container's children as (key, child); empty for a leaf.
+
+    Declared fields go by name, sequence items by index, set items by index in
+    sorted order.
+    """
+    declared = record_fields(value)
+    if declared is not None:
+        return [(str(key), child) for key, child in declared.items()]
+    if isinstance(value, (set, frozenset)):
+        value = sorted(value, key=str)
+    elif not isinstance(value, (list, tuple)):
+        return []
+    return [(str(i), child) for i, child in enumerate(value)]
+
+
+def child_count(value: Any) -> int:
+    """``len(child_items(value))`` without reading the items."""
+    if isinstance(value, (dict, list, tuple, set, frozenset)):
+        return len(value)
+    return len(record_fields(value) or ())

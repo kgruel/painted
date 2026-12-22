@@ -14,6 +14,7 @@ from ...core.block import Block
 from ...core.cell import EMPTY_CELL, Cell, Style
 from ...core.compose import join_vertical
 from ...core.errors import ContractError
+from ._records import child_items, format_value
 
 if TYPE_CHECKING:
     from ...icon_set import IconSet
@@ -42,14 +43,17 @@ def tree_lens(
     """Render hierarchical data as an indented tree with branch characters.
 
     Supports:
-    - Nested dicts: keys as nodes, values as children
-    - Tuples (label, children): explicit tree structure
+    - Nested dicts, dataclasses and NamedTuples: keys as nodes, values as children
+    - Lists, tuples and sets: items as children, numbered from 0 (a set in sorted order)
+    - Tuples (label, children), children a list, dict or None: explicit tree structure
     - Objects with .children attribute: node protocol
+
+    Any other value is a leaf, shown as ``key: value``.
 
     Zoom levels:
     - 0: Root label + child count
     - 1: Root + immediate children (single line each)
-    - 2+: Full tree, depth expands with zoom
+    - 2+: Full tree, depth expands with zoom; a node left closed shows its child count
 
     Args:
         data: Tree data in supported format.
@@ -69,7 +73,8 @@ def tree_lens(
     if width <= 0:
         return Block.empty(0, 1)
 
-    label, children = _tree_extract(data)
+    own_label, children = _tree_extract(data)
+    label = "root" if own_label is None else own_label
     tree_branch, tree_last, tree_indent, tree_space = _get_tree_icons(icons)
 
     if zoom <= 0:
@@ -107,35 +112,24 @@ def tree_lens(
     return join_vertical(*rows) if rows else Block.empty(width, 1)
 
 
-def _tree_extract(data: Any) -> tuple[str, list[tuple[str, Any]] | None]:
-    """Extract (label, children) from various tree representations."""
+def _tree_extract(data: Any) -> tuple[str | None, list[tuple[str, Any]] | None]:
+    """Extract (label, children); a container that names no label of its own has None."""
     # Tuple form: (label, children)
     if isinstance(data, tuple) and len(data) == 2:
         label, children = data
         if isinstance(label, str) and (children is None or isinstance(children, (list, dict))):
-            if children is None:
-                return label, None
-            if isinstance(children, dict):
-                return label, [(str(k), v) for k, v in children.items()]
-            return label, [(str(i), c) for i, c in enumerate(children)]
-
-    # Dict: keys as children
-    if isinstance(data, dict):
-        if not data:
-            return "{}", None
-        # Root is implicit, children are key-value pairs
-        return "root", [(str(k), v) for k, v in data.items()]
+            return label, None if children is None else child_items(children)
 
     # Node protocol: has .children attribute
-    if hasattr(data, "children") and hasattr(data, "__str__"):
-        children_attr = data.children
-        if isinstance(children_attr, (list, tuple)):
-            child_list = [(str(i), c) for i, c in enumerate(children_attr)]
-            return str(data), child_list if child_list else None
+    if hasattr(data, "children") and not isinstance(data, dict):
+        if isinstance(data.children, (list, tuple)):
+            return str(data), child_items(data.children) or None
         return str(data), None
 
-    # Leaf node
-    return str(data), None
+    children = child_items(data)
+    if children:
+        return None, children
+    return " ".join(format_value(data).splitlines()), None
 
 
 def _tree_render_children_themed(
@@ -171,7 +165,8 @@ def _tree_render_children_themed(
         branch = tree_last if is_last else tree_branch
         continuation = tree_space if is_last else tree_indent
 
-        _, grandchildren = _tree_extract(value)
+        own_label, grandchildren = _tree_extract(value)
+        text = key if own_label is None else f"{key}: {own_label}"
 
         # Calculate available width for content
         branch_prefix = prefix + branch
@@ -196,13 +191,7 @@ def _tree_render_children_themed(
             else:
                 # Default formatting
                 if grandchildren:
-                    text = f"{key} [{len(grandchildren)}]"
-                else:
-                    # Show value for leaf nodes
-                    if value is None or isinstance(value, (str, int, float, bool)):
-                        text = f"{key}: {value}"
-                    else:
-                        text = key
+                    text = f"{text} [{len(grandchildren)}]"
                 row_text = branch_prefix + _truncate_ellipsis(text, content_width)
                 rows.append(Block.text(row_text, Style(), width=width))
         else:
@@ -212,7 +201,7 @@ def _tree_render_children_themed(
                     _node_row(node_renderer, key, value, depth, branch_prefix, content_width, width)
                 )
             else:
-                row_text = branch_prefix + _truncate_ellipsis(key, content_width)
+                row_text = branch_prefix + _truncate_ellipsis(text, content_width)
                 rows.append(Block.text(row_text, Style(), width=width))
 
             _tree_render_children_themed(

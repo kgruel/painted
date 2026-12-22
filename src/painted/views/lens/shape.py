@@ -7,7 +7,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any
 
 from ...core._text_width import display_width, truncate, truncate_ellipsis
-from ._records import format_value, is_namedtuple
+from ._records import counted_items, format_value, is_namedtuple
 
 if TYPE_CHECKING:
     from ...core.fidelity import Fidelity
@@ -475,7 +475,7 @@ def _render_list(
 
 def _render_set(s: set | frozenset, zoom: int, width: int | None) -> Block:
     """Render set/frozenset at zoom levels. Natural sizing (width None) keeps
-    every tag; an int width stops once the budget is spent."""
+    every tag; an int width counts the tags it has no room for."""
     style = Style()
 
     if zoom <= 0:
@@ -487,18 +487,10 @@ def _render_set(s: set | frozenset, zoom: int, width: int | None) -> Block:
     if not s:
         return Block.text("{}", style, width=width)
 
-    tags: list[str] = []
-    total_len = 0
-
-    for item in sorted(s, key=str):
-        tag = f"[{item}]"
-        sep_len = 1 if tags else 0  # space separator
-        if width is not None and total_len + sep_len + display_width(tag) > width:
-            break
-        tags.append(tag)
-        total_len += sep_len + display_width(tag)
-
-    text = " ".join(tags)
+    tags = [f"[{item}]" for item in sorted(s, key=str)]
+    if width is None:
+        return Block.text(" ".join(tags), style)
+    text = counted_items(tags, " ", width) or f"set[{len(s)}]"
     return Block.text(text, style, width=width)
 
 

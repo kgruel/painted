@@ -355,13 +355,21 @@ class TestBlockCellRef:
 
 
 class TestCellsFromText:
-    def test_zero_width_chars_skipped(self):
-        # Combining accent (U+0301) is zero-width
-        cells = _cells_from_text("a\u0301b", S)
-        chars = [c.char for c in cells]
-        assert "a" in chars
-        assert "b" in chars
-        assert "\u0301" not in chars
+    def test_mark_is_composed_or_dropped(self):
+        # U+0315 has no composed form with any letter.
+        cells = _cells_from_text("a\u0301b\u0315", S)
+        assert [c.char for c in cells] == ["\u00e1", "b"]
+
+    def test_characters_without_a_separate_mark_are_left_alone(self):
+        # NFC would replace all three.
+        text = "\u212b\u0958\uf900e\u0301"
+        assert [c.char for c in _cells_from_text(text, S)] == [
+            "\u212b",
+            "\u0958",
+            "\uf900",
+            " ",
+            "\u00e9",
+        ]
 
     def test_wide_char_adds_space_placeholder(self):
         cells = _cells_from_text("世", S)
@@ -408,12 +416,12 @@ class TestCharWrapRuns:
         assert rows[1][1].char == "d"
 
     def test_combining_mark_before_unrepresentable_wide_no_phantom_row(self):
-        # "a" + combining acute + wide char, width=1: the wide char can never
+        # "a" + a mark with no composed form + wide char, width=1: the wide char can never
         # fit and is dropped; the stranded combining mark materializes to no
         # cell and must not become a phantom blank row (regression: the run
         # take let a zero-width mark shield the wide char from the fresh-row
         # drop, emitting a combining-only prefix as an extra row).
-        b = Block.text("á世", S, width=1, wrap=Wrap.CHAR)
+        b = Block.text("a\u0315世", S, width=1, wrap=Wrap.CHAR)
         assert b.height == 1
         assert [c.char for c in b.row(0)] == ["a"]
 
@@ -445,11 +453,11 @@ class TestWordWrapRuns:
         assert " ".join(lines) == text
 
     def test_stranded_combining_mark_no_phantom_trailing_row(self):
-        # 世 + a + combining acute at width 1: the wide char drops, "a" fills
+        # 世 + a + a mark with no composed form at width 1: the wide char drops, "a" fills
         # the row, and the stranded mark (zero cells) must not append a
         # phantom blank trailing row (regression: the trailing guard tested
         # list truthiness, not materializable width).
-        b = Block.text("世á", S, width=1, wrap=Wrap.WORD)
+        b = Block.text("世a\u0315", S, width=1, wrap=Wrap.WORD)
         assert b.height == 1
         assert [c.char for c in b.row(0)] == ["a"]
 

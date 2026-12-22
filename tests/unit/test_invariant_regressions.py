@@ -48,10 +48,10 @@ def test_chart_lens_preserves_value_for_combining_label() -> None:
     combining = "a" + "́" * 20
     data = {combining: 10, "wide": 90}
 
-    text = block_to_text(chart_lens(data, zoom=3, width=40))
+    combining_row, wide_row = block_to_text(chart_lens(data, zoom=3, width=40)).splitlines()
 
-    assert "10%" in text  # combining-label row kept its value
-    assert "90%" in text  # control row unaffected
+    assert combining_row.endswith(" 10")
+    assert wide_row.endswith(" 90")
 
 
 # --- Findings #5/#6: record_line emits no embedded-newline rows (default lens) -

@@ -103,7 +103,7 @@ block.paint(buf, 5, 3)
 <!-- docgen:begin frag:width-contract#full -->
 width is a two-part contract, and the two guarantees are distinct and easy to conflate.
 
-**Width-aware**: wcwidth measures display columns, so a block's display width is not `len()` — wide characters such as CJK and many emoji count as two columns (and some marks, like combining accents and variation selectors, as zero), and that column count is what the width math uses.
+**Width-aware**: wcwidth measures display columns, so a block's display width is not `len()` — wide characters such as CJK and many emoji count as two columns (and some marks, like combining accents and variation selectors, as zero), and that column count is what the width math uses. A cell holds one character, so a combining mark shows only where it has a composed form with its base (`e` + U+0301 shows as `é`); a mark with none is dropped, as are the other zero-width characters.
 
 **Honors width**: a passed `width` is *exact* — `block.width == width`. Shorter content is padded, too-wide content is clipped by default (it never overflows horizontally); pass `wrap=Wrap.CHAR`/`Wrap.WORD` to reflow into more rows instead. Omit `width` and the block sizes to its content (natural). Exactness is what lets composition carve up a width budget and trust the pieces tile with no gap or overflow, at any terminal size. `fit_to_width(block, width)` is the block-level realization: truncate if wide, pad if narrow, identity if exact — horizontal-only, so it clips rather than reflows.
 
@@ -237,8 +237,8 @@ Lenses are plain functions `(data, zoom, width) -> Block`. These data-arrangemen
 
 - **table_lens** — Static aligned columns from an ordered `Sequence` of dicts, dataclass instances or NamedTuples. Zoom `<=0` shows counts; positive zoom shows all declared columns. Ordinary int/float columns right-align; bool and Enum values do not. Refuses unsupported rows and LF/CR in cells or headers; other C0/C1 controls become spaces. `columns=` overrides positionally with matching cardinality, even for empty input. See the [views guide](../src/painted/views/README.md) and [consumer contract](PAINT_DESIGN.md#explicit-table-arrangement--consumer-contract-amendment-2026-09-26). Use `table()` for scrolling or selection.
 - **shape_lens** — Auto-dispatches by data shape. Numeric sequences → chart_lens. Hierarchical dicts → tree_lens. Everything else uses built-in shape rendering (zoom 0: type/count, zoom 1: summary, zoom 2: full).
-- **tree_lens** — Hierarchical data with branch characters. Supports dicts, tuples, node protocol.
-- **chart_lens** — Numeric data as sparklines (zoom 1) or bar charts (zoom 2).
+- **tree_lens** — Hierarchical data with branch characters. Dicts, dataclasses, lists, tuples and sets expand into child nodes, as do `(label, children)` tuples and objects with `.children`; a node the zoom leaves closed shows its child count.
+- **chart_lens** — Numeric data. Zoom 0: count and range. Zoom 1: sparkline. Zoom 2: both, plus the labels of a dict. Zoom 3: one labeled bar per value, drawn from zero (negative values extend left of it). Values print without a unit; put one in the label. NaN and infinity show as a gap.
 - **flame_lens** — Proportional width visualization. Nested dicts → flame graph rows.
 
 ```python
@@ -248,7 +248,7 @@ block = table_lens([{"name": "Alice", "age": 30}], zoom=1, width=40)  # table
 block = shape_lens({"name": "Alice", "age": 30}, zoom=1, width=40)  # keys
 block = shape_lens([10, 20, 30], zoom=1, width=40)                  # sparkline
 block = tree_lens({"src": {"main.py": None}}, zoom=2, width=40)     # tree
-block = chart_lens({"cpu": 70, "mem": 50}, zoom=2, width=40)        # bars
+block = chart_lens({"cpu": 70, "mem": 50}, zoom=3, width=40)        # bars
 block = flame_lens(profile_dict, zoom=2, width=80)                  # flame graph
 ```
 
@@ -289,7 +289,7 @@ never mutated in place. Rendering is a pure function of that state —
 | Import | State | Purpose |
 |--------|-------|---------|
 | `spinner, SpinnerState` | `SpinnerState(frame)` | Animated spinner |
-| `progress_bar, ProgressState` | `ProgressState(value, total)` | Horizontal progress bar |
+| `progress_bar, ProgressState` | `ProgressState(value)`, held to 0.0–1.0 | Horizontal progress bar |
 | `list_view, ListState` | `ListState(cursor, viewport)` — `.selected` property | Scrollable list with selection |
 | `table, TableState, Column` | `TableState(cursor, viewport)` — `.selected_row` property | Scrollable table with headers |
 | `text_input, TextInputState` | `TextInputState(text, cursor, scroll_offset)` | Single-line input with cursor |

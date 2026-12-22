@@ -108,23 +108,18 @@ def _kind_style(kind: str) -> Style:
 # ---------------------------------------------------------------------------
 
 
-def _fmt_ts(ts: datetime, zoom: Zoom) -> str:
-    """Format timestamp based on zoom level."""
-    if zoom <= Zoom.MINIMAL:
-        return ""
-    if zoom <= Zoom.DETAILED:
-        return ts.strftime("%H:%M")
-    # FULL
-    return ts.strftime("%Y-%m-%dT%H:%M:%SZ")
+def _ts_column(ts: datetime, zoom: Zoom) -> str:
+    """The timestamp and its trailing gap: HH:MM, or ISO 8601 at FULL.
 
-
-def _ts_width(zoom: Zoom) -> int:
-    """Fixed width allocated to timestamp column."""
-    if zoom <= Zoom.MINIMAL:
-        return 0
+    FULL keeps the clock the caller gave: Z only at UTC, the offset for any other
+    zone, neither for a naive time.
+    """
     if zoom <= Zoom.DETAILED:
-        return 6  # "14:23 "
-    return 21  # "2025-01-15T14:23:00Z "
+        return f"{ts:%H:%M} "
+    stamp = ts.isoformat(timespec="seconds")
+    if stamp.endswith("+00:00"):
+        stamp = stamp.removesuffix("+00:00") + "Z"
+    return f"{stamp:<20} "
 
 
 # ---------------------------------------------------------------------------
@@ -249,7 +244,8 @@ def record_line(
       MINIMAL  — one-line gist, no timestamp, no label
       SUMMARY  — HH:MM [kind] one-line summary
       DETAILED — HH:MM [kind] summary + continuation lines for secondary fields
-      FULL     — ISO timestamp [kind] all fields on individual lines
+      FULL     — ISO timestamp (in the zone given; Z only for UTC) [kind] all
+                 fields on individual lines
     """
     p = current_palette()
 
@@ -271,8 +267,7 @@ def record_line(
     # --- Build structured line ---
 
     # Timestamp
-    ts_str = _fmt_ts(ts, zoom)
-    ts_w = _ts_width(zoom)
+    ts_str = _ts_column(ts, zoom)
 
     # Label
     label_text = kind
@@ -285,7 +280,7 @@ def record_line(
         content = _default_payload_summary(kind, payload)
 
     # Calculate content width
-    meta_width = ts_w + display_width(label_text) + 3  # 3 = "[] " around label + space after
+    meta_width = len(ts_str) + display_width(label_text) + 3  # 3 = "[] " around label + space after
     # Content budget = width remaining after meta. The assembled line is fitted to the
     # exact requested width below (fit_to_width), so this only needs a positive floor —
     # the old floor of 10 forced overflow when width < meta_width + 10.
@@ -302,9 +297,7 @@ def record_line(
         # Build segments with join_horizontal
         segments: list[Block] = []
 
-        if ts_w > 0:
-            ts_block = Block.text(f"{ts_str:<{ts_w}}", p.muted)
-            segments.append(ts_block)
+        segments.append(Block.text(ts_str, p.muted))
 
         # Label: [kind]
         bracket_l = Block.text("[", p.muted)
@@ -326,10 +319,7 @@ def record_line(
     # --- DETAILED: summary + secondary fields on continuation lines ---
     if zoom <= Zoom.DETAILED:
         # Primary line
-        segments = []
-        if ts_w > 0:
-            segments.append(Block.text(f"{ts_str:<{ts_w}}", p.muted))
-
+        segments = [Block.text(ts_str, p.muted)]
         segments.append(Block.text("[", p.muted))
         segments.append(Block.text(label_text, kind_s))
         segments.append(Block.text("] ", p.muted))
@@ -369,9 +359,7 @@ def record_line(
         return _fit(join_vertical(*lines), width)
 
     # --- FULL: ISO timestamp + every field on own line ---
-    segments = []
-    if ts_w > 0:
-        segments.append(Block.text(f"{ts_str:<{ts_w}}", p.muted))
+    segments = [Block.text(ts_str, p.muted)]
     segments.append(Block.text("[", p.muted))
     segments.append(Block.text(label_text, kind_s))
     segments.append(Block.text("] ", p.muted))
@@ -521,6 +509,8 @@ def apply_attention(
     low-attention records collapse to a dimmed one-liner.
 
     Args:
+        payload_lens: Interprets the payload of a collapsed record; it is asked for
+            SUMMARY at most. ``block`` already carries it for the others.
         width: Target width. Required because the low-attention collapse path
             creates a Block at this width.
         score: Pre-computed attention score. Pass it when the caller has already
@@ -542,12 +532,15 @@ def apply_attention(
         return join_horizontal(Block.text("  ", Style()), block)
     else:
         # Collapse to dim one-liner regardless of zoom
-        summary = _default_payload_summary(kind, payload)
-        if width is not None and display_width(summary) > width - 10:
-            summary = truncate_ellipsis(summary, width - 10)
-        ts_str = ts.strftime("%H:%M") if ts else ""
-        prefix = f"{ts_str} " if ts_str else ""
-        return Block.text(f"{icons.rank_tail} {prefix}{kind}: {summary}", p.muted, width=width)
+        if payload_lens:
+            content = payload_lens(kind, payload, min(zoom, Zoom.SUMMARY))
+        else:
+            content = _default_payload_summary(kind, payload)
+        if not isinstance(content, Block):
+            content = Block.text(_oneline(str(content)), p.muted)
+        clock = f"{ts:%H:%M} " if ts else ""
+        prefix = Block.text(f"{icons.rank_tail} {clock}{kind}: ", p.muted)
+        return _fit(join_horizontal(prefix, content), width)
 
 
 # ---------------------------------------------------------------------------

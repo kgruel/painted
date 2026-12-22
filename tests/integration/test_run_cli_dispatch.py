@@ -12,6 +12,8 @@ follow-up: the integration tier owns dispatch).
 from __future__ import annotations
 
 import json
+import threading
+from dataclasses import dataclass
 
 import pytest
 
@@ -1329,6 +1331,16 @@ class TestCliRunnerModeInference:
         assert result == 0
 
 
+@dataclass
+class _JsonRow:
+    name: str
+    child: object
+
+
+def _unused_renderer(data, fidelity, width):
+    raise AssertionError("--json never renders")
+
+
 class TestCliRunnerJsonPath:
     def test_json_non_dataclass_state(self, capsys, monkeypatch):
         """JSON mode handles non-dataclass state (dict, list, etc.)."""
@@ -1342,6 +1354,43 @@ class TestCliRunnerJsonPath:
         assert result == 0
         captured = capsys.readouterr()
         assert json.loads(captured.out) == [1, 2, 3]
+
+    @pytest.mark.parametrize(
+        ("wrap", "expected"),
+        [
+            (lambda row: row, lambda row: row),
+            (lambda row: [row], lambda row: [row]),
+            (lambda row: (row, 1), lambda row: [row, 1]),
+            (lambda row: {"rows": [row]}, lambda row: {"rows": [row]}),
+            (
+                lambda row: [{"a": ({"b": [_JsonRow("outer", row)]},)}],
+                lambda row: [{"a": [{"b": [{"name": "outer", "child": row}]}]}],
+            ),
+        ],
+    )
+    def test_dataclasses_are_objects_at_any_depth(self, capsys, wrap, expected):
+        state = wrap(_JsonRow("a", None))
+        assert run_cli(["--json"], renderer=_unused_renderer, fetch=lambda: state) == 0
+        assert json.loads(capsys.readouterr().out) == expected({"name": "a", "child": None})
+
+    def test_dataclass_field_json_cannot_hold_does_not_hide_the_others(self, capsys):
+        lock = threading.Lock()
+        state = [_JsonRow("a", lock)]
+        assert run_cli(["--json"], renderer=_unused_renderer, fetch=lambda: state) == 0
+        assert json.loads(capsys.readouterr().out) == [{"name": "a", "child": str(lock)}]
+
+    @pytest.mark.parametrize("wrap", [lambda bad: bad, lambda bad: [_JsonRow("a", bad)]])
+    @pytest.mark.parametrize("kind", ["tuple key", "cycle"])
+    def test_data_json_cannot_encode_is_an_error_object(self, capsys, wrap, kind):
+        bad: dict = {(1, 2): 3} if kind == "tuple key" else {}
+        if kind == "cycle":
+            bad["self"] = bad
+        assert run_cli(["--json"], renderer=_unused_renderer, fetch=lambda: wrap(bad)) == 1
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert ("not tuple" if kind == "tuple key" else "Circular") in json.loads(captured.err)[
+            "error"
+        ]
 
     def test_json_fetch_error(self, capsys, monkeypatch):
         """JSON mode fetch error produces error JSON."""
