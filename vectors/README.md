@@ -32,7 +32,9 @@ A case in `questions.json` has `question` and `answers` in place of `law` and
 its left half `["日", "plain"]`, then its right half, whose character is the empty
 string, `["", "plain"]`. A right half is not a blank, `[" ", "plain"]`. If your cells
 store the two alike, work out which is which from the cell to the left. A character
-that carries marks is one string, such as `"e\u0301"`.
+that carries marks is one string, such as `"x\u0301"`. Where a letter and its mark have
+one composed character, as `e` and U+0301 have `é`, compose them before you start: no
+case here has such a pair.
 
 **A row** is a list of cells, and **a buffer** is a list of rows of one width.
 
