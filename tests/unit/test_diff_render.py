@@ -1,9 +1,8 @@
 """Diff-render invariant — "Surface diff-renders: only changed cells written."
 
 This is the single most important correctness promise of the TUI subsystem, and
-until now it lived only in docs. `TestSurface._render_and_capture` computes
-`frame.writes = buf.diff(prev)` — the same diff core `Surface._flush` uses to
-decide what reaches the terminal — so we can hold the loop to the law:
+until now it lived only in docs. `frame.writes` is what the Surface's own flush
+wrote, so we can hold the loop to the law:
 
   * a frame that changes nothing visible writes **nothing**, and
   * a frame writes **exactly** the cells that changed since the previous frame —
@@ -15,8 +14,7 @@ independently of `Buffer.diff` — so this test is a real check on the diff path
 not a tautology against it. (Teeth confirmed by mutation: forcing `Buffer.diff`
 to full-repaint or to drop cells turns the exact-match tests red.)
 
-Scope: this guards `Buffer.diff` (the diff core) through the harness, not the
-`_flush` *wiring* around it. The scroll-optimized flush path deliberately repaints
+Scope: this guards `Buffer.diff` and the flush around it. The scroll-optimized flush path deliberately repaints
 whole lines (so "only changed cells" does not hold there) and is owned by
 `test_scroll_optimization.py`; full-repaint-on-resize is owned by `test_resize.py`.
 `PaintApp` is sized (height 4) so it never trips scroll optimization (which needs a

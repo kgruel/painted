@@ -388,7 +388,7 @@ new = '''
 id = "D5"
 promise = "Buffer diff"
 what = "Surface keeps the live buffer as `prev` (no clone)"
-open = "no test notices"
+caught_by = ["tests/unit/test_diff_render.py::TestDiffRenderInvariant::test_single_cell_change_writes_only_that_cell"]
 [[fault.edits]]
 file = "tui/surface.py"
 old = '''
