@@ -46,6 +46,7 @@ breaking changes.
 - **Ctrl-C at a prompt aborts it in streaming commands too.** Under `fetch_stream` it did
   nothing, and pressing Enter next accepted the default, so a `[Y/n]` question the user
   tried to cancel counted as yes.
+  ([5270134](https://github.com/kgruel/painted/commit/5270134))
 - **`painted demos disk` works on Python 3.11 again.** The demo used 3.12-only
   syntax, so on the 3.11 floor it silently vanished from the demo list; every
   shipped `.py` is now checked to parse at the declared `requires-python`.
