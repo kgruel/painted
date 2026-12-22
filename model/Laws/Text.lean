@@ -45,29 +45,6 @@ theorem cells_whole (gs : List (Placed σ)) : Whole ((cells gs)[·]?) := by
   | nil => exact whole_nil
   | cons g rest ih => exact whole_append (whole_placed g) ih
 
-theorem whole_padTo (n : Nat) (pad : σ) {row : Row σ} (h : Whole (row[·]?)) :
-    Whole ((padTo n pad row)[·]?) :=
-  whole_append h (whole_blanks _ _)
-
-/-- Clipping and padding leave no half of a wide character alone. -/
-theorem fit_whole (n : Nat) (pad : σ) (gs : List (Placed σ)) : Whole ((fit n pad gs)[·]?) :=
-  whole_padTo _ _ (cells_whole _)
-
-/-- Cutting with an ellipsis leaves no half of a wide character alone. -/
-theorem ellipsize_whole (r : Rulings σ) (n : Nat) (pad : σ) (marker gs : List (Placed σ)) :
-    Whole ((ellipsize r n pad marker gs)[·]?) := by
-  unfold ellipsize
-  dsimp only
-  split
-  · exact fit_whole _ _ _
-  · split
-    · exact fit_whole _ _ _
-    · split
-      · exact whole_append (whole_padTo _ _ (cells_whole _)) (cells_whole _)
-      · exact whole_padTo _ _ (whole_append (cells_whole _) (cells_whole _))
-
-/-! ## Exact width -/
-
 theorem cells_cons (g : Placed σ) (rest : List (Placed σ)) :
     cells (g :: rest) = g.cells ++ cells rest := by simp [cells]
 
@@ -81,24 +58,6 @@ theorem take_width (n : Nat) (gs : List (Placed σ)) : (cells (take n gs)).lengt
       simp only [cells_cons, List.length_append]
       omega
     · simp [cells]
-
-/-- Text clipped or padded to `n` columns fills exactly `n`. -/
-theorem fit_width (n : Nat) (pad : σ) (gs : List (Placed σ)) : (fit n pad gs).length = n := by
-  have := take_width n gs
-  simp [fit, padTo]
-  omega
-
-/-- Text cut with an ellipsis to `n` columns fills exactly `n`. -/
-theorem ellipsize_width (r : Rulings σ) (n : Nat) (pad : σ) (marker gs : List (Placed σ)) :
-    (ellipsize r n pad marker gs).length = n := by
-  have := take_width (n - (cells marker).length) gs
-  unfold ellipsize
-  dsimp only
-  split
-  · exact fit_width _ _ _
-  · split
-    · exact fit_width _ _ _
-    · split <;> simp [padTo] <;> omega
 
 /-! ## What is kept -/
 
@@ -130,6 +89,16 @@ theorem fit_keeps (n : Nat) (pad : σ) (gs : List (Placed σ)) :
     ∃ kept, Longest n kept gs ∧
       fit n pad gs = cells kept ++ List.replicate (n - (cells kept).length) (blank pad) :=
   ⟨_, take_longest n gs, rfl⟩
+
+/-- Text clipped or padded to `n` columns fills exactly `n`. -/
+theorem fit_width (n : Nat) (pad : σ) (gs : List (Placed σ)) : (fit n pad gs).length = n := by
+  obtain ⟨_, ⟨h, _⟩, e⟩ := fit_keeps n pad gs
+  rw [e]; simp; omega
+
+/-- Clipping and padding leave no half of a wide character alone. -/
+theorem fit_whole (n : Nat) (pad : σ) (gs : List (Placed σ)) : Whole ((fit n pad gs)[·]?) := by
+  obtain ⟨_, _, e⟩ := fit_keeps n pad gs
+  rw [e]; exact whole_append (cells_whole _) (whole_blanks _ _)
 
 /-- Text that fits is never marked as cut. -/
 theorem ellipsize_fits (r : Rulings σ) (n : Nat) (pad : σ) (marker gs : List (Placed σ))
@@ -172,12 +141,31 @@ theorem ellipsize_no_room (r : Rulings σ) (n : Nat) (pad : σ) (marker gs : Lis
   have h1 : ¬ (cells gs).length ≤ n := by omega
   simp [ellipsize, h1, room]
 
+/-- Text cut with an ellipsis to `n` columns fills exactly `n`. -/
+theorem ellipsize_width (r : Rulings σ) (n : Nat) (pad : σ) (marker gs : List (Placed σ)) :
+    (ellipsize r n pad marker gs).length = n := by
+  by_cases fits : (cells gs).length ≤ n
+  · rw [ellipsize_fits _ _ _ _ _ fits]; simp; omega
+  by_cases room : (cells marker).length < n
+  · obtain ⟨_, ⟨h, _⟩, e⟩ := ellipsize_cuts r n pad marker gs (by omega) room
+    rw [e]; split <;> simp <;> omega
+  · rw [ellipsize_no_room _ _ _ _ _ (by omega) (by omega), fit_width]
+
+/-- Cutting with an ellipsis leaves no half of a wide character alone. -/
+theorem ellipsize_whole (r : Rulings σ) (n : Nat) (pad : σ) (marker gs : List (Placed σ)) :
+    Whole ((ellipsize r n pad marker gs)[·]?) := by
+  by_cases fits : (cells gs).length ≤ n
+  · rw [ellipsize_fits _ _ _ _ _ fits]; exact whole_append (cells_whole _) (whole_blanks _ _)
+  by_cases room : (cells marker).length < n
+  · obtain ⟨_, _, e⟩ := ellipsize_cuts r n pad marker gs (by omega) room
+    rw [e]; split
+    · exact whole_append (whole_append (cells_whole _) (whole_blanks _ _)) (cells_whole _)
+    · exact whole_append (whole_append (cells_whole _) (cells_whole _)) (whole_blanks _ _)
+  · rw [ellipsize_no_room _ _ _ _ _ (by omega) (by omega)]; exact fit_whole _ _ _
+
 /-! ## Every character, in order -/
 
 def Ch.isMark (c : Ch σ) : Bool := c.shown.width = .zero
-
-theorem Ch.shown_style (c : Ch σ) : c.shown.style = c.style := by
-  unfold Ch.shown; split <;> rfl
 
 theorem reads_cells (gs : List (Placed σ)) :
     reads (cells gs) = gs.map fun g => (g.glyph.char, g.style) := by
@@ -254,11 +242,6 @@ theorem control_iff (c : Char) : control c ↔ InControlRange c := by
   simp only [control, InControlRange, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
   omega
 
-/-- A control character is one blank in its own style, whatever width it came with. -/
-theorem control_is_blank (k : Bool) (c : Ch σ) (h : InControlRange c.char) :
-    cells (place k [c]) = [blank c.style] := by
-  simp [place, gather, Ch.shown, (control_iff _).2 h, cells, Placed.cells, blank]
-
 /-- Any other character is shown as it came. -/
 theorem others_shown (c : Ch σ) (h : ¬ InControlRange c.char) : c.shown = c := by
   simp [Ch.shown, mt (control_iff _).1 h]
@@ -277,6 +260,13 @@ theorem control_is_space (k : Bool) (a b : List (Ch σ)) (c : Ch σ)
   rw [gather_congr k a _ (⟨' ', .one, c.style⟩ :: b)]
   have : control ' ' = false := by decide
   simp [gather, Ch.shown, (control_iff _).2 h, this]
+
+/-- A control character alone is one blank in its own style. -/
+theorem control_is_blank (k : Bool) (c : Ch σ) (h : InControlRange c.char) :
+    cells (place k [c]) = [blank c.style] := by
+  have := control_is_space k [] [] c h
+  rw [List.nil_append, List.nil_append] at this
+  rw [this]; rfl
 
 /-- A zero-width character takes no column and moves nothing: apart from marks,
 the cells are those of the text without it. -/

@@ -158,6 +158,9 @@ breaking changes.
   zero-width space between two words as wide as the column took a row to itself.
 - **`truncate` takes a negative width as zero**, as `fit_to_width` and `Block.text` do,
   instead of raising.
+- **Half a wide character no longer lands in the last column when a region hangs off the
+  buffer.** Terminals wrapped it onto the next row, or scrolled the whole screen when it
+  was on the last one. It is a blank now, as at any other edge.
 
 ## [0.15.0] — 2026-09-28
 

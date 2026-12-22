@@ -1,0 +1,267 @@
+[
+  {
+    "name": "a region: paint lands at its corner",
+    "kind": "paint",
+    "law": "seen_iff",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [[{"text": "ab", "widths": [1, 1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 0],
+    "region": [1, 2, 1, 3],
+    "expect": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], ["a", "plain"], ["b", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a region: a place in it counts from its corner",
+    "kind": "paint",
+    "law": "seen_iff",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [[{"text": "ab", "widths": [1, 1], "style": "plain"}]],
+    "line": "plain",
+    "at": [1, 2],
+    "region": [1, 1, 2, 4],
+    "expect": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], ["a", "plain"], ["b", "plain"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a region: one character",
+    "kind": "paint",
+    "law": "seen_iff",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [[{"text": "x", "widths": [1], "style": "plain"}]],
+    "line": "plain",
+    "at": [1, 1],
+    "region": [1, 2, 2, 3],
+    "expect": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], ["x", "plain"], [".", "plain"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a region: smaller than the block",
+    "kind": "paint",
+    "law": "paintRow_outside",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [
+      [{"text": "abcde", "widths": [1, 1, 1, 1, 1], "style": "plain"}],
+      [{"text": "fghij", "widths": [1, 1, 1, 1, 1], "style": "plain"}]
+    ],
+    "line": "plain",
+    "at": [0, 0],
+    "region": [1, 1, 1, 3],
+    "expect": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], ["a", "plain"], ["b", "plain"], ["c", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a region: what starts before it is cut",
+    "kind": "paint",
+    "law": "paintRow_outside",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [
+      [{"text": "abcde", "widths": [1, 1, 1, 1, 1], "style": "plain"}],
+      [{"text": "fghij", "widths": [1, 1, 1, 1, 1], "style": "plain"}]
+    ],
+    "line": "plain",
+    "at": [-1, -1],
+    "region": [1, 2, 2, 3],
+    "expect": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], ["g", "plain"], ["h", "plain"], ["i", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a region: off the right edge of the buffer",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [[{"text": "a日本", "widths": [1, 2, 2], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 0],
+    "region": [2, 4, 1, 5],
+    "expect": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], ["a", "plain"], [" ", "plain"]]
+    ]
+  },
+  {
+    "name": "a region: off the left edge of the buffer",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [[{"text": "日本", "widths": [2, 2], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 0],
+    "region": [1, -1, 1, 5],
+    "expect": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[" ", "plain"], ["本", "plain"], ["", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a region: off the top of the buffer",
+    "kind": "paint",
+    "law": "paint_rows",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [
+      [{"text": "ab", "widths": [1, 1], "style": "plain"}],
+      [{"text": "cd", "widths": [1, 1], "style": "plain"}]
+    ],
+    "line": "plain",
+    "at": [0, 0],
+    "region": [-1, 1, 2, 2],
+    "expect": [
+      [[".", "plain"], ["c", "plain"], ["d", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a region: off the bottom of the buffer",
+    "kind": "paint",
+    "law": "paint_rows",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [
+      [{"text": "ab", "widths": [1, 1], "style": "plain"}],
+      [{"text": "cd", "widths": [1, 1], "style": "plain"}]
+    ],
+    "line": "plain",
+    "at": [0, 0],
+    "region": [2, 1, 2, 2],
+    "expect": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], ["a", "plain"], ["b", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a region: nowhere on the buffer",
+    "kind": "paint",
+    "law": "paint_rows",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [
+      [{"text": "ab", "widths": [1, 1], "style": "plain"}],
+      [{"text": "cd", "widths": [1, 1], "style": "plain"}]
+    ],
+    "line": "plain",
+    "at": [0, 0],
+    "region": [5, 9, 2, 2],
+    "expect": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a region: a wide character cut by its right edge",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [[{"text": "日本", "widths": [2, 2], "style": "reverse"}]],
+    "line": "plain",
+    "at": [0, 0],
+    "region": [1, 1, 1, 3],
+    "expect": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], ["日", "reverse"], ["", "reverse"], [" ", "reverse"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a region: a wide character cut by its left edge",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [[{"text": "日本", "widths": [2, 2], "style": "reverse"}]],
+    "line": "plain",
+    "at": [0, -1],
+    "region": [1, 1, 1, 3],
+    "expect": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [" ", "reverse"], ["本", "reverse"], ["", "reverse"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ]
+  },
+  {
+    "name": "a region: it starts inside a wide character",
+    "kind": "paint",
+    "law": "paintRow_outside",
+    "before": [[["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"]]],
+    "block": [[{"text": "x", "widths": [1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 0],
+    "region": [0, 1, 1, 1],
+    "expect": [[[" ", "plain"], ["x", "plain"], ["本", "plain"], ["", "plain"]]]
+  },
+  {
+    "name": "a region: it ends inside a wide character, and cuts another there",
+    "kind": "paint",
+    "law": "paint_whole",
+    "before": [[[".", "plain"], ["日", "plain"], ["", "plain"], [".", "plain"]]],
+    "block": [[{"text": "日", "widths": [2], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 1],
+    "region": [0, 0, 1, 2],
+    "expect": [[[".", "plain"], [" ", "plain"], [" ", "plain"], [".", "plain"]]]
+  }
+]

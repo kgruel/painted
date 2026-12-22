@@ -6,7 +6,7 @@
     "text": [{"text": "", "widths": [], "style": "plain"}],
     "width": 2,
     "marker": {"text": "…", "widths": [1], "style": "plain"},
-    "pad": "plain",
+    "line": "plain",
     "expect": [[" ", "plain"], [" ", "plain"]]
   },
   {
@@ -16,7 +16,7 @@
     "text": [{"text": "abc", "widths": [1, 1, 1], "style": "plain"}],
     "width": 0,
     "marker": {"text": "…", "widths": [1], "style": "plain"},
-    "pad": "plain",
+    "line": "plain",
     "expect": []
   },
   {
@@ -26,7 +26,7 @@
     "text": [{"text": "ab", "widths": [1, 1], "style": "plain"}],
     "width": 4,
     "marker": {"text": "…", "widths": [1], "style": "plain"},
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "plain"], ["b", "plain"], [" ", "plain"], [" ", "plain"]]
   },
   {
@@ -36,7 +36,7 @@
     "text": [{"text": "abcd", "widths": [1, 1, 1, 1], "style": "plain"}],
     "width": 4,
     "marker": {"text": "…", "widths": [1], "style": "plain"},
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "plain"], ["b", "plain"], ["c", "plain"], ["d", "plain"]]
   },
   {
@@ -46,7 +46,7 @@
     "text": [{"text": "日本", "widths": [2, 2], "style": "plain"}],
     "width": 4,
     "marker": {"text": "…", "widths": [1], "style": "plain"},
-    "pad": "plain",
+    "line": "plain",
     "expect": [["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"]]
   },
   {
@@ -56,7 +56,7 @@
     "text": [{"text": "abcdef", "widths": [1, 1, 1, 1, 1, 1], "style": "plain"}],
     "width": 4,
     "marker": {"text": "…", "widths": [1], "style": "plain"},
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "plain"], ["b", "plain"], ["c", "plain"], ["…", "plain"]]
   },
   {
@@ -66,7 +66,7 @@
     "text": [{"text": "abcde", "widths": [1, 1, 1, 1, 1], "style": "plain"}],
     "width": 4,
     "marker": {"text": "…", "widths": [1], "style": "plain"},
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "plain"], ["b", "plain"], ["c", "plain"], ["…", "plain"]]
   },
   {
@@ -76,7 +76,7 @@
     "text": [{"text": "abc", "widths": [1, 1, 1], "style": "plain"}],
     "width": 2,
     "marker": {"text": "…", "widths": [1], "style": "plain"},
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "plain"], ["…", "plain"]]
   },
   {
@@ -86,7 +86,7 @@
     "text": [{"text": "abcdef", "widths": [1, 1, 1, 1, 1, 1], "style": "plain"}],
     "width": 5,
     "marker": {"text": "...", "widths": [1, 1, 1], "style": "plain"},
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "plain"], ["b", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
   },
   {
@@ -96,7 +96,7 @@
     "text": [{"text": "日本語", "widths": [2, 2, 2], "style": "plain"}],
     "width": 5,
     "marker": {"text": "…", "widths": [1], "style": "plain"},
-    "pad": "plain",
+    "line": "plain",
     "expect": [["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"], ["…", "plain"]]
   },
   {
@@ -106,7 +106,27 @@
     "text": [{"text": "a\u0009bcd", "widths": [1, 1, 1, 1, 1], "style": "plain"}],
     "width": 4,
     "marker": {"text": "…", "widths": [1], "style": "plain"},
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "plain"], [" ", "plain"], ["b", "plain"], ["…", "plain"]]
+  },
+  {
+    "name": "the marker is in the line's style, not the text's",
+    "kind": "ellipsis",
+    "law": "ellipsize_cuts",
+    "text": [{"text": "abcdef", "widths": [1, 1, 1, 1, 1, 1], "style": "blue"}],
+    "width": 4,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "line": "red",
+    "expect": [["a", "blue"], ["b", "blue"], ["c", "blue"], ["…", "red"]]
+  },
+  {
+    "name": "a marker in the style that everything has",
+    "kind": "ellipsis",
+    "law": "ellipsize_cuts",
+    "text": [{"text": "日本語", "widths": [2, 2, 2], "style": "plain"}],
+    "width": 5,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "line": "red",
+    "expect": [["日", "red"], ["", "red"], ["本", "red"], ["", "red"], ["…", "red"]]
   }
 ]

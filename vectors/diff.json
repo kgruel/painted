@@ -176,5 +176,83 @@
     ],
     "after": [[["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"], ["語", "plain"], ["", "plain"]]],
     "expect": {"touches": [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5]]}
+  },
+  {
+    "name": "two rows, each changed one column after the row above",
+    "kind": "diff",
+    "law": "diff_shows",
+    "before": [[[".", "plain"], [".", "plain"]], [[".", "plain"], [".", "plain"]]],
+    "after": [[["x", "plain"], [".", "plain"]], [[".", "plain"], ["y", "plain"]]],
+    "expect": {"touches": [[0, 0], [1, 1]]}
+  },
+  {
+    "name": "a change below the right half of a wide character",
+    "kind": "diff",
+    "law": "diff_shows",
+    "before": [[[".", "plain"], [".", "plain"]], [[".", "plain"], [".", "plain"]]],
+    "after": [[["日", "plain"], ["", "plain"]], [[".", "plain"], ["y", "plain"]]],
+    "expect": {"touches": [[0, 0], [0, 1], [1, 1]]}
+  },
+  {
+    "name": "two styles side by side",
+    "kind": "diff",
+    "law": "diff_shows",
+    "before": [[[".", "plain"], [".", "plain"]]],
+    "after": [[["x", "bold"], ["y", "reverse"]]],
+    "expect": {"touches": [[0, 0], [0, 1]]}
+  },
+  {
+    "name": "a color beside a mark",
+    "kind": "diff",
+    "law": "diff_shows",
+    "before": [[[".", "plain"], [".", "plain"]]],
+    "after": [[["x", "red"], ["y", "bold"]]],
+    "expect": {"touches": [[0, 0], [0, 1]]}
+  },
+  {
+    "name": "a color and nothing else",
+    "kind": "diff",
+    "law": "diff_shows",
+    "before": [[["a", "red"], ["b", "red"]]],
+    "after": [[["a", "red"], ["b", "blue"]]],
+    "expect": {"touches": [[0, 1]]}
+  },
+  {
+    "name": "a link appears",
+    "kind": "diff",
+    "law": "diff_shows",
+    "before": [[["a", "plain"], ["b", "plain"], ["日", "plain"], ["", "plain"]]],
+    "after": [[["a", "plain"], ["b", "link"], ["日", "link"], ["", "link"]]],
+    "expect": {"touches": [[0, 1], [0, 2], [0, 3]]}
+  },
+  {
+    "name": "a link goes",
+    "kind": "diff",
+    "law": "diff_shows",
+    "before": [[["a", "link"], ["b", "link"]]],
+    "after": [[["a", "link"], ["b", "plain"]]],
+    "expect": {"touches": [[0, 1]]}
+  },
+  {
+    "name": "a link ends beside a change",
+    "kind": "diff",
+    "law": "diff_shows",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "after": [[["x", "link"], ["y", "plain"], ["z", "blue"], [".", "plain"]]],
+    "expect": {"touches": [[0, 0], [0, 1], [0, 2]]}
+  },
+  {
+    "name": "the last column of every row",
+    "kind": "diff",
+    "law": "diff_fits",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "after": [
+      [[".", "plain"], ["日", "plain"], ["", "plain"]],
+      [[".", "plain"], [".", "plain"], ["x", "plain"]]
+    ],
+    "expect": {"touches": [[0, 1], [0, 2], [1, 2]]}
   }
 ]

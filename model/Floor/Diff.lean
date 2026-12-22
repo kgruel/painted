@@ -3,9 +3,10 @@ import Floor.Text
 /-!
 # Diff, and the terminal it is written to
 
-A write puts one character at a place, both halves of it if it is wide. What a
-terminal shows in the other half of a wide character it wrote over differs from
-one terminal to the next, so here it is unknown: `none`.
+A write puts one character at a place, both halves of it if it is wide. Two things
+differ from one terminal to the next, and what they leave is unknown here, `none`: the
+other half of a wide character that was written over, and the whole screen once a
+character does not fit on its row. A terminal wraps it, and may scroll everything.
 -/
 
 namespace Floor
@@ -17,6 +18,10 @@ structure Write (σ : Type) where
   x : Nat
   what : Placed σ
   deriving DecidableEq
+
+/-- The columns a write puts something in. -/
+def Write.places (w : Write σ) : List (Nat × Nat) :=
+  (List.range w.what.cells.length).map fun k => (w.y, w.x + k)
 
 /-- The write that puts a cell on screen. A right half comes with its left. -/
 def Cell.placed : Cell σ → Option (Placed σ)
@@ -57,9 +62,14 @@ def writeRow (row : Nat → Option (Cell σ)) (start : Nat) (p : Placed σ) : Na
       | some (.right s) => if x = start + p.cells.length then none else some (.right s)
       | c => c
 
-def write (S : Screen σ) (w : Write σ) : Screen σ := fun y =>
+def put (S : Screen σ) (w : Write σ) : Screen σ := fun y =>
   if y = w.y then writeRow (S y) w.x w.what else S y
 
-def run (S : Screen σ) (ws : List (Write σ)) : Screen σ := ws.foldl write S
+/-- A terminal `columns` wide after one write. -/
+def write (columns : Nat) (S : Screen σ) (w : Write σ) : Screen σ :=
+  if w.x + w.what.cells.length ≤ columns then put S w else fun _ _ => none
+
+def run (columns : Nat) (S : Screen σ) (ws : List (Write σ)) : Screen σ :=
+  ws.foldl (write columns) S
 
 end Floor

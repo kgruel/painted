@@ -5,7 +5,7 @@
     "law": "place_width",
     "text": [{"text": "", "widths": [], "style": "plain"}],
     "width": null,
-    "pad": "plain",
+    "line": "plain",
     "expect": []
   },
   {
@@ -14,7 +14,7 @@
     "law": "fit_width",
     "text": [{"text": "", "widths": [], "style": "plain"}],
     "width": 3,
-    "pad": "plain",
+    "line": "plain",
     "expect": [[" ", "plain"], [" ", "plain"], [" ", "plain"]]
   },
   {
@@ -23,7 +23,7 @@
     "law": "fit_width",
     "text": [{"text": "abc", "widths": [1, 1, 1], "style": "plain"}],
     "width": 0,
-    "pad": "plain",
+    "line": "plain",
     "expect": []
   },
   {
@@ -32,7 +32,7 @@
     "law": "fit_width",
     "text": [{"text": "ab", "widths": [1, 1], "style": "plain"}],
     "width": 4,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "plain"], ["b", "plain"], [" ", "plain"], [" ", "plain"]]
   },
   {
@@ -41,7 +41,7 @@
     "law": "fit_keeps",
     "text": [{"text": "abcd", "widths": [1, 1, 1, 1], "style": "plain"}],
     "width": 4,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "plain"], ["b", "plain"], ["c", "plain"], ["d", "plain"]]
   },
   {
@@ -50,7 +50,7 @@
     "law": "fit_keeps",
     "text": [{"text": "abcdef", "widths": [1, 1, 1, 1, 1, 1], "style": "plain"}],
     "width": 3,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "plain"], ["b", "plain"], ["c", "plain"]]
   },
   {
@@ -59,7 +59,7 @@
     "law": "place_width",
     "text": [{"text": "café", "widths": [1, 1, 1, 1], "style": "plain"}],
     "width": null,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["c", "plain"], ["a", "plain"], ["f", "plain"], ["é", "plain"]]
   },
   {
@@ -68,7 +68,7 @@
     "law": "place_width",
     "text": [{"text": "日本", "widths": [2, 2], "style": "plain"}],
     "width": null,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"]]
   },
   {
@@ -77,7 +77,7 @@
     "law": "place_width",
     "text": [{"text": "한Ａ🎉", "widths": [2, 2, 2], "style": "plain"}],
     "width": null,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["한", "plain"], ["", "plain"], ["Ａ", "plain"], ["", "plain"], ["🎉", "plain"], ["", "plain"]]
   },
   {
@@ -86,7 +86,7 @@
     "law": "fit_keeps",
     "text": [{"text": "日本", "widths": [2, 2], "style": "plain"}],
     "width": 4,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"]]
   },
   {
@@ -95,7 +95,7 @@
     "law": "fit_whole",
     "text": [{"text": "日本", "widths": [2, 2], "style": "plain"}],
     "width": 3,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["日", "plain"], ["", "plain"], [" ", "plain"]]
   },
   {
@@ -104,7 +104,7 @@
     "law": "fit_whole",
     "text": [{"text": "日", "widths": [2], "style": "plain"}],
     "width": 1,
-    "pad": "plain",
+    "line": "plain",
     "expect": [[" ", "plain"]]
   },
   {
@@ -113,7 +113,7 @@
     "law": "fit_keeps",
     "text": [{"text": "a日b", "widths": [1, 2, 1], "style": "plain"}],
     "width": 2,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "plain"], [" ", "plain"]]
   },
   {
@@ -122,7 +122,7 @@
     "law": "control_is_space",
     "text": [{"text": "a\u0009b", "widths": [1, 1, 1], "style": "plain"}],
     "width": null,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "plain"], [" ", "plain"], ["b", "plain"]]
   },
   {
@@ -131,7 +131,7 @@
     "law": "control_is_blank",
     "text": [{"text": "\u001b[31mred", "widths": [1, 1, 1, 1, 1, 1, 1, 1], "style": "plain"}],
     "width": null,
-    "pad": "plain",
+    "line": "plain",
     "expect": [[" ", "plain"], ["[", "plain"], ["3", "plain"], ["1", "plain"], ["m", "plain"], ["r", "plain"], ["e", "plain"], ["d", "plain"]]
   },
   {
@@ -140,7 +140,7 @@
     "law": "control_is_space",
     "text": [{"text": "a\u000db", "widths": [1, 1, 1], "style": "plain"}],
     "width": 4,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "plain"], [" ", "plain"], ["b", "plain"], [" ", "plain"]]
   },
   {
@@ -149,7 +149,7 @@
     "law": "control_is_blank",
     "text": [{"text": "\u0000\u007f\u0085", "widths": [1, 1, 1], "style": "plain"}],
     "width": null,
-    "pad": "plain",
+    "line": "plain",
     "expect": [[" ", "plain"], [" ", "plain"], [" ", "plain"]]
   },
   {
@@ -158,7 +158,7 @@
     "law": "control_is_space",
     "text": [{"text": "日\u0009本", "widths": [2, 1, 2], "style": "plain"}],
     "width": 6,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["日", "plain"], ["", "plain"], [" ", "plain"], ["本", "plain"], ["", "plain"], [" ", "plain"]]
   },
   {
@@ -167,7 +167,7 @@
     "law": "fit_keeps",
     "text": [{"text": "ab\u0009c", "widths": [1, 1, 1, 1], "style": "plain"}],
     "width": 3,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "plain"], ["b", "plain"], [" ", "plain"]]
   },
   {
@@ -176,7 +176,7 @@
     "law": "fit_keeps",
     "text": [{"text": "ab", "widths": [1, 1], "style": "bold"}],
     "width": 4,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "bold"], ["b", "bold"], [" ", "plain"], [" ", "plain"]]
   },
   {
@@ -188,7 +188,7 @@
       {"text": "cd", "widths": [1, 1], "style": "reverse"}
     ],
     "width": 3,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "bold"], ["b", "bold"], ["c", "reverse"]]
   },
   {
@@ -197,7 +197,7 @@
     "law": "cells_whole",
     "text": [{"text": "日", "widths": [2], "style": "bold"}, {"text": "a", "widths": [1], "style": "plain"}],
     "width": null,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["日", "bold"], ["", "bold"], ["a", "plain"]]
   },
   {
@@ -210,7 +210,60 @@
       {"text": "b", "widths": [1], "style": "bold"}
     ],
     "width": 2,
-    "pad": "plain",
+    "line": "plain",
     "expect": [["a", "bold"], [" ", "plain"]]
+  },
+  {
+    "name": "colors that differ only in the color",
+    "kind": "text",
+    "law": "place_reads",
+    "text": [{"text": "a", "widths": [1], "style": "red"}, {"text": "b", "widths": [1], "style": "blue"}],
+    "width": null,
+    "line": "plain",
+    "expect": [["a", "red"], ["b", "blue"]]
+  },
+  {
+    "name": "a linked word",
+    "kind": "text",
+    "law": "place_reads",
+    "text": [
+      {"text": "see ", "widths": [1, 1, 1, 1], "style": "plain"},
+      {"text": "日本", "widths": [2, 2], "style": "link"},
+      {"text": ".", "widths": [1], "style": "plain"}
+    ],
+    "width": null,
+    "line": "plain",
+    "expect": [["s", "plain"], ["e", "plain"], ["e", "plain"], [" ", "plain"], ["日", "link"], ["", "link"], ["本", "link"], ["", "link"], [".", "plain"]]
+  },
+  {
+    "name": "a line's own style fills its padding",
+    "kind": "text",
+    "law": "fit_keeps",
+    "text": [{"text": "ab", "widths": [1, 1], "style": "plain"}],
+    "width": 4,
+    "line": "red",
+    "expect": [["a", "red"], ["b", "red"], [" ", "red"], [" ", "red"]]
+  },
+  {
+    "name": "a run keeps its own color in a line that has one",
+    "kind": "text",
+    "law": "place_reads",
+    "text": [
+      {"text": "a", "widths": [1], "style": "plain"},
+      {"text": "b", "widths": [1], "style": "blue"},
+      {"text": "c", "widths": [1], "style": "plain"}
+    ],
+    "width": 4,
+    "line": "red",
+    "expect": [["a", "red"], ["b", "blue"], ["c", "red"], [" ", "red"]]
+  },
+  {
+    "name": "a wide character cut in a line with a style",
+    "kind": "text",
+    "law": "fit_keeps",
+    "text": [{"text": "a", "widths": [1], "style": "blue"}, {"text": "日", "widths": [2], "style": "blue"}],
+    "width": 2,
+    "line": "red",
+    "expect": [["a", "blue"], [" ", "red"]]
   }
 ]

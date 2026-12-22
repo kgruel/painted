@@ -5,7 +5,8 @@ a real terminal wouldn't. Four rules are stricter than any one real terminal:
 
 - Writing over one half of a wide character leaves the other half unknown (``None``).
   Some terminals blank it and some don't.
-- A character must fit on its row. Terminals differ in when they wrap.
+- A character that doesn't fit on its row leaves nothing on the screen known. A terminal
+  wraps it, over whatever the next row had, and on the last row scrolls everything up.
 - Clearing the rest of a full row leaves its last column unknown. The cursor is still on
   it, so GNU screen, for one, clears it.
 - Colors and links are off when a line or a frame ends, and a link is closed before the
@@ -45,23 +46,25 @@ _MARKS = {1: "bold", 2: "dim", 3: "italic", 4: "underline", 7: "reverse"}
 _FIRST_COLOR = {30: ("fg", 0), 90: ("fg", 8), 40: ("bg", 0), 100: ("bg", 8)}
 
 
-def look(sgr: str) -> Look:
-    """What the parameters of one SGR sequence turn on."""
-    seen, marks = {}, set()
-    codes = iter([int(code) for code in sgr.split(";")])
+def look(sgr: str, before: Look = Look()) -> Look:
+    """The look after one SGR sequence. It adds to the look before it, unless it resets."""
+    now = before
+    codes = iter([int(code) for code in (sgr or "0").split(";")])
     for code in codes:
-        if code in _MARKS:
-            marks.add(_MARKS[code])
+        if code == 0:
+            now = Look()
+        elif code in _MARKS:
+            now = now._replace(marks=now.marks | {_MARKS[code]})
         elif code in (38, 48):
             kind = next(codes)
             color = next(codes) if kind == 5 else (next(codes), next(codes), next(codes))
-            seen["fg" if code == 38 else "bg"] = color
+            now = now._replace(**{"fg" if code == 38 else "bg": color})
         elif code % 10 < 8 and code - code % 10 in _FIRST_COLOR:
             plane, first = _FIRST_COLOR[code - code % 10]
-            seen[plane] = first + code % 10
-        elif code != 0:
+            now = now._replace(**{plane: first + code % 10})
+        else:
             raise ValueError(f"no such SGR code: {code} in {sgr!r}")
-    return Look(**seen, marks=frozenset(marks))
+    return now
 
 
 class Terminal(io.StringIO):
@@ -74,6 +77,7 @@ class Terminal(io.StringIO):
         self.scrollback: list[str] = []
         self.modes = {"25"}  # the cursor is visible
         self.touched: set[tuple[int, int]] = set()
+        self.rewritten: set[tuple[int, int]] = set()  # touched when it already had been
         self.scrolls = 0
         self.idle_moves = 0  # to where the last character of the frame left the cursor
         self._after_char = False
@@ -98,13 +102,16 @@ class Terminal(io.StringIO):
     def put(self, y: int, x: int, new: Row) -> None:
         row, end = self.grid[y], x + len(new)
         if end > self.columns:
-            raise ValueError(f"{new} does not fit in row {y} at column {x}")
+            self.grid = [[None] * self.columns for _ in range(self.rows)]
+            return
         if x > 0 and (cut := row[x]) is not None and cut.char == "":
             row[x - 1] = None
         if end < len(row) and (cut := row[end]) is not None and cut.char == "":
             row[end] = None
         row[x:end] = new
-        self.touched |= {(y, column) for column in range(x, end)}
+        places = {(y, column) for column in range(x, end)}
+        self.rewritten |= self.touched & places
+        self.touched |= places
 
     def write(self, text: str) -> int:
         self.feed(text)
@@ -135,7 +142,7 @@ class Terminal(io.StringIO):
         y, x = self._at
         halves = [char, ""][:width]
         self.put(y, x, [Shown(half, self._look, self._link) for half in halves])
-        self._at = (y, x + width)
+        self._at = (y, x + width) if x + width <= self.columns else None
         self._after_char = True
 
     def _newline(self) -> None:
@@ -153,7 +160,7 @@ class Terminal(io.StringIO):
 
     def _control(self, argument: str, final: str) -> None:
         if final == "m":
-            self._look = Look() if argument == "0" else look(argument)
+            self._look = look(argument, self._look)
             return
         if final in "hl":
             if argument == "?2026":

@@ -1,7 +1,7 @@
 # Vectors
 
 What painted promises at its floor, as cases any implementation can run: text
-becoming cells, blocks painted onto a buffer, and the writes that bring a terminal
+becoming cells, lines wrapped into rows, blocks painted onto a buffer, and the writes that bring a terminal
 from one buffer to the next. The Lean model in [`../model`](../model) works out every
 answer. Nothing here knows about Python.
 
@@ -21,7 +21,7 @@ case. All cases have:
 | Key | Meaning |
 |---|---|
 | `name` | Unique within its file |
-| `kind` | `text`, `ellipsis`, `paint`, `diff` or `terminal`: which section below |
+| `kind` | `text`, `ellipsis`, `wrap`, `paint`, `diff` or `terminal`: which section below |
 | `law` | The theorem in `model/Laws` that the case is an instance of |
 | `expect` | The one right answer |
 
@@ -38,8 +38,13 @@ case here has such a pair.
 
 **A row** is a list of cells, and **a buffer** is a list of rows of one width.
 
-**A style** is one of three names, `plain`, `bold` and `reverse`. Map them to any
-three styles you can tell apart, with `plain` for text that has none.
+**A style** is one of six names. `plain` is text with no style, `bold` and `reverse` are
+marks, and `red` and `blue` are colors. `link` is text with no style that carries a link:
+if you keep links apart from styles, compare both. Colors matter here because two cells
+can differ in nothing else.
+
+**A line's own style** is `line`, where a case has it. The line's padding takes it, and so
+does any run that is `plain`. A run with a style of its own keeps that.
 
 **A run** is `{"text", "widths", "style"}`. `widths` has the columns each character
 takes: 0, 1 or 2. Use these widths, or check that yours agree before you run the
@@ -52,18 +57,42 @@ becomes one space.
 Text is always one line. Splitting at line breaks comes first and is not covered, so
 no case has a newline.
 
+## What an implementation must never send
+
+**Never send a wide character that starts in the last column of the screen, or half of a
+wide character at all.** A terminal wraps what doesn't fit onto the next row, and on the
+last row it scrolls everything up. Nothing on the screen can be counted on after that, and
+no later diff puts it right.
+
+The model proves that a diff never does this (`diff_fits`), on one condition: no buffer
+holds half of a wide character. So whatever writes into a buffer has to keep that
+condition, for a block that hangs off an edge as much as for one that fits.
+
 ## The kinds
 
 ### `text`
 
 Turn the runs in `text` into one row. If `width` is a number, clip or pad to exactly
-that many columns. If it is null, use as many as the text takes. Padding is blanks in
-the style `pad`. Compare the row with `expect`.
+that many columns. If it is null, use as many as the text takes. Compare the row with
+`expect`.
 
 ### `ellipsis`
 
-The same with a `width`, but text that doesn't fit ends in the run `marker`. Compare
-the row with `expect`.
+The same with a `width`, but text that doesn't fit ends in the run `marker`, in the line's
+own style. Compare the row with `expect`.
+
+### `wrap`
+
+Break the line in `text` into rows of exactly `width` columns, and compare the rows with
+`expect`. `break` says where a row may end:
+
+- `character`: anywhere. A row ends where the next character doesn't fit.
+- `word`: at spaces, which are left out where a row ends and nowhere else. A row ends
+  where the next word doesn't fit. A word wider than a whole row starts a row of its own
+  and is broken at characters.
+
+A character wider than a whole row is left out. No case has a control character here:
+whether a tab ends a word is not settled.
 
 ### `paint`
 
@@ -71,18 +100,24 @@ Start from the buffer `before`. Paint `block`, a list of lines of runs, with its
 left corner at `at`. What falls outside the buffer is cut. Compare the whole buffer
 with `expect`.
 
+If there is a `region`, `[row, column, height, width]`, paint through it. `at` then counts
+from the region's top left corner, and what falls outside the region is cut too. A region
+can hang off the buffer. Half of a wide character that is left by a cut, at the region's
+edge or the buffer's, is a blank in its own style.
+
 ### `diff`
 
 Ask for the writes that take a terminal from the buffer `before` to the buffer
 `after`. Play them on a terminal that shows `before`. Then:
 
 1. The terminal shows exactly `after`, with nothing unknown.
-2. The writes touched no place that is not in `expect.touches`. A wide character
-   touches two. Writing less is fine, if the first point still holds.
+2. The writes touched no place that is not in `expect.touches`, and none twice. A wide
+   character touches two. Writing less is fine, if the first point still holds.
 3. If `expect.touches` is empty, nothing at all was written.
 
 If you send bytes, read them back from the bytes: a cell can be lost between the diff
-and what is sent.
+and what is sent. Your terminal must add styles up as a real one does: a new style adds to
+the one before it until a reset.
 
 ### `terminal`
 
@@ -90,7 +125,10 @@ These check the terminal your runner plays writes on, not your implementation. S
 from `before`, do each of `writes` in order (put `cells` with the first one at `at`),
 and compare with `expect`. `null` is a place whose contents are not known.
 
-The terminal has one rule beyond putting cells where it is told. **When a write
-covers one half of a wide character, the other half becomes unknown.** Real terminals
-differ here. Some blank it and some leave it, so an implementation that needs either
-one is wrong on the other. A later write makes the place known again.
+The terminal is as wide as `before`. It has two rules beyond putting cells where it is
+told, both for where real terminals differ:
+
+- **When a write covers one half of a wide character, the other half becomes unknown.**
+  Some terminals blank it and some leave it, so an implementation that needs either one is
+  wrong on the other. A later write makes the place known again.
+- **When a character doesn't fit on its row, the whole screen becomes unknown.**

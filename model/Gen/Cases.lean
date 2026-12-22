@@ -1,4 +1,5 @@
 import Laws.Text
+import Laws.Wrap
 import Laws.Paint
 import Laws.Diff
 import Gen.Json
@@ -93,14 +94,20 @@ def unsettled (q : Question) (kind name : String) (input : List (String × J))
 
 abbrev Maker := String → List (String × J) → (Rulings Style → J) → Made
 
-def textCase (make : Maker) (name : String) (runs : List Run) (width : Option Nat) : Made :=
-  let placed (r : Rulings Style) := place r.keepMarks (chars runs)
-  make name
-    [("text", runsJ runs), ("width", width.elim .null (.num ·)), ("pad", .str "plain")]
-    fun r => rowJ (width.elim (cells (placed r)) (fit · "plain" (placed r)))
+/-- A line's runs as they are shown: one that is plain takes the line's own style. -/
+def worn (line : Style) (runs : List Run) : List Run :=
+  runs.map fun (text, style) => (text, if style = "plain" then line else style)
 
-def text (name : String) (law : Lean.Name) (runs : List Run) (width : Option Nat) : Made :=
-  textCase (settled "text" · law) name runs width
+def textCase (make : Maker) (name : String) (runs : List Run) (width : Option Nat)
+    (line : Style := "plain") : Made :=
+  let placed (r : Rulings Style) := place r.keepMarks (chars (worn line runs))
+  make name
+    [("text", runsJ runs), ("width", width.elim .null (.num ·)), ("line", .str line)]
+    fun r => rowJ (width.elim (cells (placed r)) (fit · line (placed r)))
+
+def text (name : String) (law : Lean.Name) (runs : List Run) (width : Option Nat)
+    (line : Style := "plain") : Made :=
+  textCase (settled "text" · law) name runs width line
 
 def plain (s : String) : List Run := [(s, "plain")]
 
@@ -128,19 +135,28 @@ def textCases : List Made := [
   text "two styles, clipped inside the second" ``place_reads [("ab", "bold"), ("cd", "reverse")] (some 3),
   text "both halves of a wide character share its style" ``cells_whole [("日", "bold"), ("a", "plain")] none,
   text "no later run spills past a wide character that did not fit" ``fit_keeps
-    [("a", "bold"), ("日", "reverse"), ("b", "bold")] (some 2)]
+    [("a", "bold"), ("日", "reverse"), ("b", "bold")] (some 2),
+  text "colors that differ only in the color" ``place_reads [("a", "red"), ("b", "blue")] none,
+  text "a linked word" ``place_reads [("see ", "plain"), ("日本", "link"), (".", "plain")] none,
+  text "a line's own style fills its padding" ``fit_keeps (plain "ab") (some 4) "red",
+  text "a run keeps its own color in a line that has one" ``place_reads
+    [("a", "plain"), ("b", "blue"), ("c", "plain")] (some 4) "red",
+  text "a wide character cut in a line with a style" ``fit_keeps [("a", "blue"), ("日", "blue")]
+    (some 2) "red"]
 
 /-! ## Ellipsis -/
 
-def ellipsisCase (make : Maker) (name : String) (s marker : String) (width : Nat) : Made :=
+def ellipsisCase (make : Maker) (name : String) (s marker : String) (width : Nat)
+    (style line : Style := "plain") : Made :=
+  let shown (r : Rulings Style) (runs : List Run) := place r.keepMarks (chars (worn line runs))
   make name
-    [("text", runsJ (plain s)), ("width", .num width), ("marker", runJ (marker, "plain")),
-      ("pad", .str "plain")]
-    fun r => rowJ (ellipsize r width "plain" (place r.keepMarks (chars (plain marker)))
-      (place r.keepMarks (chars (plain s))))
+    [("text", runsJ [(s, style)]), ("width", .num width), ("marker", runJ (marker, "plain")),
+      ("line", .str line)]
+    fun r => rowJ (ellipsize r width line (shown r (plain marker)) (shown r [(s, style)]))
 
-def ellipsis (name : String) (law : Lean.Name) (s marker : String) (width : Nat) : Made :=
-  ellipsisCase (settled "ellipsis" · law) name s marker width
+def ellipsis (name : String) (law : Lean.Name) (s marker : String) (width : Nat)
+    (style line : Style := "plain") : Made :=
+  ellipsisCase (settled "ellipsis" · law) name s marker width style line
 
 def ellipsisCases : List Made := [
   ellipsis "empty text has nothing to mark" ``ellipsize_fits "" "…" 2,
@@ -153,7 +169,51 @@ def ellipsisCases : List Made := [
   ellipsis "room for one character and the marker" ``ellipsize_cuts "abc" "…" 2,
   ellipsis "a marker three columns wide" ``ellipsize_cuts "abcdef" "..." 5,
   ellipsis "wide text cut between characters" ``ellipsize_cuts "日本語" "…" 5,
-  ellipsis "a tab counts as one column" ``ellipsize_cuts "a\tbcd" "…" 4]
+  ellipsis "a tab counts as one column" ``ellipsize_cuts "a\tbcd" "…" 4,
+  ellipsis "the marker is in the line's style, not the text's" ``ellipsize_cuts "abcdef" "…" 4
+    "blue" "red",
+  ellipsis "a marker in the style that everything has" ``ellipsize_cuts "日本語" "…" 5 "plain" "red"]
+
+/-! ## Wrapping -/
+
+def wrapped (by' name : String) (law : Lean.Name) (runs : List Run) (width : Nat)
+    (line : Style := "plain") : Made :=
+  settled "wrap" name law
+    [("text", runsJ runs), ("break", .str by'), ("width", .num width), ("line", .str line)]
+    fun r =>
+      let gs := place r.keepMarks (chars (worn line runs))
+      let rows := if by' = "word" then wrapWords width gs else wrapChars width gs
+      bufferJ (rows.map (fit width line))
+
+def wrapCases : List Made := [
+  wrapped "character" "characters: empty text is one blank row" ``fit_row (plain "") 3,
+  wrapped "character" "characters: text that fits is one row" ``wrapChars_greedy (plain "abc") 3,
+  wrapped "character" "characters: rows are filled to the edge" ``wrapChars_greedy (plain "abcdefg") 3,
+  wrapped "character" "characters: spaces are kept at a break" ``wrapChars_keeps (plain "ab  cd") 3,
+  wrapped "character" "characters: a wide character goes to the next row whole" ``fit_whole
+    (plain "a日本b") 4,
+  wrapped "character" "characters: a wide character too wide for any row is left out" ``wrapChars_keeps
+    (plain "a日b") 1,
+  wrapped "character" "characters: styles and padding" ``wrapChars_keeps
+    [("ab", "blue"), ("cd", "plain"), ("e", "blue")] 3 "red",
+  wrapped "character" "characters: a link goes on across a break" ``wrapChars_keeps
+    [("a", "plain"), ("b日cd", "link")] 4,
+  wrapped "word" "words: empty text is one blank row" ``fit_row (plain "") 3,
+  wrapped "word" "words: text that fits is one row, spaces and all" ``wrapWords_broken (plain "ab  cd") 6,
+  wrapped "word" "words: a row ends between words, without its spaces" ``wrapWords_broken
+    (plain "ab  cd ef") 5,
+  wrapped "word" "words: a word that would fit is not broken" ``wrapWords_unbroken (plain "ab cde") 5,
+  wrapped "word" "words: a word that fills the row" ``wrapWords_fits (plain "abc de") 3,
+  wrapped "word" "words: a word too long starts a row and is broken" ``wrapWords_broken
+    (plain "ab cdefgh ij") 4,
+  wrapped "word" "words: wide words" ``wrapWords_fits (plain "日本 語a 日") 5,
+  wrapped "word" "words: a wide character too wide for any row is left out" ``wrapWords_broken
+    (plain "a 日 b") 1,
+  wrapped "word" "words: spaces that start the text are kept" ``wrapWords_broken (plain "  ab cd") 4,
+  wrapped "word" "words: a word of two styles is one word" ``wrapWords_unbroken
+    [("ab c", "blue"), ("de", "plain"), (" f", "blue")] 4 "red",
+  wrapped "word" "words: a link goes on across a break" ``wrapWords_broken
+    [("a ", "plain"), ("b日 cd", "link")] 4]
 
 /-! ## Paint -/
 
@@ -166,17 +226,26 @@ def bufferOf (rows : List (List Run)) : Except String (Buffer Style) :=
   else .error s!"rows of different widths: {rows}"
 
 def paintCase (make : Maker) (name : String) (before : List (List Run)) (block : List (List Run))
-    (y x : Int) : Made := do
+    (y x : Int) (region : Option Area := none) (line : Style := "plain") : Made := do
   let old ← bufferOf before
   let _ ← bufferOf block
+  let area := region.getD (bounds old)
   make name
-    [("before", bufferJ old), ("block", .arr (block.map runsJ)),
-      ("at", .arr [.num y, .num x])]
-    fun r => bufferJ (paint r old
-      (block.map fun runs => cells (place r.keepMarks (chars runs))) x y)
+    ([("before", bufferJ old), ("block", .arr (block.map runsJ)), ("line", .str line),
+      ("at", .arr [.num y, .num x])] ++ (region.map fun a =>
+        ("region", J.arr [.num a.y, .num a.x, .num a.height, .num a.width])).toList)
+    fun r => bufferJ (paint r old area
+      (block.map fun runs => cells (place r.keepMarks (chars (worn line runs))))
+      (area.x + x) (area.y + y))
 
-def painted (name : String) (law : Lean.Name) (before block : List (List Run)) (y x : Int) : Made :=
-  paintCase (settled "paint" · law) name before block y x
+def painted (name : String) (law : Lean.Name) (before block : List (List Run)) (y x : Int)
+    (line : Style := "plain") : Made :=
+  paintCase (settled "paint" · law) name before block y x none line
+
+/-- A paint through a region, given as its row, column, height and width. -/
+def through (name : String) (law : Lean.Name) (before : List (List Run)) (region : Area)
+    (block : List (List Run)) (y x : Int) : Made :=
+  paintCase (settled "paint" · law) name before block y x (some region)
 
 def paintCases : List Made := [
   painted "text in the middle of a row" ``paintRow_under [plain "......"] [plain "ab"] 0 2,
@@ -209,7 +278,40 @@ def paintCases : List Made := [
   painted "a tab between two styles" ``control_is_space [plain "......"]
     [[("a\tb", "plain"), ("Z", "bold")]] 0 0,
   painted "a carriage return covers what was under it" ``control_is_space [plain "....."]
-    [plain "a\rb"] 0 0]
+    [plain "a\rb"] 0 0,
+  painted "a linked block" ``paintRow_under [plain "....", plain "...."]
+    [[("ab", "link")], [("日", "link")]] 0 1,
+  painted "a link in the middle of a line" ``paintRow_under [plain "......"]
+    [[("a", "plain"), ("日", "link"), ("b", "blue")]] 0 1,
+  painted "plain text over a link" ``paintRow_under [[("abcd", "link")]] [plain "x"] 0 1,
+  painted "a line's own style, and a run that keeps its color" ``paintRow_under [plain "...."]
+    [[("a", "plain"), ("b", "blue")]] 0 1 "red"]
+
+/-! ## Paint through a region -/
+
+def three : List (List Run) := [plain "......", plain "......", plain "......"]
+
+def regionCases : List Made := [
+  through "a region: paint lands at its corner" ``seen_iff three ⟨1, 2, 1, 3⟩ [plain "ab"] 0 0,
+  through "a region: a place in it counts from its corner" ``seen_iff three ⟨1, 1, 2, 4⟩ [plain "ab"] 1 2,
+  through "a region: one character" ``seen_iff three ⟨1, 2, 2, 3⟩ [plain "x"] 1 1,
+  through "a region: smaller than the block" ``paintRow_outside three ⟨1, 1, 1, 3⟩
+    [plain "abcde", plain "fghij"] 0 0,
+  through "a region: what starts before it is cut" ``paintRow_outside three ⟨1, 2, 2, 3⟩
+    [plain "abcde", plain "fghij"] (-1) (-1),
+  through "a region: off the right edge of the buffer" ``paintRow_under three ⟨2, 4, 1, 5⟩ [plain "a日本"] 0 0,
+  through "a region: off the left edge of the buffer" ``paintRow_under three ⟨1, -1, 1, 5⟩ [plain "日本"] 0 0,
+  through "a region: off the top of the buffer" ``paint_rows three ⟨-1, 1, 2, 2⟩ [plain "ab", plain "cd"] 0 0,
+  through "a region: off the bottom of the buffer" ``paint_rows three ⟨2, 1, 2, 2⟩ [plain "ab", plain "cd"] 0 0,
+  through "a region: nowhere on the buffer" ``paint_rows three ⟨5, 9, 2, 2⟩ [plain "ab", plain "cd"] 0 0,
+  through "a region: a wide character cut by its right edge" ``paintRow_under three ⟨1, 1, 1, 3⟩
+    [[("日本", "reverse")]] 0 0,
+  through "a region: a wide character cut by its left edge" ``paintRow_under three ⟨1, 1, 1, 3⟩
+    [[("日本", "reverse")]] 0 (-1),
+  through "a region: it starts inside a wide character" ``paintRow_outside [plain "日本"] ⟨0, 1, 1, 1⟩
+    [plain "x"] 0 0,
+  through "a region: it ends inside a wide character, and cuts another there" ``paint_whole
+    [plain ".日."] ⟨0, 0, 1, 2⟩ [plain "日"] 0 1]
 
 /-! ## Diff -/
 
@@ -219,7 +321,7 @@ def unknownJ : Option (Cell Style) → J
 
 /-- The places the writes put something, in order. -/
 def touched (ws : List (Write Style)) : List J :=
-  ws.flatMap fun w => (List.range w.what.cells.length).map fun k => placeJ w.y (w.x + k)
+  (ws.flatMap Write.places).map fun (y, x) => placeJ y x
 
 def diffCase (name : String) (law : Lean.Name) (before after : List (List Run)) : Made := do
   let old ← bufferOf before
@@ -250,28 +352,50 @@ def diffCases : List Made := [
   diffCase "a letter and an unstyled blank where a styled wide character was" ``diff_shows
     [[("日", "reverse")]] [plain "x "],
   diffCase "a panel opens over wide text" ``diff_shows [plain "日本語"] [plain " │ok│ "],
-  diffCase "a panel closes over wide text" ``diff_shows [plain " │ok│ "] [plain "日本語"]]
+  diffCase "a panel closes over wide text" ``diff_shows [plain " │ok│ "] [plain "日本語"],
+  diffCase "two rows, each changed one column after the row above" ``diff_shows
+    [plain "..", plain ".."] [plain "x.", plain ".y"],
+  diffCase "a change below the right half of a wide character" ``diff_shows
+    [plain "..", plain ".."] [plain "日", plain ".y"],
+  diffCase "two styles side by side" ``diff_shows [plain ".."] [[("x", "bold"), ("y", "reverse")]],
+  diffCase "a color beside a mark" ``diff_shows [plain ".."] [[("x", "red"), ("y", "bold")]],
+  diffCase "a color and nothing else" ``diff_shows [[("ab", "red")]] [[("a", "red"), ("b", "blue")]],
+  diffCase "a link appears" ``diff_shows [plain "ab日"] [[("a", "plain"), ("b日", "link")]],
+  diffCase "a link goes" ``diff_shows [[("ab", "link")]] [[("a", "link"), ("b", "plain")]],
+  diffCase "a link ends beside a change" ``diff_shows [plain "...."]
+    [[("x", "link"), ("y", "plain"), ("z", "blue"), (".", "plain")]],
+  diffCase "the last column of every row" ``diff_fits [plain "...", plain "..."]
+    [plain ".日", plain "..x"]]
 
 /-! ## The terminal a runner replays writes on -/
 
-def writeCase (name : String) (law : Lean.Name) (before : List Run) (writes : List (Nat × Run)) : Made :=
-  let row := rowOf before
-  let ws : List (Write Style) := writes.flatMap fun (x, run) =>
-    (place false (chars [run])).map fun p => ⟨0, x, p⟩
-  let after := run (screen [row]) ws
+def writeCase (name : String) (law : Lean.Name) (before : List (List Run))
+    (writes : List (Nat × Nat × Run)) : Made := do
+  let old ← bufferOf before
+  let columns := (bounds old).width
+  let ws : List (Write Style) := writes.flatMap fun (y, x, run) =>
+    (place false (chars [run])).map fun p => ⟨y, x, p⟩
+  let after := run columns (screen old) ws
   settled "terminal" name law
-    [("before", bufferJ [row]), ("writes", .arr (ws.map fun w =>
+    [("before", bufferJ old), ("writes", .arr (ws.map fun w =>
       .obj [("at", placeJ w.y w.x), ("cells", rowJ w.what.cells)]))]
-    fun _ => .arr [.arr ((List.range row.length).map fun x => unknownJ (after 0 x))]
+    fun _ => .arr ((List.range old.length).map fun y =>
+      .arr ((List.range columns).map fun x => unknownJ (after y x)))
 
 def terminalCases : List Made := [
-  writeCase "a letter over a letter" ``writeRow_beside (plain "abc") [(1, "x", "bold")],
-  writeCase "a wide character over letters" ``writeRow_shows (plain "abcd") [(1, "日", "plain")],
-  writeCase "over the left half" ``writeRow_whole (plain "日a") [(0, "x", "plain")],
-  writeCase "over the right half" ``writeRow_whole (plain "a日") [(2, "x", "plain")],
-  writeCase "a wide character over two halves" ``writeRow_whole (plain "日本") [(1, "語", "plain")],
-  writeCase "a later write makes a column known again" ``writeRow_shows (plain "日")
-    [(0, "x", "plain"), (1, "y", "plain")]]
+  writeCase "a letter over a letter" ``writeRow_beside [plain "abc"] [(0, 1, "x", "bold")],
+  writeCase "a wide character over letters" ``writeRow_shows [plain "abcd"] [(0, 1, "日", "plain")],
+  writeCase "over the left half" ``writeRow_whole [plain "日a"] [(0, 0, "x", "plain")],
+  writeCase "over the right half" ``writeRow_whole [plain "a日"] [(0, 2, "x", "plain")],
+  writeCase "a wide character over two halves" ``writeRow_whole [plain "日本"] [(0, 1, "語", "plain")],
+  writeCase "a later write makes a column known again" ``writeRow_shows [plain "日"]
+    [(0, 0, "x", "plain"), (0, 1, "y", "plain")],
+  writeCase "other rows stay as they were" ``write_other_rows [plain "ab", plain "cd"]
+    [(1, 0, "x", "plain")],
+  writeCase "a wide character that ends in the last column" ``writeRow_shows [plain "abc", plain "def"]
+    [(0, 1, "日", "plain")],
+  writeCase "a wide character that starts in the last column" ``write_off_edge
+    [plain "abc", plain "def"] [(0, 2, "日", "plain")]]
 
 /-! ## What is not settled -/
 
@@ -305,7 +429,8 @@ def questionCases : List Made := [
   ellipsisCase (unsettled noRoom "ellipsis") "two columns, and a marker three columns wide" "abcd" "..." 2]
 
 def files : List (String × List Made) := [
-  ("text", textCases), ("ellipsis", ellipsisCases), ("paint", paintCases), ("diff", diffCases),
+  ("text", textCases), ("ellipsis", ellipsisCases), ("wrap", wrapCases),
+  ("paint", paintCases), ("regions", regionCases), ("diff", diffCases),
   ("terminal", terminalCases), ("questions", questionCases)]
 
 end Gen
