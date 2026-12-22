@@ -138,7 +138,7 @@ ships in 0.13/S4** (`_run_interactive` → `_run_host`): on a usable TTY it moun
 the binding into the host rung (`HostSurface`, below) and the *offered arm*
 receives `height=H` from real Surface geometry. The bounded inline-LIVE row of the
 matrix stays fenced (a later decision — see `docs/HOST_RUNG_DESIGN.md` §3). Route-
-level pinning of every row is `tests/integration/test_host_rung_dispatch.py`.
+level pinning of every row is `tests/integration/test_run_delivery.py`.
 
 **INTERACTIVE dispatch** (`_run_interactive`): a custom `handlers[INTERACTIVE]`
 still wins first (the escape). Otherwise the framework resolves it: **not a usable

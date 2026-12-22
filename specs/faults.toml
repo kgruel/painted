@@ -597,7 +597,7 @@ new = '''
 id = "N9"
 promise = "colour depth / NO_COLOR"
 what = "alt-screen deposit re-reads NO_COLOR"
-open = "no test notices"
+caught_by = ["tests/integration/test_run_delivery.py::test_no_color_is_decided_once"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
@@ -1196,7 +1196,7 @@ new = '''
 id = "R1"
 promise = "run_cli resolution"
 what = "-vv resolves to DETAILED"
-caught_by = ["tests/integration/test_run_cli_dispatch.py::TestTranscriptionDefault::test_max_chars_visibly_truncates_default_output"]
+caught_by = ["tests/property/test_fidelity_flags.py::test_the_apps_own_hook_has_the_last_word"]
 [[fault.edits]]
 file = "cli/types.py"
 old = '''
@@ -1210,7 +1210,7 @@ new = '''
 id = "R2"
 promise = "run_cli resolution"
 what = "piped AUTO resolves to default_mode"
-caught_by = ["tests/integration/test_run_cli_dispatch.py::TestCliRunner::test_static_output"]
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
 [[fault.edits]]
 file = "cli/types.py"
 old = '''
@@ -1224,7 +1224,7 @@ new = '''
 id = "R3"
 promise = "run_cli resolution"
 what = "explicit mode on a pipe grants ANSI"
-caught_by = ["tests/unit/test_fidelity.py::TestUseAnsiResolution::test_interactive_ansi_is_context_derived_not_mode_granted"]
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
 [[fault.edits]]
 file = "cli/types.py"
 old = '''
@@ -1238,25 +1238,25 @@ new = '''
 id = "R4"
 promise = "run_cli resolution"
 what = "--plain no longer implies static"
-open = "no test notices"
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
-(force_plain or fidelity.depth <= int(Zoom.MINIMAL))'''
+            is_json or force_plain or fidelity.depth'''
 new = '''
-(fidelity.depth <= int(Zoom.MINIMAL))'''
+            is_json or fidelity.depth'''
 
 [[fault]]
 id = "R5"
 promise = "run_cli resolution"
 what = "-q no longer implies static"
-caught_by = ["tests/unit/test_tag_grammar.py::TestRunnerIntegration::test_depth_alias_zero_implies_static"]
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
-(force_plain or fidelity.depth <= int(Zoom.MINIMAL))'''
+            is_json or force_plain or fidelity.depth <= int(Zoom.MINIMAL)'''
 new = '''
-force_plain'''
+            is_json or force_plain'''
 
 [[fault]]
 id = "R6"
@@ -1282,7 +1282,7 @@ new = '''
 id = "R7"
 promise = "run_cli resolution"
 what = "JSON error object goes to stdout"
-caught_by = ["tests/integration/test_run_cli_dispatch.py::TestCliRunner::test_fetch_failure_json_outputs_error_object_and_returns_1"]
+caught_by = ["tests/integration/test_run_delivery.py::test_how_it_ends"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
@@ -1294,7 +1294,7 @@ print(json.dumps({"error": message}))'''
 id = "R8"
 promise = "run_cli resolution"
 what = "off-TTY renderer is offered ctx.width"
-caught_by = ["tests/integration/test_run_cli_dispatch.py::TestTranscriptionDefault::test_pipe_transcribes_natural_width"]
+caught_by = ["tests/integration/test_run_delivery.py::test_each_frame_is_offered_the_terminal_as_it_is_now"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
@@ -1306,7 +1306,7 @@ new = '''
 id = "R9"
 promise = "run_cli resolution"
 what = "in-place LIVE offers the start-up width every frame"
-caught_by = ["tests/integration/test_run_cli_dispatch.py::TestOfferSeam::test_inplace_live_reoffers_current_geometry_per_frame"]
+caught_by = ["tests/integration/test_run_delivery.py::test_each_frame_is_offered_the_terminal_as_it_is_now"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
@@ -1322,7 +1322,7 @@ new = '''
 id = "R10"
 promise = "run_cli resolution"
 what = "--plain stream on a TTY offers the start-up width"
-caught_by = ["tests/integration/test_run_cli_dispatch.py::TestOfferSeam::test_forced_plain_live_reoffers_current_geometry_per_frame"]
+caught_by = ["tests/integration/test_run_delivery.py::test_each_frame_is_offered_the_terminal_as_it_is_now"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
@@ -1338,7 +1338,7 @@ new = '''
 id = "R11"
 promise = "run_cli resolution"
 what = "alt-screen deposit uses the start-up width"
-caught_by = ["tests/unit/test_stream_surface.py::test_deposit_offers_current_geometry_after_resize"]
+caught_by = ["tests/integration/test_run_delivery.py::test_each_frame_is_offered_the_terminal_as_it_is_now"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
@@ -1356,7 +1356,7 @@ new = '''
 id = "R12"
 promise = "run_cli resolution"
 what = "tag implied one depth late"
-caught_by = ["tests/unit/test_tag_grammar.py::TestTagCompilation::test_implied_at_resolves_from_verbose_depth"]
+caught_by = ["tests/property/test_fidelity_flags.py::test_flags_compile_to_what_they_say"]
 [[fault.edits]]
 file = "cli/types.py"
 old = '''
@@ -1370,7 +1370,7 @@ depth > t.implied_at
 id = "R13"
 promise = "run_cli resolution"
 what = "errors take stdout's ANSI decision, not stderr's"
-caught_by = ["tests/integration/test_run_cli_dispatch.py::TestCliRunner::test_fetch_failure_stderr_ansi_follows_stderr_plane"]
+caught_by = ["tests/integration/test_run_delivery.py::test_no_color_is_decided_once"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
@@ -1384,7 +1384,7 @@ new = '''
 id = "R14"
 promise = "run_cli resolution"
 what = "render failure exits 1 like a fetch failure"
-caught_by = ["tests/integration/test_run_cli_dispatch.py::TestCliRunner::test_render_failure_static_renders_minimal_error_and_returns_2"]
+caught_by = ["tests/integration/test_run_delivery.py::test_how_it_ends"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
@@ -1402,7 +1402,7 @@ new = '''
 id = "R15"
 promise = "run_cli resolution"
 what = "-i on a declared stream mounts the one-shot host"
-caught_by = ["tests/integration/test_host_rung_dispatch.py::test_declared_stream_stays_live_tier_under_interactive"]
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
@@ -1416,7 +1416,7 @@ new = '''
 id = "R16"
 promise = "run_cli resolution"
 what = "COLUMNS/LINES cache ignores a LINES change"
-open = "no test notices"
+caught_by = ["tests/integration/test_run_delivery.py::test_the_size_offered_is_the_environments_if_it_gives_a_whole_one"]
 [[fault.edits]]
 file = "cli/types.py"
 old = '''
@@ -1428,7 +1428,7 @@ new = '''
 id = "R17"
 promise = "run_cli resolution"
 what = "off-TTY -i does not fall back to LIVE"
-open = "the suite hangs instead of failing"
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
@@ -1442,7 +1442,7 @@ new = '''
 id = "R18"
 promise = "run_cli resolution"
 what = "-i --plain on a TTY takes the alt screen"
-open = "no test notices"
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
@@ -1458,7 +1458,7 @@ new = '''
 id = "R19"
 promise = "run_cli resolution"
 what = "build_fidelity runs but its result is dropped"
-caught_by = ["tests/unit/test_tag_grammar.py::TestRunnerIntegration::test_build_fidelity_runs_after_compilation"]
+caught_by = ["tests/property/test_fidelity_flags.py::test_the_apps_own_hook_has_the_last_word"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
@@ -1470,7 +1470,7 @@ new = '''
 id = "R20"
 promise = "run_cli resolution"
 what = "--max-lines compiled into the chars budget"
-caught_by = ["tests/integration/test_run_cli_dispatch.py::TestCliRunner::test_fidelity_passed_to_renderer"]
+caught_by = ["tests/property/test_fidelity_flags.py::test_flags_compile_to_what_they_say"]
 [[fault.edits]]
 file = "cli/types.py"
 old = '''
@@ -1482,13 +1482,90 @@ new = '''
 id = "R21"
 promise = "run_cli resolution"
 what = "live_delivery=surface ignored for --plain guard (alt screen under --plain)"
-open = "no test notices"
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
             if self.live_delivery == "surface" and ctx.is_tty and ctx.use_ansi:'''
 new = '''
             if self.live_delivery == "surface" and ctx.is_tty:'''
+
+[[fault]]
+id = "R22"
+promise = "run_cli resolution"
+what = "default_mode=INTERACTIVE takes the screen with no keyboard"
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+                    default_mode = OutputMode.LIVE'''
+new = '''
+                    pass'''
+
+[[fault]]
+id = "R23"
+promise = "run_cli resolution"
+what = "--json at a terminal is live"
+caught_by = ["tests/integration/test_mode_table.py::test_every_command_line_does_what_the_table_says"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+            is_json or force_plain or fidelity.depth'''
+new = '''
+            force_plain or fidelity.depth'''
+
+[[fault]]
+id = "R24"
+promise = "run_cli endings"
+what = "a renderer that fails under -i ends in a traceback"
+caught_by = ["tests/integration/test_run_delivery.py::test_how_it_ends"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+                fault = exc
+                raise'''
+new = '''
+                raise'''
+
+[[fault]]
+id = "R25"
+promise = "run_cli endings"
+what = "a prompt aborted by a renderer under -i exits 0"
+caught_by = ["tests/integration/test_run_delivery.py::test_how_it_ends"]
+[[fault.edits]]
+file = "cli/stream_surface.py"
+old = '''
+    except PromptAbort:
+        raise  # an aborted question is not an answer
+'''
+new = '''
+'''
+
+[[fault]]
+id = "R26"
+promise = "run_cli endings"
+what = "a prompt aborted in an alt-screen stream leaves asyncio's traceback"
+caught_by = ["tests/integration/test_run_delivery.py::test_how_it_ends"]
+[[fault.edits]]
+file = "cli/stream_surface.py"
+old = '''
+            self._consumer.exception()  # an aborted prompt: read, or asyncio prints it'''
+new = '''
+            pass'''
+
+[[fault]]
+id = "R27"
+promise = "run_cli resolution"
+what = "--json writes a record inside a record as text"
+caught_by = ["tests/property/test_json_export.py::test_records_are_objects_at_any_depth"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+    if is_dataclass(value) and not isinstance(value, type):
+        return'''
+new = '''
+    if False:
+        return'''
 
 [[fault]]
 id = "P1"
@@ -1957,7 +2034,7 @@ new = '''
 id = "X15"
 promise = "private-helper behaviour"
 what = "height exactness not verified at the offer site"
-caught_by = ["tests/integration/test_run_cli_dispatch.py::TestHeightExactness::test_wrong_height_faults_at_the_offer_site"]
+caught_by = ["tests/integration/test_run_delivery.py::test_a_renderer_that_ignores_the_height_it_is_offered_has_failed"]
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
