@@ -4,9 +4,11 @@ import os
 import pytest
 
 from painted import Block, Cell, Style
+from painted.core.compose import join_vertical
 from painted.core.errors import LifecycleError
 from painted.core.writer import ColorDepth
 from painted.inplace import InPlaceRenderer
+from tests.vt import Terminal
 
 
 def _block(rows: list[list[Cell]]) -> Block:
@@ -261,68 +263,72 @@ class _TtyStream(io.StringIO):
 
 
 class TestOversizedFrames:
-    """The declared oversized-frame behavior: clip with evidence
-    (LIVE_DELIVERY_DESIGN §10, RENDER_MODEL §7 Q2b). A live frame taller
-    than the viewport cannot be repainted — its top rows are already in
-    scrollback — so render() keeps the head and marks the cut; the
-    finalize() deposit and non-TTY streams pass through whole."""
+    """A live frame that would reach the last row is clipped with evidence
+    (LIVE_DELIVERY_DESIGN §10). The cursor rests on the row below a frame, so a frame as
+    tall as the terminal scrolls it, and the next redraw starts a row too low."""
 
-    def _tall_block(self, height: int) -> Block:
-        s = Style()
-        return _block([[Cell(str(i % 10), s)] for i in range(height)])
-
-    def test_render_clips_to_viewport_with_evidence(self, monkeypatch):
+    @pytest.fixture(autouse=True)
+    def _five_rows(self, monkeypatch):
         monkeypatch.setattr(
             "shutil.get_terminal_size", lambda fallback=(80, 24): os.terminal_size((80, 5))
         )
+
+    @staticmethod
+    def _frame(height: int, number: int = 0) -> Block:
+        rows = [Block.text(f"row{i} frame{number}", Style()) for i in range(height)]
+        return join_vertical(*rows)
+
+    @staticmethod
+    def _shown(stream: io.StringIO) -> Terminal:
+        terminal = Terminal(80, 5)
+        terminal.feed(stream.getvalue())
+        return terminal
+
+    @pytest.mark.parametrize("height", [5, 9])
+    def test_redrawing_an_oversized_frame_loses_no_row(self, height):
         stream = _TtyStream()
         with InPlaceRenderer(stream) as renderer:
-            renderer.render(self._tall_block(9))
-            assert renderer._height == 5  # 4 content rows + the evidence row
-        out = stream.getvalue()
-        assert "… +5 rows" in out  # 9 authored - 4 kept, named exactly
+            for number in range(4):
+                renderer.render(self._frame(height, number))
+        shown = self._shown(stream)
+        assert shown.screen == [
+            "row0 frame3",
+            "row1 frame3",
+            "row2 frame3",
+            f"… +{height - 3} rows",
+            "",
+        ]
+        assert shown.scrollback == []
 
-    def test_fitting_frame_is_untouched(self, monkeypatch):
-        monkeypatch.setattr(
-            "shutil.get_terminal_size", lambda fallback=(80, 24): os.terminal_size((80, 5))
-        )
+    def test_fitting_frame_is_untouched(self):
         stream = _TtyStream()
         with InPlaceRenderer(stream) as renderer:
-            renderer.render(self._tall_block(5))
-            assert renderer._height == 5
-        assert "rows" not in stream.getvalue()  # no false evidence without loss
+            for number in range(4):
+                renderer.render(self._frame(4, number))
+        shown = self._shown(stream)
+        assert shown.screen == [*(f"row{i} frame3" for i in range(4)), ""]
+        assert shown.scrollback == []
 
-    def test_non_tty_stream_is_never_clipped(self, monkeypatch):
-        monkeypatch.setattr(
-            "shutil.get_terminal_size", lambda fallback=(80, 24): os.terminal_size((80, 5))
-        )
+    def test_non_tty_stream_is_never_clipped(self):
         stream = io.StringIO()  # no viewport, nothing to tear
         with InPlaceRenderer(stream) as renderer:
-            renderer.render(self._tall_block(9))
-            assert renderer._height == 9
+            renderer.render(self._frame(9))
+        assert "row8 frame0" in stream.getvalue()
         assert "rows" not in stream.getvalue()
 
-    def test_finalize_deposit_writes_full_height(self, monkeypatch):
-        monkeypatch.setattr(
-            "shutil.get_terminal_size", lambda fallback=(80, 24): os.terminal_size((80, 5))
-        )
+    def test_finalize_deposit_writes_full_height(self):
         stream = _TtyStream()
         with InPlaceRenderer(stream) as renderer:
-            renderer.render(self._tall_block(9))
-            renderer.finalize(self._tall_block(9))
-        out = stream.getvalue()
-        # The deposit is history: all 9 rows land, after the clipped live frame.
-        assert renderer._height == 9
-        assert out.count("… +5 rows") == 1  # only the live frame carried evidence
+            renderer.render(self._frame(9))
+            renderer.finalize(self._frame(9, 1))
+        shown = self._shown(stream)
+        # The deposit is history: all nine rows, and nothing left of the clipped frame.
+        assert [*shown.scrollback, *shown.screen] == [*(f"row{i} frame1" for i in range(9)), ""]
 
-    def test_evidence_marker_degrades_with_ascii_icons(self, monkeypatch):
+    def test_evidence_marker_degrades_with_ascii_icons(self):
         from painted import ASCII_ICONS, use_icons
 
-        monkeypatch.setattr(
-            "shutil.get_terminal_size", lambda fallback=(80, 24): os.terminal_size((80, 3))
-        )
         stream = _TtyStream()
         with use_icons(ASCII_ICONS), InPlaceRenderer(stream) as renderer:
-            renderer.render(self._tall_block(6))
-        out = stream.getvalue()
-        assert f"{ASCII_ICONS.ellipsis} +4 rows" in out
+            renderer.render(self._frame(6))
+        assert self._shown(stream).screen[3] == f"{ASCII_ICONS.ellipsis} +3 rows"

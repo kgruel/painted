@@ -10,10 +10,10 @@ render lands writes on the wrong visual rows (tearing, reprinted frames).
 Sustained animation belongs on the alt screen (Surface), which is immune.
 
 OVERSIZED FRAMES (declared behavior — LIVE_DELIVERY_DESIGN §10, ratified
-0.10): a live frame taller than the viewport cannot be repainted (its top
-rows are already released to scrollback), so on a TTY ``render()`` **clips
-with evidence** — the top rows survive and a dim ``… +N rows`` marker takes
-the last line. ``finalize()``'s deposit writes full height (nothing repaints
+0.10): a live frame as tall as the viewport cannot be repainted (its top row
+is already released to scrollback, because the cursor needs the row below the
+frame), so on a TTY ``render()`` **clips with evidence** — the top rows
+survive and a dim ``… +N rows`` marker takes the frame's last line. ``finalize()``'s deposit writes full height (nothing repaints
 after it; history keeps everything), and a non-TTY stream has no viewport,
 so it is never clipped.
 
@@ -134,25 +134,29 @@ class InPlaceRenderer:
         goes out as one write wrapped in synchronized-update markers, so a
         line-buffered TTY can't expose a partially drawn state.
 
-        A frame taller than the viewport is clipped with evidence (module
-        contract): the top rows survive and a dim ``… +N rows`` marker takes
-        the last line — the alternative is silent tearing on the next redraw.
+        A frame that would reach the viewport's last row is clipped with evidence
+        (module contract): the top rows survive and a dim ``… +N rows`` marker takes
+        its last line — the alternative is silent tearing on the next redraw.
         """
         if not self._active:
             raise LifecycleError("InPlaceRenderer.render() called outside of a context manager")
         self._render_frame(self._fit_viewport(block))
 
     def _fit_viewport(self, block: Block) -> Block:
-        """Clip a frame taller than the viewport, marking the cut."""
-        rows = _viewport_rows(self._stream)
-        if rows is None or block.height <= rows:
+        """Clip a frame that would reach the last row, marking the cut. The cursor rests
+        there, below the frame: a taller one scrolls, and the next redraw starts too low."""
+        viewport = _viewport_rows(self._stream)
+        if viewport is None:
+            return block
+        rows = max(1, viewport - 1)
+        if block.height <= rows:
             return block
         from .core.block import Block as _Block
         from .core.cell import Style
         from .core.compose import join_vertical, vslice
         from .icon_set import current_icons
 
-        kept = max(0, rows - 1)
+        kept = rows - 1
         marker = f"{current_icons().ellipsis} +{block.height - kept} rows"
         evidence = _Block.text(marker, Style(dim=True))
         return join_vertical(vslice(block, 0, kept), evidence, gap=0)
@@ -162,7 +166,7 @@ class InPlaceRenderer:
         written below the old one."""
         block, self._prev, self._height = self._prev, None, 0
         if block is not None:
-            self._render_frame(block, writer.stream)
+            self._render_frame(self._fit_viewport(block), writer.stream)
 
     def _render_frame(self, block: Block, stream: TextIO | None = None) -> None:
         """Write a frame as-is — the shared body behind render/finalize."""

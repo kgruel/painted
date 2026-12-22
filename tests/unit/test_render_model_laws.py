@@ -263,7 +263,7 @@ class TestLaw6EvidencePins:
         stream = _Tty()
         with InPlaceRenderer(stream) as renderer:
             renderer.render(tall)
-        assert "… +5 rows" in stream.getvalue(), "oversized-frame clip left no evidence"
+        assert "… +6 rows" in stream.getvalue(), "oversized-frame clip left no evidence"
 
         fitting = join_vertical(*(Block.text(f"r{i}", Style()) for i in range(3)), gap=0)
         stream = _Tty()

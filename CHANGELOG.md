@@ -72,6 +72,8 @@ breaking changes.
   to wait for ever for a key.
 - **Your app's own SIGWINCH handler keeps working while a `Surface` runs**, and is still
   there afterwards. It used to be removed.
+- **A live region as tall as the terminal no longer tears.** Every redraw lost a row and
+  showed another twice. Such a frame is now clipped one row earlier, with its `… +N rows`.
 - **`-i` without a keyboard prints instead of trapping you.** `echo x | tool -i` took the
   screen and ignored every key.
 - **`tool | head -1` ends quietly with status 141**, not with a traceback.

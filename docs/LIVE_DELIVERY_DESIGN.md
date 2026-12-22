@@ -233,14 +233,17 @@ starts paying. Not on the roadmap.
 
 The render-model audit's tearing finding (RENDER_MODEL §7 Q2b): relative
 cursor addressing cannot repaint rows already released to scrollback, so a
-live frame taller than the viewport tears on the next redraw — and tearing
+live frame that scrolls the viewport tears on the next redraw — and tearing
 *silently* is the one answer the model forbids. The declaration, ratified
 2026-07-11 (Kyle, rode roadmap Milestone 2):
 
 **`InPlaceRenderer` clips with evidence.** On a TTY, `render()` fits each
-frame to the viewport: the top `rows − 1` frame rows survive and a dim
-evidence row — `… +N rows` (ambient icon set, so it degrades to ASCII) —
-takes the last line. The loss is marked, never silent, and a mid-run resize
+frame to `rows − 1` lines, because the cursor rests on the row below the frame:
+a taller frame scrolls the terminal by one, and the next redraw starts a row too
+low. The top `rows − 2` frame rows survive and a dim evidence row — `… +N rows`
+(ambient icon set, so it degrades to ASCII) — takes the frame's last line.
+(Corrected 2026-12-22: this said the frame may fill all `rows`, and the code did
+that, so every clipped frame lost a row and showed another twice.) The loss is marked, never silent, and a mid-run resize
 degrades gracefully instead of tearing or crashing. Law-6 ownership holds:
 the delivery is viewporting natural-height content, so the delivery owns the
 evidence (primitives stay silent by contract).
