@@ -762,7 +762,7 @@ new = '''
 id = "O9"
 promise = "omission evidence"
 what = "budget_fields drops whole fields without counting them"
-caught_by = ["tests/unit/test_budget_fields.py::TestFirstFieldWins::test_first_field_claims_full_budget"]
+caught_by = ["tests/property/test_budget_fields_properties.py::test_what_is_shown_and_what_is_dropped_add_up"]
 [[fault.edits]]
 file = "core/compose.py"
 old = '''
@@ -2807,6 +2807,30 @@ new = '''
 key=lambda v: 0,'''
 
 [[fault]]
+id = "V14"
+promise = "depth adds"
+what = "at the third zoom a definition loses its detail"
+caught_by = ["tests/property/test_documents.py::test_how_each_node_is_laid_out"]
+[[fault.edits]]
+file = "core/doc.py"
+old = '''
+show_detail = eff >= 2'''
+new = '''
+show_detail = eff >= 3'''
+
+[[fault]]
+id = "V15"
+promise = "depth adds"
+what = "a hidden tag is shown"
+caught_by = ["tests/property/test_documents.py::test_a_document_shows_what_was_asked_for_and_links_only_its_links"]
+[[fault.edits]]
+file = "core/doc.py"
+old = '''
+if node.tag is not None and not fidelity.shows(node.tag):'''
+new = '''
+if False:'''
+
+[[fault]]
 id = "V16"
 promise = "values as given"
 what = "bars of negative values grow from the lowest value, not from zero"
@@ -2841,6 +2865,30 @@ old = '''
 node[leaf]["[self]"] = node[leaf].get("[self]", 0) + count'''
 new = '''
 node[leaf]["[self]"] = count'''
+
+[[fault]]
+id = "V19"
+promise = "values as given"
+what = "a threshold excludes its own floor"
+caught_by = ["tests/property/test_vocabulary.py::test_an_ordered_vocabulary_compares_in_the_order_declared"]
+[[fault.edits]]
+file = "vocabulary.py"
+old = '''
+if value >= floor and'''
+new = '''
+if value > floor and'''
+
+[[fault]]
+id = "V20"
+promise = "values as given"
+what = "a theme cannot change a role of the application"
+caught_by = ["tests/property/test_vocabulary.py::test_a_value_has_the_style_of_its_role_and_a_theme_can_change_it"]
+[[fault.edits]]
+file = "vocabulary.py"
+old = '''
+    if role_name in overrides:'''
+new = '''
+    if False:'''
 
 [[fault]]
 id = "V21"
@@ -2891,3 +2939,53 @@ old = '''
 except OverflowError:'''
 new = '''
 except ValueError:'''
+
+[[fault]]
+id = "V25"
+promise = "traceback"
+what = "a secret local is shown"
+caught_by = ["tests/property/test_traceback.py::test_a_secret_is_never_shown_and_other_locals_are_at_the_last_zoom"]
+[[fault.edits]]
+file = "views/_traceback.py"
+old = '''
+if redact is not None and redact(name):'''
+new = '''
+if False:'''
+
+[[fault]]
+id = "V26"
+promise = "traceback"
+what = "the caret counts characters, not columns"
+caught_by = ["tests/property/test_traceback.py::test_the_caret_is_under_the_failing_code"]
+[[fault.edits]]
+file = "views/_traceback.py"
+old = '''
+    offset = display_width(line[:start])'''
+new = '''
+    offset = start'''
+
+[[fault]]
+id = "V27"
+promise = "traceback"
+what = "a suppressed context is shown"
+caught_by = ["tests/property/test_traceback.py::test_every_exception_in_the_chain_is_named_once_per_place"]
+[[fault.edits]]
+file = "views/_traceback.py"
+old = '''
+if exc.__context__ is not None and not exc.__suppress_context__'''
+new = '''
+if exc.__context__ is not None'''
+
+[[fault]]
+id = "V28"
+promise = "traceback"
+what = "folded frames are counted one short"
+caught_by = ["tests/property/test_traceback.py::test_folded_frames_are_counted"]
+[[fault.edits]]
+file = "views/_traceback.py"
+old = '''
+            n = j - i
+'''
+new = '''
+            n = j - i - 1
+'''

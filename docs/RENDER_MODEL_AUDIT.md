@@ -103,10 +103,11 @@ marked-capable but marking is caller-owned.
 geometry-adjacent evidence behavior with test coverage — and it is
 fidelity-driven. No test anywhere asserts a marker on width clipping in the
 primitive/Line/buffer layers; none asserts any height-overflow or scroll
-behavior. *(Closed 0.14: `tests/unit/test_render_model_laws.py::TestLaw6EvidencePins`
-now asserts the marker on every remediated allocation path — viewport rows,
-row/column tails, tree/flame drops, record/border cuts — in both Unicode and
-ASCII, with exact-fit byte comparisons; the ruled silent set is pinned by
+behavior. *(Closed 0.14 by `TestLaw6EvidencePins`, the class the table above names. Its
+cases are properties now: viewport rows and row tails in
+`tests/property/test_windows.py`, table columns in `test_table_cells.py`, tree
+and flame drops in `test_lenses.py` and `test_flame.py`, record cuts in
+`test_records.py`. The ruled silent set is pinned by
 `test_law6_silent_exemptions_are_real_and_shrink_only`.)*
 
 ## Law 7 — host-independence baseline

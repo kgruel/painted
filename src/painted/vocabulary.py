@@ -28,7 +28,7 @@ vocabulary must change output") first lands end-to-end with the gutter
 re-expression (``record_gutter``, `views/record.py`): a rail's glyph and color
 both move with the marked value, and swapping the palette re-tints the rail live
 because color flows through this resolution at render time, not a frozen ``Style``
-(pinned by ``test_record.py``'s honesty-rule-1 test). ``paint(mark=)`` is the
+(pinned by ``test_the_glyph_and_colour_of_each_value``). ``paint(mark=)`` is the
 second consumer.
 
 Delivery mirrors ``use_palette``: ``use_vocabularies`` is both an immediate setter
