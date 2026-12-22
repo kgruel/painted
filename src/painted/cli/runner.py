@@ -364,6 +364,12 @@ class CliRunner(Generic[T]):
                 f"live_delivery must be 'inplace' or 'surface', got {self.live_delivery!r}"
             )
 
+        if self.default_mode is OutputMode.AUTO:
+            raise DeclarationError(
+                "default_mode= is the mode AUTO resolves to at a terminal, so it can't "
+                "be AUTO: pass LIVE (the default), STATIC, or INTERACTIVE"
+            )
+
         # ref_schemes=: the static sequence form validates now, at
         # construction (§7) — frozen into `_ref_schemes_static` so every
         # bracket reads that copy, never the caller-owned sequence again

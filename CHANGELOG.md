@@ -102,6 +102,8 @@ breaking changes.
 - **`--max-chars` and `--max-lines` limit the default renderer's output at every depth.**
   With `budgets=True` and no renderer they parsed and did nothing below `-vv` for most
   data. A nested value over its budget shows as its count, `dict[3]`.
+- **`default_mode=OutputMode.AUTO` raises `DeclarationError`.** At a terminal it ran
+  nothing and exited 0. Leave it out for the usual behavior.
 
 ## [0.15.0] — 2026-09-28
 

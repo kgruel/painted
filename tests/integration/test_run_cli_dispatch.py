@@ -335,6 +335,12 @@ class TestRendererContractConstruction:
         runner = CliRunner(renderer=_renderer, fetch=lambda: "x", tags=[])
         assert runner.renderer is _renderer
 
+    def test_auto_is_not_a_default_mode(self):
+        # default_mode= is what AUTO resolves to at a terminal, so AUTO resolved to
+        # itself, matched no delivery, and exited 0 without fetching.
+        with pytest.raises(DeclarationError, match="default_mode"):
+            run_cli([], renderer=_renderer, fetch=lambda: "x", default_mode=OutputMode.AUTO)
+
     def test_faults_bypass_the_parser(self, monkeypatch):
         """The fault fires before any parser is built (empty argv, no flags)."""
         import painted.cli.runner as runner_mod
