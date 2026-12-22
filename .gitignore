@@ -25,3 +25,5 @@ web/node_modules/
 web/dist/
 web/.astro/
 .serena/
+# Lean build output
+model/.lake/

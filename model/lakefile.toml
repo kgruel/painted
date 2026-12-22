@@ -1,0 +1,9 @@
+name = "model"
+version = "0.1.0"
+defaultTargets = ["Floor", "Laws"]
+
+[[lean_lib]]
+name = "Floor"
+
+[[lean_lib]]
+name = "Laws"
