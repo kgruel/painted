@@ -5,7 +5,8 @@ a real terminal wouldn't. Four rules are stricter than any one real terminal:
 
 - Writing over one half of a wide character leaves the other half unknown (``None``).
   Some terminals blank it and some don't.
-- A character must fit on its row. Terminals differ in when they wrap.
+- A character that doesn't fit on its row leaves nothing on the screen known. A terminal
+  wraps it, over whatever the next row had, and on the last row scrolls everything up.
 - Clearing the rest of a full row leaves its last column unknown. The cursor is still on
   it, so GNU screen, for one, clears it.
 - Colors and links are off when a line or a frame ends, and a link is closed before the
@@ -100,7 +101,8 @@ class Terminal(io.StringIO):
     def put(self, y: int, x: int, new: Row) -> None:
         row, end = self.grid[y], x + len(new)
         if end > self.columns:
-            raise ValueError(f"{new} does not fit in row {y} at column {x}")
+            self.grid = [[None] * self.columns for _ in range(self.rows)]
+            return
         if x > 0 and (cut := row[x]) is not None and cut.char == "":
             row[x - 1] = None
         if end < len(row) and (cut := row[end]) is not None and cut.char == "":
@@ -137,7 +139,7 @@ class Terminal(io.StringIO):
         y, x = self._at
         halves = [char, ""][:width]
         self.put(y, x, [Shown(half, self._look, self._link) for half in halves])
-        self._at = (y, x + width)
+        self._at = (y, x + width) if x + width <= self.columns else None
         self._after_char = True
 
     def _newline(self) -> None:

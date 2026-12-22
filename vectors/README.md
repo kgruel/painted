@@ -57,6 +57,17 @@ becomes one space.
 Text is always one line. Splitting at line breaks comes first and is not covered, so
 no case has a newline.
 
+## What an implementation must never send
+
+**Never send a wide character that starts in the last column of the screen, or half of a
+wide character at all.** A terminal wraps what doesn't fit onto the next row, and on the
+last row it scrolls everything up. Nothing on the screen can be counted on after that, and
+no later diff puts it right.
+
+The model proves that a diff never does this (`diff_fits`), on one condition: no buffer
+holds half of a wide character. So whatever writes into a buffer has to keep that
+condition, for a block that hangs off an edge as much as for one that fits.
+
 ## The kinds
 
 ### `text`
@@ -96,7 +107,10 @@ These check the terminal your runner plays writes on, not your implementation. S
 from `before`, do each of `writes` in order (put `cells` with the first one at `at`),
 and compare with `expect`. `null` is a place whose contents are not known.
 
-The terminal has one rule beyond putting cells where it is told. **When a write
-covers one half of a wide character, the other half becomes unknown.** Real terminals
-differ here. Some blank it and some leave it, so an implementation that needs either
-one is wrong on the other. A later write makes the place known again.
+The terminal is as wide as `before`. It has two rules beyond putting cells where it is
+told, both for where real terminals differ:
+
+- **When a write covers one half of a wide character, the other half becomes unknown.**
+  Some terminals blank it and some leave it, so an implementation that needs either one is
+  wrong on the other. A later write makes the place known again.
+- **When a character doesn't fit on its row, the whole screen becomes unknown.**

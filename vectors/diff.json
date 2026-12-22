@@ -240,5 +240,19 @@
     "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
     "after": [[["x", "link"], ["y", "plain"], ["z", "blue"], [".", "plain"]]],
     "expect": {"touches": [[0, 0], [0, 1], [0, 2]]}
+  },
+  {
+    "name": "the last column of every row",
+    "kind": "diff",
+    "law": "diff_fits",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "after": [
+      [[".", "plain"], ["日", "plain"], ["", "plain"]],
+      [[".", "plain"], [".", "plain"], ["x", "plain"]]
+    ],
+    "expect": {"touches": [[0, 1], [0, 2], [1, 2]]}
   }
 ]

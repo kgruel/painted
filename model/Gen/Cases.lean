@@ -288,28 +288,39 @@ def diffCases : List Made := [
   diffCase "a link appears" ``diff_shows [plain "ab日"] [[("a", "plain"), ("b日", "link")]],
   diffCase "a link goes" ``diff_shows [[("ab", "link")]] [[("a", "link"), ("b", "plain")]],
   diffCase "a link ends beside a change" ``diff_shows [plain "...."]
-    [[("x", "link"), ("y", "plain"), ("z", "blue"), (".", "plain")]]]
+    [[("x", "link"), ("y", "plain"), ("z", "blue"), (".", "plain")]],
+  diffCase "the last column of every row" ``diff_fits [plain "...", plain "..."]
+    [plain ".日", plain "..x"]]
 
 /-! ## The terminal a runner replays writes on -/
 
-def writeCase (name : String) (law : Lean.Name) (before : List Run) (writes : List (Nat × Run)) : Made :=
-  let row := rowOf before
-  let ws : List (Write Style) := writes.flatMap fun (x, run) =>
-    (place false (chars [run])).map fun p => ⟨0, x, p⟩
-  let after := run (screen [row]) ws
+def writeCase (name : String) (law : Lean.Name) (before : List (List Run))
+    (writes : List (Nat × Nat × Run)) : Made := do
+  let old ← bufferOf before
+  let columns := (old.headD []).length
+  let ws : List (Write Style) := writes.flatMap fun (y, x, run) =>
+    (place false (chars [run])).map fun p => ⟨y, x, p⟩
+  let after := run columns (screen old) ws
   settled "terminal" name law
-    [("before", bufferJ [row]), ("writes", .arr (ws.map fun w =>
+    [("before", bufferJ old), ("writes", .arr (ws.map fun w =>
       .obj [("at", placeJ w.y w.x), ("cells", rowJ w.what.cells)]))]
-    fun _ => .arr [.arr ((List.range row.length).map fun x => unknownJ (after 0 x))]
+    fun _ => .arr ((List.range old.length).map fun y =>
+      .arr ((List.range columns).map fun x => unknownJ (after y x)))
 
 def terminalCases : List Made := [
-  writeCase "a letter over a letter" ``writeRow_beside (plain "abc") [(1, "x", "bold")],
-  writeCase "a wide character over letters" ``writeRow_shows (plain "abcd") [(1, "日", "plain")],
-  writeCase "over the left half" ``writeRow_whole (plain "日a") [(0, "x", "plain")],
-  writeCase "over the right half" ``writeRow_whole (plain "a日") [(2, "x", "plain")],
-  writeCase "a wide character over two halves" ``writeRow_whole (plain "日本") [(1, "語", "plain")],
-  writeCase "a later write makes a column known again" ``writeRow_shows (plain "日")
-    [(0, "x", "plain"), (1, "y", "plain")]]
+  writeCase "a letter over a letter" ``writeRow_beside [plain "abc"] [(0, 1, "x", "bold")],
+  writeCase "a wide character over letters" ``writeRow_shows [plain "abcd"] [(0, 1, "日", "plain")],
+  writeCase "over the left half" ``writeRow_whole [plain "日a"] [(0, 0, "x", "plain")],
+  writeCase "over the right half" ``writeRow_whole [plain "a日"] [(0, 2, "x", "plain")],
+  writeCase "a wide character over two halves" ``writeRow_whole [plain "日本"] [(0, 1, "語", "plain")],
+  writeCase "a later write makes a column known again" ``writeRow_shows [plain "日"]
+    [(0, 0, "x", "plain"), (0, 1, "y", "plain")],
+  writeCase "other rows stay as they were" ``write_other_rows [plain "ab", plain "cd"]
+    [(1, 0, "x", "plain")],
+  writeCase "a wide character that ends in the last column" ``writeRow_shows [plain "abc", plain "def"]
+    [(0, 1, "日", "plain")],
+  writeCase "a wide character that starts in the last column" ``write_off_edge
+    [plain "abc", plain "def"] [(0, 2, "日", "plain")]]
 
 /-! ## What is not settled -/
 
