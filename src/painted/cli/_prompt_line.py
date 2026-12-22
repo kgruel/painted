@@ -68,8 +68,8 @@ def _read_line(stdin: TextIO, stderr: TextIO) -> str:
     reads as ``""``. Both EOF and a ``KeyboardInterrupt`` raised out of the
     blocking read (a real terminal delivers it here on Ctrl-C) take the
     *same* abort path: a restoring newline to stderr, then a ``PromptAbort``
-    (a ``KeyboardInterrupt`` subclass) propagates — never an answer, never a
-    silent fall-through to the default. ``PromptAbort`` is what the runner's
+    (a ``KeyboardInterrupt`` subclass; the session converts a bare one) propagates
+    — never an answer, never a silent fall-through to the default. It is what the runner's
     live paths re-raise past their graceful-stop handlers so a prompt abort
     exits like a static-mode abort, not as success (§7).
     """
@@ -78,7 +78,7 @@ def _read_line(stdin: TextIO, stderr: TextIO) -> str:
     except KeyboardInterrupt:
         stderr.write("\n")
         stderr.flush()
-        raise PromptAbort
+        raise
     if raw == "":
         stderr.write("\n")
         stderr.flush()

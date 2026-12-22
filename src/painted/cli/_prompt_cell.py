@@ -94,20 +94,13 @@ def resolve_cell(
 def _next_key(read: Callable[[], str | None]) -> str:
     """Block for the next key; a ``None`` (EOF) or an abort key raises.
 
-    EOF and Ctrl-D are the same abort path as Ctrl-C (which raises at the read
-    on its own): never an answer, never a silent fall-through to the default
+    EOF and Ctrl-D are the same abort path as Ctrl-C (which raises on its own, and
+    which the session turns into the same signal): never an answer, never a silent fall-through to the default
     (§7). ``PromptAbort`` (a ``KeyboardInterrupt`` subclass) is the shared abort
     signal the loops let propagate to ``resolve_cell``'s restore-then-raise
     handler — and, past there, out of the runner's graceful-stop catches (§7).
     """
-    try:
-        key = read()
-    except KeyboardInterrupt:
-        # A real Ctrl-C in cbreak (ISIG stays on) raises SIGINT→KeyboardInterrupt
-        # inside the blocking read itself — normalize it to PromptAbort so every
-        # CELL abort route (this, EOF's None, and the Ctrl-D/Ctrl-C bytes below)
-        # carries the one signal the runner re-raises past graceful-stop.
-        raise PromptAbort from None
+    key = read()
     if key is None or key in _ABORT_KEYS:
         raise PromptAbort
     return key

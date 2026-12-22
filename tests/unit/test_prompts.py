@@ -1482,18 +1482,6 @@ def test_cell_abort_raises_prompt_abort_specifically() -> None:
         _cell(Confirm("go", "Go?"), ["\x04"])  # Ctrl-D byte
 
 
-def test_cell_read_raising_keyboard_interrupt_normalizes_to_prompt_abort() -> None:
-    # A real terminal raises SIGINT→KeyboardInterrupt inside the blocking read;
-    # _next_key normalizes it so the runner can tell a prompt abort apart.
-    def boom() -> str:
-        raise KeyboardInterrupt
-
-    with pytest.raises(PromptAbort):
-        resolve_cell(
-            Confirm("go", "Go?"), stdin=io.StringIO(), stderr=io.StringIO(), key_source=boom
-        )
-
-
 def test_run_cli_live_prompt_abort_propagates_not_exit_zero(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
