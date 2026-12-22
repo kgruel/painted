@@ -455,23 +455,31 @@ class CliRunner(Generic[T]):
         is_json = fmt == Format.JSON
         force_plain = fmt == Format.PLAIN
 
-        # Plain text and minimal depth imply static mode. Checked on the
+        # JSON, plain text and minimal depth imply static mode. Checked on the
         # compiled fidelity, not the -q flag, so a depth alias to 0 behaves
         # like -q (<= because a build_fidelity hook can hand back any int).
-        if mode == OutputMode.AUTO and (force_plain or fidelity.depth <= int(Zoom.MINIMAL)):
+        if mode == OutputMode.AUTO and (
+            is_json or force_plain or fidelity.depth <= int(Zoom.MINIMAL)
+        ):
             mode = OutputMode.STATIC
 
-        if mode == OutputMode.INTERACTIVE and mode not in (self.handlers or {}):
+        default_mode = self.default_mode
+        if OutputMode.INTERACTIVE in (mode, default_mode) and (
+            OutputMode.INTERACTIVE not in (self.handlers or {})
+        ):
             from ..keyboard import cbreak_supported
 
             if not cbreak_supported():  # no key could scroll it or quit
-                mode = OutputMode.LIVE
+                if mode == OutputMode.INTERACTIVE:
+                    mode = OutputMode.LIVE
+                if default_mode == OutputMode.INTERACTIVE:
+                    default_mode = OutputMode.LIVE
 
         ctx = detect_context(
             fidelity,
             mode,
             force_plain=force_plain,
-            default_mode=self.default_mode,
+            default_mode=default_mode,
             args=args_view,
             prompts=self.prompts,
             parked=parked,
@@ -998,6 +1006,15 @@ class CliRunner(Generic[T]):
                 # The in-place writer serializes under the delivery's one NO_COLOR
                 # snapshot (§9.1) — the same value the capability bracket used.
                 with InPlaceRenderer(no_color=self._delivery_no_color) as renderer:
+                    last: Block | None = None
+                    schemes: tuple[RefScheme, ...] | None = None
+
+                    def deposit() -> None:
+                        """Leave the last frame whole: one taller than the terminal was
+                        cut to be repainted (LIVE_DELIVERY_DESIGN §10)."""
+                        with self._ref_scope(schemes):
+                            renderer.finalize(last)
+
                     try:
                         async for state in self._stream_iter(ctx):
                             if meter is not None:
@@ -1042,6 +1059,7 @@ class CliRunner(Generic[T]):
                                 if meter is not None:
                                     block = meter.dress(block)
                                 renderer.render(block)
+                                last = block
                             if meter is not None:
                                 meter.stop()
                     except PromptAbort:
@@ -1050,7 +1068,7 @@ class CliRunner(Generic[T]):
                         renderer.finalize()
                         raise
                     except (KeyboardInterrupt, asyncio.CancelledError):
-                        renderer.finalize()
+                        deposit()
                         return 0
                     except PromptContractError:
                         renderer.finalize()
@@ -1059,8 +1077,7 @@ class CliRunner(Generic[T]):
                         renderer.render(self._fetch_error_block(ctx, exc))
                         renderer.finalize()
                         return 1
-                    # Keep final output visible
-                    renderer.finalize()
+                    deposit()
                     return 0
 
             try:
@@ -1244,9 +1261,9 @@ class CliRunner(Generic[T]):
         over it, the same shape the alt-screen stream path hands ``StreamSurface``,
         so the renderer itself stays pure and signature-identical.
 
-        Fetch and ref-scheme resolution route errors the same way the one-shot
-        paths do (fetch fault → exit 1, resolution fault → exit 2, a prompt
-        refusal / abort through the single seam). ``ref_schemes=`` installs once
+        Errors route the same way the one-shot paths do (fetch fault → exit 1,
+        resolution or renderer fault → exit 2, a prompt refusal / abort through
+        the single seam). ``ref_schemes=`` installs once
         around the whole session — a single fetched state has one scheme set, so
         there is no per-frame resolution the way a stream needs (§7).
         """
@@ -1267,13 +1284,19 @@ class CliRunner(Generic[T]):
             return 2
 
         binding = self._binding
+        fault: Exception | None = None
 
         def render_frame(width: int, height: int | None) -> Block:
             # The offer site: `_render` reads the binding (§3 matrix), applies the
             # width-offer rule, and — on the offered arm — verifies §5 exactness.
             # The omitted arm passes height=None (an undeclared binding never even
             # sees the keyword). Width is the frame's current geometry each call.
-            return self._render(ctx, state, self._offered_width(ctx, width), height=height)
+            nonlocal fault
+            try:
+                return self._render(ctx, state, self._offered_width(ctx, width), height=height)
+            except Exception as exc:
+                fault = exc
+                raise
 
         # A fresh identity per session: "the same document" across resizes (so a
         # resize never resets scroll), a new one only for a new run (§6 fallback 5).
@@ -1281,17 +1304,23 @@ class CliRunner(Generic[T]):
 
         from .stream_surface import run_host_surface
 
-        with self._ref_scope(schemes):
-            return run_host_surface(
-                render=render_frame,
-                accepts_height=binding.accepts_height,
-                content_id=content_id,
-                inputs=ctx.fidelity,
-                no_color=self._delivery_no_color,
-                # The inward seam (§7). On the offered arm HostSurface builds no
-                # viewport controller, so a declared sink there simply never fires.
-                on_host_event=self.on_host_event,
-            )
+        try:
+            with self._ref_scope(schemes):
+                return run_host_surface(
+                    render=render_frame,
+                    accepts_height=binding.accepts_height,
+                    content_id=content_id,
+                    inputs=ctx.fidelity,
+                    no_color=self._delivery_no_color,
+                    # The inward seam (§7). On the offered arm HostSurface builds no
+                    # viewport controller, so a declared sink there simply never fires.
+                    on_host_event=self.on_host_event,
+                )
+        except Exception as exc:
+            if exc is not fault:  # the sink's own fault stays loud (§7)
+                raise
+            self._emit_error(ctx, self._render_error_block(ctx, exc), exc)
+            return 2
 
     def _emit_error(self, ctx: CliContext, block: Block, exc: Exception) -> None:
         """Render a fetch/render error to stderr — errors never ride stdout.
@@ -1338,7 +1367,12 @@ class CliRunner(Generic[T]):
         """
         from ..core.writer import print_block
 
-        print_block(self._fetch_error_block(ctx, exc), sys.stderr, use_ansi=ctx.stderr_use_ansi)
+        print_block(
+            self._fetch_error_block(ctx, exc),
+            sys.stderr,
+            use_ansi=ctx.stderr_use_ansi,
+            no_color=ctx._session.no_color,
+        )
         return 1
 
     @staticmethod

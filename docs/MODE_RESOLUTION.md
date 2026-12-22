@@ -86,7 +86,7 @@ supported**: `-i` mounts *any* renderer binding into an alt-screen `HostSurface`
 on a usable TTY (falling back to LIVE off a TTY), so it is never a no-op and
 `run_cli` offers it unconditionally. It needs a keyboard as well: when stdin is not a
 terminal, as in `echo x | tool -i`, no key could scroll or quit, so the framework's `-i`
-resolves to LIVE. A custom `handlers[INTERACTIVE]` still runs. `--live` still follows the honesty rule —
+resolves to LIVE, as does `default_mode=OutputMode.INTERACTIVE`. A custom `handlers[INTERACTIVE]` still runs. `--live` still follows the honesty rule —
 it exists only when `fetch_stream` is declared.
 
 **ANSI stays context-derived, never mode-granted.** Requesting `-i` does not

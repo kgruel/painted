@@ -4,8 +4,8 @@
 The §7 questions are settled — (a) accepted into §4, the rest deferred or
 declined as recommended. The grammar, both behavior breaks (budgets opt-in,
 `Depth` removal), the docs-CLI migration, and the teaching reform are built;
-`tests/unit/test_tag_grammar.py` pins the compilation laws and the §6
-acceptance tables. Known residue beyond §6's list: siftd's `-b`/`-F` *short*
+`tests/property/test_fidelity_flags.py` pins the compilation laws and
+`tests/integration/test_declarations.py` what is refused. Known residue beyond §6's list: siftd's `-b`/`-F` *short*
 spellings — `depth_aliases` generates long flags only (open call). This
 document is the design of record. Companion to
 `docs/LIVE_DELIVERY_DESIGN.md` — that document gave the *delivery* axis its

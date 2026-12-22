@@ -208,6 +208,8 @@ class StreamSurface(Surface, Generic[T]):
             self._consumer.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await self._consumer
+        elif self._consumer is not None and not self._consumer.cancelled():
+            self._consumer.exception()  # an aborted prompt: read, or asyncio prints it
         aclose = getattr(self._agen, "aclose", None)
         if aclose is not None:
             with contextlib.suppress(Exception):
@@ -439,6 +441,8 @@ def run_host_surface(
     """
     import asyncio
 
+    from .prompts import PromptAbort
+
     surface = HostSurface(
         render=render,
         accepts_height=accepts_height,
@@ -451,6 +455,8 @@ def run_host_surface(
     )
     try:
         asyncio.run(surface.run())
+    except PromptAbort:
+        raise  # an aborted question is not an answer
     except KeyboardInterrupt:
         pass  # Ctrl-C is a clean interactive exit, like the live paths
     return 0

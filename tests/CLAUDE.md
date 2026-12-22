@@ -146,6 +146,11 @@ silently drift from the renderer (`./dev panels` regenerates them). Docs checks 
 assembled fragment bodies match source (`./dev docs` updates) and that consumer-guide
 README↔CLAUDE symlinks are present.
 
+**One command, in process** (`tests/cli_run.py`). `run(argv, stdin=, stdout=, stderr=,
+typed=, **declared)` runs `run_cli` (or any `main=`) with each stream a pipe or a terminal
+and returns the exit code and each stream's bytes. It fails if the terminal isn't given
+back. State a CLI promise through it, not through a private name.
+
 **Cross-tier helpers** (`tests/helpers.py`). `static_ctx()` builds a deterministic
 `CliContext`; `block_to_text()` / `row_text()` extract characters; `serialize`-adjacent
 comparisons like `assert_blocks_equal()` check cell-for-cell; `capture_content_blocks()`

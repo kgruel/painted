@@ -32,11 +32,18 @@ ragged-row bug raises ValueError inside the op instead.
 
 from __future__ import annotations
 
+from collections import namedtuple
+from dataclasses import dataclass
+
+from hypothesis import settings
 from hypothesis import strategies as st
 
 from painted import Block, Style, Wrap
 from painted.core._text_width import char_width
 from painted.core.cell import Cell
+
+# For a property whose every example runs a command, which takes about 2 ms.
+fewer_examples = settings(max_examples=settings.default.max_examples // 3)
 
 # ASCII + width-1 non-ASCII + wide CJK + wide emoji + combining marks + jamo + ZWJ.
 _ASCII = "ab Z9.#"
@@ -120,3 +127,37 @@ def has_orphan_wide(row: tuple[Cell, ...]) -> bool:
             if i + 1 >= len(row) or row[i + 1].char != " ":
                 return True
     return False
+
+
+@dataclass
+class Row:
+    """A record a caller declared."""
+
+    left: object
+    right: object
+
+
+Pair = namedtuple("Pair", "left right")
+
+
+@st.composite
+def nested_data(draw: st.DrawFn, *, numbers: bool = False, flat_lists: bool = False) -> object:
+    """Dicts, lists, tuples and records of values found nowhere else in the data: words
+    such as ``w7w``, or ``numbers``. With ``flat_lists``, a list holds only values."""
+    count = 100
+
+    def value(depth: int) -> object:
+        nonlocal count
+        kind = draw(st.sampled_from(["leaf", "leaf", "dict", "list", "tuple", "row", "pair"]))
+        if kind == "leaf" or depth == 0:
+            count += 1
+            return count if numbers else f"w{count}w"
+        if kind in ("list", "tuple"):
+            items = [value(0 if flat_lists else depth - 1) for _ in range(draw(st.integers(1, 4)))]
+            return items if kind == "list" else tuple(items)
+        if kind == "dict":
+            keys = [value(0) for _ in range(draw(st.integers(1, 3)))]
+            return {key: value(depth - 1) for key in keys}
+        return (Row if kind == "row" else Pair)(value(depth - 1), value(depth - 1))
+
+    return value(3)

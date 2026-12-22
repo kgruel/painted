@@ -138,6 +138,18 @@ breaking changes.
 - **A live view as wide as the terminal keeps its last column.** Each row erased to the
   end of the line after its last character. Some terminals, GNU screen among them, still
   have the cursor on that character, so a full-width border lost its right side.
+- **A prompt keeps the colours it began with.** Its question, record line and refusal read
+  `NO_COLOR` again while the command ran, so an app that changed it recoloured them.
+- **`²` typed at a one-line choice is asked again.** It ended the command with a
+  `ValueError`.
+- **`default_mode=OutputMode.INTERACTIVE` without a keyboard prints instead of trapping
+  you**, as `-i` does. `tool < /dev/null` took the screen and never ended.
+- **A renderer that fails under `-i` exits 2 with its message**, as everywhere else, not
+  with a traceback. A prompt it asks and you abort no longer exits 0.
+- **Aborting a prompt in a full-screen stream prints no asyncio traceback.**
+- **A live region taller than the terminal is left whole when it ends.** Its last frame
+  stayed cut, with `… +N rows`, though nothing would redraw it.
+- **`ctx.mode` is `STATIC` under `--json` at a terminal**, as documented. It said `LIVE`.
 
 ## [0.15.0] — 2026-09-28
 

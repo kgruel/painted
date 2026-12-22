@@ -53,6 +53,7 @@ def resolve_cell(
     stdin: TextIO,
     stderr: TextIO,
     key_source: Callable[[], str | None] | None = None,
+    no_color: bool | None = None,
 ) -> Any:
     """Render ``prompt`` at the CELL rung on stderr and return its answer.
 
@@ -62,7 +63,7 @@ def resolve_cell(
     ``InPlaceRenderer`` bound explicitly to ``stderr`` (never the module's
     import-time stdout default — prompt UI draws on stderr, §8).
     """
-    with InPlaceRenderer(stream=stderr) as renderer:
+    with InPlaceRenderer(stream=stderr, no_color=no_color) as renderer:
         try:
             if key_source is not None:
                 return _run(prompt, renderer, key_source)
