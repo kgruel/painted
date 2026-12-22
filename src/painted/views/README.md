@@ -15,7 +15,7 @@ from painted.views import shape_lens, table_lens, tree_lens, chart_lens, flame_l
 - **`tree_lens`** — hierarchical data, containers of any kind expanding into child nodes (list, tuple and set items are numbered from 0); a node the zoom leaves closed shows its child count. A node slot is an offer of height 1: `node_renderer` must return exactly one row (a taller Block raises `ContractError`, never a silent crop). For multi-line node detail, nest it as child nodes.
 - **`chart_lens`** — numeric data: count and range at zoom 0, a sparkline at 1, both plus the labels at 2, one labeled bar per value at 3. Bars are drawn from zero, negative values to its left; values print without a unit, so put one in the label.
 - **`flame_lens`** — proportional visualization (flame graph style).
-- **`sparkline`** / **`sparkline_with_range`** — inline mini-charts from numeric sequences.
+- **`sparkline`** / **`sparkline_with_range`** — inline mini-charts from numeric sequences. NaN and infinity show as `?`, here and in `chart_lens`.
 - **`cost_meter`** — one-row gauge of observed per-frame costs against a time budget; returns `None` when there are no observations, so static output stays undressed.
 - **`callout`** — severity-tagged message line (`callout(subject, *, severity, detail, hint, box, width)`); `severity` is a `Severity` enum driving glyph + color, with optional muted detail / `↳ hint` lines and an optional box (width-exact, border included).
 - **`render_traceback`** — an exception as a record tree: `render_traceback(exc, zoom, width, *, suppress=(), redact=default_redact) → Block`. Accepts a live `BaseException` (captured internally) or a pre-captured `TracebackException`. Frames are records on a continuous gutter rail (the rail encodes ONE dimension — frame origin: app vs suppressed/library); cause/context chains and `ExceptionGroup`s are the tree. The zoom ladder is additive: MINIMAL (type + message + innermost frame) → SUMMARY (frame stack, chains summarized, suppressed folded) → DETAILED (source ±1 with a display-column-correct caret, chains fully rendered) → FULL (source ±3, redacted + budgeted locals, groups expanded). `suppress` folds frames whose module path matches a substring; `redact` masks sensitive local names at FULL. This is the renderer `painted.install()` and `PaintedHandler` deliver — see the API guide's Diagnostics section and `docs/DIAGNOSTICS_DESIGN.md`.
@@ -35,7 +35,7 @@ from painted.views import DataExplorerState, data_explorer
 ```
 
 - **`spinner(state) → Block`** — animated spinner. Frames: `DOTS`, `LINE`, `BRAILLE`.
-- **`progress_bar(state) → Block`** — horizontal progress bar.
+- **`progress_bar(state) → Block`** — horizontal progress bar. `ProgressState` holds its value to 0.0–1.0; NaN draws a bar of `?`.
 - **`list_view(state, items, render_item) → Block`** — scrollable list with selection.
 - **`table(state, columns, rows, visible_height) → Block`** — scrollable table with headers and selection. For a *static* table, reach for `table_lens` instead.
 - **`text_input(state) → Block`** — single-line input with cursor.

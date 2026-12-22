@@ -82,6 +82,10 @@ breaking changes.
 - **Accents typed as separate marks are kept.** `e` followed by a combining acute, as
   macOS writes filenames, rendered as a bare `e`, and Korean text in that form lost its
   vowels. A mark with no composed form is still dropped.
+- **One missing metric no longer takes down a live view.** NaN and infinity raised in
+  `chart_lens`, `sparkline` and `cost_meter`; they now show as a gap and leave the scale
+  to the other values, as does a dict entry that is not a number, which used to be left
+  out. `ProgressState` holds any value to 0.0–1.0 instead of overrunning the bar.
 
 ## [0.15.0] — 2026-09-28
 

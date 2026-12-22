@@ -57,10 +57,10 @@ class TestSparklineText:
         result = sparkline_text(values, 5, chars=BLOCK_CHARS, sampling="uniform")
         assert len(result) == 5
 
-    def test_clamp_true(self):
+    def test_values_outside_the_range(self):
         # Values outside [lo, hi] are clamped.
         result = sparkline_text(
-            [-10, 50, 200], 3, chars=BLOCK_CHARS, sampling="tail", lo=0.0, hi=100.0, clamp=True
+            [-10, 50, 200], 3, chars=BLOCK_CHARS, sampling="tail", lo=0.0, hi=100.0
         )
         assert len(result) == 3
 
@@ -120,29 +120,23 @@ class TestSample:
 
 class TestMapToChars:
     def test_empty_values(self):
-        assert _map_to_chars([], BLOCK_CHARS, lo=0, hi=100, clamp=False) == ""
+        assert _map_to_chars([], BLOCK_CHARS, lo=0, hi=100) == ""
 
     def test_empty_chars(self):
-        assert _map_to_chars([1, 2, 3], [], lo=0, hi=100, clamp=False) == ""
+        assert _map_to_chars([1, 2, 3], [], lo=0, hi=100) == ""
 
     def test_single_value(self):
-        result = _map_to_chars([50], BLOCK_CHARS, lo=0, hi=100, clamp=False)
+        result = _map_to_chars([50], BLOCK_CHARS, lo=0, hi=100)
         assert len(result) == 1
         assert result in BLOCK_CHARS
 
     def test_equal_lo_hi(self):
         # When lo == hi, span becomes 1.0 (avoids div-by-zero).
-        result = _map_to_chars([5, 5, 5], BLOCK_CHARS, lo=5, hi=5, clamp=False)
+        result = _map_to_chars([5, 5, 5], BLOCK_CHARS, lo=5, hi=5)
         assert len(result) == 3
 
-    def test_clamp_constrains_values(self):
-        result = _map_to_chars([-100, 200], BLOCK_CHARS, lo=0, hi=100, clamp=True)
+    def test_values_outside_the_range_use_the_end_chars(self):
+        result = _map_to_chars([-100, 200], BLOCK_CHARS, lo=0, hi=100)
         assert len(result) == 2
-        # -100 clamped to 0 => lowest char, 200 clamped to 100 => highest char.
         assert result[0] == BLOCK_CHARS[0]
         assert result[1] == BLOCK_CHARS[-1]
-
-    def test_no_clamp_allows_overflow(self):
-        # Without clamp, values outside range may map to edge chars via idx clamping.
-        result = _map_to_chars([-100, 200], BLOCK_CHARS, lo=0, hi=100, clamp=False)
-        assert len(result) == 2

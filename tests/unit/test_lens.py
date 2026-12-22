@@ -1,5 +1,7 @@
 """Tests for lens functions (shape, tree, chart, flame)."""
 
+from math import inf, nan
+
 import pytest
 
 from painted.core.fidelity import Fidelity
@@ -544,6 +546,19 @@ class TestChartLensBars:
         assert "░" not in bars["a"][0]
         assert bars["b"][0].startswith("░") and bars["b"][0].endswith("█")
 
+    def test_non_finite_value_is_a_gap(self):
+        text = block_to_text(chart_lens({"a": 5, "b": nan, "c": inf, "d": 10}, 3, 31))
+        assert [row.split() for row in text.splitlines()] == [
+            ["a", "█" * 12 + "░" * 11, "5"],
+            ["b", "nan"],
+            ["c", "inf"],
+            ["d", "█" * 23, "10"],
+        ]
+
+    def test_non_number_in_a_dict_is_a_gap_not_an_omission(self):
+        text = block_to_text(chart_lens({"cpu": 50, "mem": None}, 3, 30))
+        assert text.splitlines()[1].split() == ["mem", "nan"]
+
     def test_long_values_are_not_cut(self):
         assert _bars({"bytes": 123456, "delta": -0.00012345}, 40)["bytes"][1] == "1.235e+05"
         assert _bars({"bytes": 123456, "delta": -0.00012345}, 40)["delta"][1] == "-0.0001234"
@@ -580,6 +595,22 @@ class TestChartLensSparkline:
         dip = [1000 - v for v in spike]
         assert block_to_text(chart_lens(spike, zoom, 20)).count("█") == 1
         assert block_to_text(chart_lens(dip, zoom, 20)).count("▁") == 1
+
+
+class TestChartLensNonFinite:
+    @pytest.mark.parametrize("missing", [nan, inf, -inf])
+    def test_stats_and_sparkline_count_and_mark_it(self, missing):
+        rows = block_to_text(chart_lens([1, missing, 9], 2, 40)).splitlines()
+        assert [r.rstrip() for r in rows] == ["[3 values, 1–9, 1 not finite]", "▁?█"]
+
+    def test_nothing_finite(self):
+        rows = block_to_text(chart_lens([nan, inf], 2, 40)).splitlines()
+        assert [r.rstrip() for r in rows] == ["[2 values, none finite]", "??"]
+        assert block_to_text(chart_lens({"a": nan}, 3, 30)).split() == ["a", "nan"]
+
+    def test_gap_survives_sampling(self):
+        data = [1.0] * 50 + [nan] + [1.0] * 49
+        assert block_to_text(chart_lens(data, 1, 20)).count("?") == 1
 
 
 class TestChartLensWidth:

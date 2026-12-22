@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from math import inf, nan
 
 from hypothesis import example, given
 from hypothesis import strategies as st
@@ -43,13 +44,15 @@ def _stripped_rows(block: Block) -> list[str]:
 
 _numbers = st.one_of(
     st.integers(min_value=-1000, max_value=1000),
-    st.floats(min_value=-1e6, max_value=1e6, allow_nan=False, allow_infinity=False),
+    st.floats(min_value=-1e6, max_value=1e6),
 )
+_any_numbers = _numbers | st.floats() | st.sampled_from([nan, inf, -inf])
 
 _chart_data = st.one_of(
-    st.lists(_numbers, max_size=8),
-    st.dictionaries(text_st(max_size=8), _numbers, max_size=6),
-    _numbers,
+    st.lists(_any_numbers, max_size=8),
+    st.lists(_any_numbers, min_size=81, max_size=90),
+    st.dictionaries(text_st(max_size=8), _any_numbers, max_size=6),
+    _any_numbers,
 )
 
 _tree_data = st.recursive(
@@ -97,7 +100,7 @@ _flame_data = st.one_of(
 
 _shape_data = st.one_of(
     st.recursive(
-        st.one_of(st.none(), st.booleans(), text_st(max_size=8), st.integers(), _numbers),
+        st.one_of(st.none(), st.booleans(), text_st(max_size=8), st.integers(), _any_numbers),
         lambda children: st.one_of(
             st.lists(children, max_size=5),
             st.dictionaries(text_st(max_size=6), children, max_size=5),

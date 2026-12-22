@@ -238,7 +238,7 @@ Lenses are plain functions `(data, zoom, width) -> Block`. These data-arrangemen
 - **table_lens** — Static aligned columns from an ordered `Sequence` of dicts, dataclass instances or NamedTuples. Zoom `<=0` shows counts; positive zoom shows all declared columns. Ordinary int/float columns right-align; bool and Enum values do not. Refuses unsupported rows and LF/CR in cells or headers; other C0/C1 controls become spaces. `columns=` overrides positionally with matching cardinality, even for empty input. See the [views guide](../src/painted/views/README.md) and [consumer contract](PAINT_DESIGN.md#explicit-table-arrangement--consumer-contract-amendment-2026-09-26). Use `table()` for scrolling or selection.
 - **shape_lens** — Auto-dispatches by data shape. Numeric sequences → chart_lens. Hierarchical dicts → tree_lens. Everything else uses built-in shape rendering (zoom 0: type/count, zoom 1: summary, zoom 2: full).
 - **tree_lens** — Hierarchical data with branch characters. Dicts, dataclasses, lists, tuples and sets expand into child nodes, as do `(label, children)` tuples and objects with `.children`; a node the zoom leaves closed shows its child count.
-- **chart_lens** — Numeric data. Zoom 0: count and range. Zoom 1: sparkline. Zoom 2: both, plus the labels of a dict. Zoom 3: one labeled bar per value, drawn from zero (negative values extend left of it). Values print without a unit; put one in the label.
+- **chart_lens** — Numeric data. Zoom 0: count and range. Zoom 1: sparkline. Zoom 2: both, plus the labels of a dict. Zoom 3: one labeled bar per value, drawn from zero (negative values extend left of it). Values print without a unit; put one in the label. NaN and infinity show as a gap.
 - **flame_lens** — Proportional width visualization. Nested dicts → flame graph rows.
 
 ```python
@@ -289,7 +289,7 @@ never mutated in place. Rendering is a pure function of that state —
 | Import | State | Purpose |
 |--------|-------|---------|
 | `spinner, SpinnerState` | `SpinnerState(frame)` | Animated spinner |
-| `progress_bar, ProgressState` | `ProgressState(value, total)` | Horizontal progress bar |
+| `progress_bar, ProgressState` | `ProgressState(value)`, held to 0.0–1.0 | Horizontal progress bar |
 | `list_view, ListState` | `ListState(cursor, viewport)` — `.selected` property | Scrollable list with selection |
 | `table, TableState, Column` | `TableState(cursor, viewport)` — `.selected_row` property | Scrollable table with headers |
 | `text_input, TextInputState` | `TextInputState(text, cursor, scroll_offset)` | Single-line input with cursor |

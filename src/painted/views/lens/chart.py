@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from math import isfinite, nan
 from typing import TYPE_CHECKING, Any
 
-from ..._sparkline_core import sparkline_text
+from ..._sparkline_core import fraction, sparkline_text
 from ...core._text_width import display_width, truncate_ellipsis, truncate
 from ...core.block import Block
 from ...core.cell import Style
@@ -51,6 +52,10 @@ def chart_lens(
     the highest; with more values than columns, each column shows the value in its
     stretch furthest from the mean, so a lone spike survives. Values print without a
     unit; put one in the label.
+
+    A NaN, an infinity, or an entry that is not a number has no height: it shows as
+    "?" in a sparkline and as an empty stretch beside ``nan`` or ``inf`` among bars,
+    and the stats count it.
 
     Args:
         data: Numeric data in supported format.
@@ -98,18 +103,14 @@ def _chart_extract(data: Any) -> tuple[list[float], list[str] | None]:
         labels = []
         values = []
         for k, v in data.items():
-            if isinstance(v, (int, float)):
-                labels.append(str(k))
-                values.append(float(v))
-        return values, labels if labels else None
+            labels.append(str(k))
+            values.append(float(v) if isinstance(v, (int, float)) else nan)
+        return (values, labels) if _any_number(data.values()) else ([], None)
 
     # List/tuple of numbers
     if isinstance(data, (list, tuple)):
-        values = []
-        for item in data:
-            if isinstance(item, (int, float)):
-                values.append(float(item))
-        return values, None
+        values = [float(item) if isinstance(item, (int, float)) else nan for item in data]
+        return (values if _any_number(data) else []), None
 
     # Single number
     if isinstance(data, (int, float)):
@@ -118,16 +119,21 @@ def _chart_extract(data: Any) -> tuple[list[float], list[str] | None]:
     return [], None
 
 
+def _any_number(items: Iterable[Any]) -> bool:
+    return any(isinstance(item, (int, float)) for item in items)
+
+
 def _chart_stats(values: list[float], width: int) -> Block:
     """Render summary statistics."""
     n = len(values)
-    lo = min(values)
-    hi = max(values)
-
-    if lo == hi:
-        text = f"[{n} values, all {lo:.4g}]"
+    finite = [v for v in values if isfinite(v)]
+    if not finite:
+        text = f"[{n} values, none finite]"
     else:
-        text = f"[{n} values, {lo:.4g}\u2013{hi:.4g}]"
+        lo, hi = min(finite), max(finite)
+        spread = f"all {lo:.4g}" if lo == hi else f"{lo:.4g}\u2013{hi:.4g}"
+        rest = f", {n - len(finite)} not finite" if len(finite) < n else ""
+        text = f"[{n} values, {spread}{rest}]"
 
     return Block.text(_truncate_ellipsis(text, width), Style(), width=width)
 
@@ -180,10 +186,9 @@ def _chart_bars_themed(
             rows.append(Block.text(_truncate_ellipsis(text, width), Style(), width=width))
         return join_vertical(*rows)
 
-    lo = min(0.0, *values)
-    hi = max(0.0, *values)
-    span = hi - lo or 1.0
-    zero = round(-lo / span * bar_width)
+    scale = [0.0, *(val for val in values if isfinite(val))]
+    lo, hi = min(scale), max(scale)
+    zero = round(fraction(0.0, lo, hi) * bar_width)
 
     rows = []
     for lbl, val, val_text in zip(labels, values, texts):
@@ -192,9 +197,12 @@ def _chart_bars_themed(
         pad_needed = label_col - display_width(truncated)
         lbl_text = truncated + " " * max(0, pad_needed)
 
-        end = round((val - lo) / span * bar_width)
-        left, right = min(zero, end), max(zero, end)
-        bar = bar_empty * left + bar_filled * (right - left) + bar_empty * (bar_width - right)
+        if isfinite(val):
+            end = round(fraction(val, lo, hi) * bar_width)
+            left, right = min(zero, end), max(zero, end)
+            bar = bar_empty * left + bar_filled * (right - left) + bar_empty * (bar_width - right)
+        else:
+            bar = " " * bar_width
 
         row_text = lbl_text + bar + val_text.rjust(value_col)
         # Block.text truncates width-aware to `width`; a codepoint slice here

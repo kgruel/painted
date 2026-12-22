@@ -20,6 +20,7 @@ from painted.views import AUTO, Column, Fill, Overflow, ProgressState, current_i
 from painted.views.components._table import resolve_column_widths
 
 _ratio = st.floats(min_value=0.0, max_value=1.0, allow_nan=False, allow_infinity=False)
+_any_value = st.one_of(_ratio, st.floats(allow_nan=False))
 _width = st.integers(min_value=1, max_value=120)
 
 
@@ -37,15 +38,16 @@ def _fill_counts(value: float, width: int) -> tuple[int, int, int]:
     return filled, empty, block.width
 
 
-@given(value=_ratio, width=_width)
+@given(value=_any_value, width=_width)
 def test_progress_bar_tiles_width_exactly(value: float, width: int) -> None:
     filled, empty, block_width = _fill_counts(value, width)
     assert block_width == width  # honors width
     assert filled + empty == width  # filled+empty tile the budget, no gap/overflow
-    assert filled == round(value * width)  # filled tracks the value proportionally
+    # filled tracks the value proportionally, stopping at either end
+    assert filled == round(max(0.0, min(1.0, value)) * width)
 
 
-@given(width=_width, a=_ratio, b=_ratio)
+@given(width=_width, a=_any_value, b=_any_value)
 def test_progress_bar_fill_is_monotonic_in_value(width: int, a: float, b: float) -> None:
     lo, hi = (a, b) if a <= b else (b, a)
     filled_lo, _, _ = _fill_counts(lo, width)

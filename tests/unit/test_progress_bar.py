@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+from math import inf, nan
+
+import pytest
+
 from painted.views.components.progress import ProgressState, progress_bar
 from painted.core.cell import Style
 from painted.icon_set import (
@@ -23,6 +28,20 @@ def test_progress_bar_default_no_args():
     block = progress_bar(state, width=10)
     assert block.width == 10
     assert block.height == 1
+
+
+@pytest.mark.parametrize(
+    ("value", "bar"),
+    [(2.0, "####"), (-1.0, "----"), (inf, "####"), (-inf, "----"), (nan, "????")],
+)
+def test_value_outside_the_range_still_renders(value, bar):
+    for state in (
+        ProgressState(value),
+        replace(ProgressState(), value=value),
+        ProgressState().set(value),
+    ):
+        row = progress_bar(state, 4, icons=ASCII_ICONS).row(0)
+        assert "".join(cell.char for cell in row) == bar
 
 
 def test_progress_bar_explicit_palette():
