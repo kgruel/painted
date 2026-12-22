@@ -1818,7 +1818,7 @@ new = '''
 id = "X6"
 promise = "omission evidence"
 what = "flame remainder reserves one cell instead of its merged share"
-caught_by = ["tests/unit/test_flame_lens.py::TestFlameMergedRemainder::test_layout_footprint_is_the_merged_share"]
+caught_by = ["tests/property/test_flame.py::test_every_cost_is_a_segment_under_its_parent_or_counted_in_the_tail"]
 [[fault.edits]]
 file = "views/lens/flame.py"
 old = '''
@@ -1830,7 +1830,7 @@ new = '''
 id = "X7"
 promise = "omission evidence"
 what = "flame remainder counts dropped zero segments"
-caught_by = ["tests/unit/test_flame_lens.py::TestFlameMergedRemainder::test_layout_zero_segments_owe_no_remainder"]
+caught_by = ["tests/property/test_flame.py::test_every_cost_is_a_segment_under_its_parent_or_counted_in_the_tail"]
 [[fault.edits]]
 file = "views/lens/flame.py"
 old = '''
@@ -1842,7 +1842,7 @@ if cells[j] <= 0]'''
 id = "X8"
 promise = "omission evidence"
 what = "flame remainder count off by one"
-caught_by = ["tests/unit/test_flame_lens.py::TestFlameMergedRemainder::test_layout_footprint_is_the_merged_share"]
+caught_by = ["tests/property/test_flame.py::test_every_cost_is_a_segment_under_its_parent_or_counted_in_the_tail"]
 [[fault.edits]]
 file = "views/lens/flame.py"
 old = '''
@@ -1866,7 +1866,7 @@ new = '''
 id = "X10"
 promise = "private-helper behaviour"
 what = "sparkline tail sampling takes the head"
-caught_by = ["tests/unit/test_sparkline_core.py::TestSample::test_tail_takes_last_n"]
+caught_by = ["tests/property/test_gauges.py::test_a_sparkline_shows_the_last_values_at_their_height"]
 [[fault.edits]]
 file = "_sparkline_core.py"
 old = '''
@@ -1878,7 +1878,7 @@ new = '''
 id = "X11"
 promise = "private-helper behaviour"
 what = "sparkline uniform sampling skips the scale step"
-caught_by = ["tests/property/test_lens_width.py::test_chart_lens_honors_width"]
+caught_by = ["tests/property/test_gauges.py::test_a_sparkline_shows_the_last_values_at_their_height"]
 [[fault.edits]]
 file = "_sparkline_core.py"
 old = '''
@@ -2733,3 +2733,99 @@ old = '''
 new = '''
         direction = icons.scroll_up
 '''
+
+[[fault]]
+id = "V8"
+promise = "omission evidence"
+what = "a tree counts one node too many as hidden"
+caught_by = ["tests/property/test_lenses.py::test_a_tree_counts_the_nodes_its_width_has_no_room_for"]
+[[fault.edits]]
+file = "views/lens/tree.py"
+old = '''
+label=f"{count} {noun} hidden"'''
+new = '''
+label=f"{count + 1} {noun} hidden"'''
+
+[[fault]]
+id = "V9"
+promise = "omission evidence"
+what = "an object in a list is cut to ten characters silently"
+caught_by = ["tests/property/test_lenses.py::test_a_value_in_its_containers_row_is_short_but_still_itself"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+return truncate_ellipsis(" ".join(text_of(item).splitlines()), 10)'''
+new = '''
+return text_of(item)[:10]'''
+
+[[fault]]
+id = "V10"
+promise = "omission evidence"
+what = "a list past the item limit counts one too few"
+caught_by = ["tests/property/test_lenses.py::test_items_past_the_limit_are_counted"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+    truncated = len(lst) - max_items if len(lst) > max_items else 0'''
+new = '''
+    truncated = len(lst) - max_items - 1 if len(lst) > max_items else 0'''
+
+[[fault]]
+id = "V13"
+promise = "omission evidence"
+what = "a long series is sampled by position, so a spike is lost"
+caught_by = ["tests/property/test_gauges.py::test_one_odd_value_survives_however_long_the_series"]
+[[fault.edits]]
+file = "_sparkline_core.py"
+old = '''
+key=lambda v: abs(v - mean) if isfinite(v) else inf,'''
+new = '''
+key=lambda v: 0,'''
+
+[[fault]]
+id = "V16"
+promise = "values as given"
+what = "bars of negative values grow from the lowest value, not from zero"
+caught_by = ["tests/property/test_gauges.py::test_a_bar_is_as_long_as_its_value_on_one_scale_from_zero"]
+[[fault.edits]]
+file = "views/lens/chart.py"
+old = '''
+zero = round(fraction(0.0, lo, hi) * bar_width)'''
+new = '''
+zero = 0'''
+
+[[fault]]
+id = "V17"
+promise = "values as given"
+what = "the meter judges the first sample, not the last"
+caught_by = ["tests/property/test_gauges.py::test_the_meter_keeps_its_width_and_judges_the_last_sample"]
+[[fault.edits]]
+file = "views/components/_meter.py"
+old = '''
+cost = samples_ms[-1]'''
+new = '''
+cost = samples_ms[0]'''
+
+[[fault]]
+id = "V18"
+promise = "values as given"
+what = "a collapsed stack that ends in a caller replaces its cost"
+caught_by = ["tests/property/test_profile.py::test_every_sample_is_counted_in_each_of_its_callers"]
+[[fault.edits]]
+file = "views/_profile.py"
+old = '''
+node[leaf]["[self]"] = node[leaf].get("[self]", 0) + count'''
+new = '''
+node[leaf]["[self]"] = count'''
+
+[[fault]]
+id = "V23"
+promise = "hostile values"
+what = "a list that holds itself is followed to the depth limit"
+caught_by = ["tests/property/test_lenses.py::test_a_deep_or_cyclic_value_ends_in_a_mark"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+        return _muted_marker(_CYCLE_MARKER, width)'''
+new = '''
+        pass'''

@@ -144,6 +144,12 @@ breaking changes.
   that grew past the frame could sit behind the evidence row; long keys and numbers were
   cut without an ellipsis; a line break in a value added rows; an empty explorer ignored
   its height.
+- **A value whose `__str__` raises, or an integer too long to print, no longer stops a
+  lens, a record or `data_explorer`.** It shows as `<unrepresentable>`; a chart shows an
+  integer too large for a float as a gap.
+- **An object inside a list is marked when cut to its ten characters**, and an enum there
+  keeps its name instead of showing its number.
+- **`flame_lens(height=1)` is one row and `height=0` none.** They were two and one.
 
 ## [0.15.0] — 2026-09-28
 

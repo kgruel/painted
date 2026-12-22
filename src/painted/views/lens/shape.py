@@ -8,7 +8,14 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any
 
 from ...core._text_width import display_width, truncate, truncate_ellipsis
-from ._records import child_count, child_items, counted_items, format_value, is_namedtuple
+from ._records import (
+    child_count,
+    child_items,
+    counted_items,
+    format_value,
+    is_namedtuple,
+    text_of,
+)
 
 if TYPE_CHECKING:
     from ...core.fidelity import Fidelity
@@ -225,7 +232,7 @@ def _shape_lens(
         return _render_set(content, zoom, width, fidelity)
 
     # Fallback: treat as string representation
-    return _render_scalar(str(content), zoom, width, fidelity)
+    return _render_scalar(text_of(content), zoom, width, fidelity)
 
 
 def _render_enum(value: Enum, width: int | None) -> Block:
@@ -301,7 +308,7 @@ def _render_dict(
             text = "{}"
         else:
             shown, more = _within_lines(d.items(), fidelity)
-            pairs = ", ".join(f"{k}: {_inline(v, fidelity)}" for k, v in shown) + more
+            pairs = ", ".join(f"{text_of(k)}: {_inline(v, fidelity)}" for k, v in shown) + more
             if width is not None and display_width(pairs) > width:
                 pairs = truncate_ellipsis(pairs, width) if width > 1 else truncate(pairs, width)
             text = pairs
@@ -314,7 +321,7 @@ def _render_dict(
     if len(d) == 1:
         ((key, value),) = d.items()
         key_style = Style(bold=True)
-        key_text = f"{key}:"
+        key_text = f"{text_of(key)}:"
         # Natural sizing: the key column is its own content plus the single gap
         # column; the value renders natural (None). An int budget splits in half.
         key_col_width = (
@@ -347,12 +354,12 @@ def _render_dict(
 
     # Calculate key column width (max key length + 2 for ": "). Natural sizing
     # keeps the whole key column (no half-budget cap) and renders values natural.
-    max_key_len = max((display_width(str(k)) for k, _ in items), default=0)
+    max_key_len = max((display_width(text_of(k)) for k, _ in items), default=0)
     key_col_width = max_key_len + 2 if width is None else min(max_key_len + 2, width // 2)
     val_col_width = None if width is None else max(1, width - key_col_width)
 
     for key, value in items:
-        key_text = str(key) + ":"
+        key_text = text_of(key) + ":"
         if display_width(key_text) > key_col_width:
             key_text = (
                 truncate_ellipsis(key_text, key_col_width)
@@ -495,7 +502,7 @@ def _render_set(
     if not s:
         return Block.text("{}", style, width=width)
 
-    tags = [f"[{_inline(item, fidelity)}]" for item in sorted(s, key=str)]
+    tags = [f"[{_inline(item, fidelity)}]" for item in sorted(s, key=text_of)]
     shown, more = _within_lines(tags, fidelity)
     text = " ".join(shown) + more
     if width is not None and display_width(text) > width:
@@ -536,22 +543,18 @@ def _inline(value: Any, fidelity: Fidelity | None) -> str:
     if isinstance(value, str) and not isinstance(value, Enum):
         return _cut(value, fidelity)
     if fidelity is None or _fits(value, fidelity):
-        return str(value)
+        return format_value(value)
     return f"{type(value).__name__}[{child_count(value)}]"
 
 
 def _summarize_item(item: Any, fidelity: Fidelity | None) -> str:
     """Create a short summary string for a list item."""
-    if item is None:
-        return "None"
-    if isinstance(item, bool):
-        return str(item)
+    if item is None or isinstance(item, (Enum, int, float)):
+        return format_value(item)
     if isinstance(item, str):
         if fidelity is not None and fidelity.has_char_limit:
             return _cut(item, fidelity)
         return truncate_ellipsis(item, 10)
-    if isinstance(item, (int, float)):
-        return str(item)
     if isinstance(item, dict):
         return f"dict[{len(item)}]"
     if isinstance(item, list):
@@ -562,4 +565,4 @@ def _summarize_item(item: Any, fidelity: Fidelity | None) -> str:
         return f"tuple[{len(item)}]"
     if isinstance(item, (set, frozenset)):
         return f"set[{len(item)}]"
-    return str(item)[:10]
+    return truncate_ellipsis(" ".join(text_of(item).splitlines()), 10)

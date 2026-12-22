@@ -26,6 +26,14 @@ def is_namedtuple(x: Any) -> bool:
     return isinstance(x, tuple) and hasattr(x, "_fields") and hasattr(x, "_asdict")
 
 
+def text_of(value: Any) -> str:
+    """``str(value)``, also when the value's own ``__str__`` raises."""
+    try:
+        return str(value)
+    except Exception:
+        return "<unrepresentable>"
+
+
 def format_value(value: Any) -> str:
     """Format a scalar for display — the shared leaf spelling.
 
@@ -35,14 +43,8 @@ def format_value(value: Any) -> str:
     """
     if isinstance(value, Enum):
         name = value.name
-        return f"{type(value).__name__}.{name}" if name is not None else str(value)
-    if value is None:
-        return "None"
-    if isinstance(value, bool):
-        return str(value)
-    if isinstance(value, str):
-        return value
-    return str(value)
+        return f"{type(value).__name__}.{name}" if name is not None else text_of(value)
+    return text_of(value)
 
 
 def counted_items(items: Sequence[str], sep: str, width: int) -> str | None:
@@ -87,9 +89,9 @@ def child_items(value: Any) -> list[tuple[str, Any]]:
     """
     declared = record_fields(value)
     if declared is not None:
-        return [(str(key), child) for key, child in declared.items()]
+        return [(text_of(key), child) for key, child in declared.items()]
     if isinstance(value, (set, frozenset)):
-        value = sorted(value, key=str)
+        value = sorted(value, key=text_of)
     elif not isinstance(value, (list, tuple)):
         return []
     return [(str(i), child) for i, child in enumerate(value)]
