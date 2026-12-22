@@ -1034,15 +1034,15 @@ def test_formal_models_are_in_sync_with_the_code_they_describe():
     """A model check passes about the *model*. If the modelled code changed and
     nobody re-read the model against it, that pass describes code that no longer
     exists — so the change itself fails the gate until it is re-confirmed."""
-    from tools.verification_sync import covered_hash, load_manifest, manifests
+    from tools.spec_sync import covered_hash, load_manifest, manifests
 
     root = Path(__file__).resolve().parents[2]
     found = manifests(root)
-    assert found, "no verification/*/sync.json — the ratchet has nothing to hold"
+    assert found, "no specs/*.sync.json — the ratchet has nothing to hold"
     for path in found:
         manifest = load_manifest(path)
         assert covered_hash(root, manifest) == manifest["sha256"], (
-            f"{manifest['file']} changed in code that {path.parent.relative_to(root)} models. "
-            "Update the model to describe the new code, run `./dev verify`, then "
-            "`./dev verify --sync` (see .claude/skills/verify-host-adapter/SKILL.md)."
+            f"{manifest['file']} changed in code that {path.relative_to(root)} covers. "
+            "Update the model to describe the new code, then run "
+            "`./dev spec --sync` (see .claude/skills/verify-host-adapter/SKILL.md)."
         )

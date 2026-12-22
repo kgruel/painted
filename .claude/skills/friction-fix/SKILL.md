@@ -90,7 +90,7 @@ exception). Commit as work goes green; **push only on Kyle's explicit ask**.
 ## 4. Green
 
 ```bash
-./dev check     # the full 10-tier gate; must pass before any commit
+./dev check     # the full 11-tier gate; must pass before any commit
 ```
 
 No lanes to choose — the staircase is the whole gate. Pyright noise in the

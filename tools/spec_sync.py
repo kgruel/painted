@@ -2,9 +2,9 @@
 
 A model checker proves things about a model. The model is tied to the code only
 by a hand-kept table, so a pass can outlive the code it described. This closes
-that gap cheaply: each model keeps a ``sync.json`` naming the symbols it covers
-and a hash of their ASTs. Tier 0 of ``./dev check`` recomputes the hash (no Java,
-no imports of the code) and fails when they differ, pointing at ``./dev verify``.
+that gap cheaply: each ``specs/NAME.spock`` has a ``NAME.sync.json`` naming the symbols
+it covers and a hash of their ASTs. Tier 0 of ``./dev check`` recomputes the hash without
+importing the code and fails when they differ. ``./dev spec --sync`` records a new one.
 
 The hash is over the AST with docstrings removed, so comments, docstrings and
 formatting never trip it; any change to what the code does, does.
@@ -17,11 +17,11 @@ import hashlib
 import json
 from pathlib import Path
 
-__all__ = ["covered_hash", "load_manifest", "manifests"]
+__all__ = ["covered_hash", "load_manifest", "manifests", "record"]
 
 
 def manifests(repo_root: Path) -> list[Path]:
-    return sorted((repo_root / "verification").glob("*/sync.json"))
+    return sorted((repo_root / "specs").glob("*.sync.json"))
 
 
 def load_manifest(path: Path) -> dict:
@@ -67,3 +67,16 @@ def covered_hash(repo_root: Path, manifest: dict) -> str:
         digest.update(dotted.encode())
         digest.update(ast.dump(node).encode())
     return digest.hexdigest()
+
+
+def record(repo_root: Path) -> None:
+    """Record every model as describing the code as it is now."""
+    for path in manifests(repo_root):
+        manifest = load_manifest(path)
+        manifest["sha256"] = covered_hash(repo_root, manifest)
+        path.write_text(json.dumps(manifest, indent=2) + "\n")
+        print(f"synced {path.relative_to(repo_root)}")
+
+
+if __name__ == "__main__":
+    record(Path(__file__).resolve().parents[1])

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DESC: Fast-fail gate: arch → lint → smoke → unit → property → appearance → integration → cohesion → outputgen → docs
+# DESC: Fast-fail gate: arch → lint → smoke → unit → property → appearance → integration → cohesion → outputgen → docs → specs
 # Usage: ./dev check [-v]
 #
 # Tiered staircase, ordered by cost × blast-radius — cheapest / most fundamental
@@ -22,6 +22,8 @@
 #   8. Docs       fragment bodies not drifted (docgen --update is current) + consumer-guide
 #                 README<->CLAUDE.md symlinks present. Scoped to docs-system managed
 #                 surfaces (the legacy guide/slide selectors are repaired in a later pass).
+#   9. Specs      the protocol models in specs/, checked by Spock; says so and moves on
+#                 when Spock isn't installed
 # Budget (coverage, perf, mutation) is intentionally NOT here — run `./dev cov`.
 # Coverage is informational and not gated (no --cov-fail-under floor today).
 source "$(dirname "$0")/lib/dev.sh"
@@ -45,6 +47,9 @@ main() {
     done
 
     cd "$PROJECT_ROOT"
+
+    local have_spock=0 no_spock="skipped, spock not installed (cargo install --locked spock-cli)"
+    if command -v spock > /dev/null 2>&1; then have_spock=1; fi
 
     if [ $verbose -eq 1 ]; then
         echo -e "${BOLD}=== Architecture ===${NC}"
@@ -77,6 +82,9 @@ main() {
         echo ""
         echo -e "${BOLD}=== Docs ===${NC}"
         bash "$PROJECT_ROOT/scripts/docs.sh" --check
+        echo ""
+        echo -e "${BOLD}=== Specs ===${NC}"
+        if [ $have_spock -eq 1 ]; then bash "$PROJECT_ROOT/scripts/spec.sh"; else echo "$no_spock"; fi
     else
         step "Arch"
         run_uv pytest "${ARCH_ARGS[@]}" -q --tb=line > /dev/null 2>&1 && ok || { fail; run_uv pytest "${ARCH_ARGS[@]}" -v --tb=short; exit 1; }
@@ -107,6 +115,13 @@ main() {
 
         step "Docs"
         bash "$PROJECT_ROOT/scripts/docs.sh" --check > /dev/null 2>&1 && ok || { fail; bash "$PROJECT_ROOT/scripts/docs.sh" --check; exit 1; }
+
+        step "Specs"
+        if [ $have_spock -eq 1 ]; then
+            bash "$PROJECT_ROOT/scripts/spec.sh" > /dev/null 2>&1 && ok || { fail; bash "$PROJECT_ROOT/scripts/spec.sh"; exit 1; }
+        else
+            echo "$no_spock"
+        fi
     fi
 
     echo -e "\n${GREEN}All checks passed${NC}"

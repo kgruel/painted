@@ -22,12 +22,12 @@ Below painted in the monorepo: `libs/atoms/` defines Facts and Specs; `libs/engi
 **Trigger**: I need to make a change to painted.
 
 ```bash
-./dev check              # 10-tier gate: arch → lint → smoke → unit → property → appearance → integration → cohesion → outputgen → docs
+./dev check              # 11-tier gate: arch → lint → smoke → unit → property → appearance → integration → cohesion → outputgen → docs → specs
 ./dev docs [--link|--check]  # assemble fragment bodies into surfaces; manage README↔CLAUDE.md symlinks
 ./dev panels [out-dir]   # regenerate the docs site's real-output panels (default: web/src/generated/panels)
 ./dev test [-v]          # pytest wrapper, passthrough args
 ./dev lint               # ty check + ruff format check
-./dev verify [--sync]    # TLC model check of verification/ (needs Java, ~1 min; not gated — tier 0 holds the drift ratchet)
+./dev spec [--sync]      # Spock model check of specs/ (~10 s, then cached; the gate skips it without spock, tier 0 holds the drift ratchet)
 ./dev cov [--html]       # coverage report (not gated — informational; ~88% today)
 ./dev fmt                # auto-format (ruff)
 ```

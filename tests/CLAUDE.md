@@ -1,6 +1,6 @@
 # tests/ — the gate, tier by tier
 
-`./dev check` is a ten-tier staircase, ordered by cost × blast-radius: the cheapest,
+`./dev check` is an eleven-tier staircase, ordered by cost × blast-radius: the cheapest,
 most fundamental failures abort first, so you never read noise from a downstream tier
 while the foundation is broken. This doc owns **what each tier is *for*, what shape a
 test in it takes, and where a new test belongs.** The gate *ordering* and the one-line
@@ -25,9 +25,9 @@ uv run pytest tests/appearance --update-appearance   # regenerate appearance sna
 ```
 
 Each tier is a plain pytest run over one directory (`tests/smoke/`, `tests/unit/`,
-`tests/property/`, `tests/appearance/`, `tests/integration/`), plus three non-pytest
-tiers: arch (one unit file, run first and alone), lint (`ty` + `ruff`), outputgen and
-docs (`tools.outputgen --check`, `scripts/docs.sh --check`). See `scripts/check.sh` for
+`tests/property/`, `tests/appearance/`, `tests/integration/`), plus the
+non-pytest tiers: arch (one unit file, run first and alone), lint (`ty` + `ruff`), outputgen and
+docs (`tools.outputgen --check`, `scripts/docs.sh --check`), specs (`scripts/spec.sh`). See `scripts/check.sh` for
 the exact invocations.
 
 **Don't reach for yet**: which tier a new test goes in, the snapshot/law mechanisms.
@@ -53,6 +53,7 @@ styled output). Same subject, three tiers, because three shapes.
 | 6 | **Cohesion** | (whole `tests/` in one process) | cross-test leaks (sys.modules / lazy-facade / ContextVar) that are green per-tier but red together | re-runs tiers 1–5 in **one** interpreter |
 | 7 | **Outputgen** | (`tools.outputgen --check`) | the docs site's committed panels drifting from a fresh render | demo → HTML → markdown, compared to committed |
 | 8 | **Docs** | (`scripts/docs.sh --check`) | fragment bodies drifted from source, missing README↔CLAUDE symlinks | docgen currency + symlink presence |
+| 9 | **Specs** | `specs/*.spock` (`./dev spec`) | an order of calls that breaks a protocol | a Spock model, plus a `bug_` model per guard that must fail; skipped without `spock` |
 
 Note the **arch tier only parses** — it can't catch an import-time cycle, so smoke
 exists one rung up to actually *import* everything (from a cold cache, so an
