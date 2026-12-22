@@ -8,11 +8,11 @@ resolution-markers = [
 
 [[package]]
 name = "archpin"
-version = "0.1.0"
+version = "0.2.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/a9/66/aaa962c108b8c86d526b81ad02029cdd483e84ce76247324e09d2bbc6e00/archpin-0.1.0.tar.gz", hash = "sha256:fd01d0a377943055f6b0151a9f7f078e13ad598cc26f1e1d0ce10077c5f6fded", size = 69681, upload-time = "2026-12-10T01:34:37.856Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3d/53/2ea710594ac1418c672900e4a6ff6b712382e0a96e610b781b841b844446/archpin-0.2.0.tar.gz", hash = "sha256:7a843de7d14f1bf2f0c8663e111e3ca133c9e666d69dbca721445c91cd71c81c", size = 96311, upload-time = "2026-12-22T05:16:11.705Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6e/4d/d42b7b981e019e06a900ad3f456b1f7a861e74c10d18452aeb7b630890e3/archpin-0.1.0-py3-none-any.whl", hash = "sha256:af7373bd13ae74e8aab03d2dde5b68673d6320fcf87ad5229b6c904fed0bb683", size = 20219, upload-time = "2026-12-10T01:34:36.602Z" },
+    { url = "https://files.pythonhosted.org/packages/ce/cc/643c3f80b62c4d5784e94b1c265d8bc21097621492b96d1c2cd107489833/archpin-0.2.0-py3-none-any.whl", hash = "sha256:d02280a8243ede0d2de7f64a9f3074016f87722d192a14b7e0314a4dcb23915a", size = 17708, upload-time = "2026-12-22T05:16:10.716Z" },
 ]
 
 [[package]]
@@ -182,7 +182,7 @@ requires-dist = [{ name = "wcwidth", specifier = ">=0.2" }]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "archpin", marker = "python_full_version >= '3.12'", specifier = ">=0.1.0,<0.2" },
+    { name = "archpin", marker = "python_full_version >= '3.12'", specifier = ">=0.2.0,<0.3" },
     { name = "hypothesis", specifier = ">=6.0" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-asyncio", specifier = ">=0.23" },

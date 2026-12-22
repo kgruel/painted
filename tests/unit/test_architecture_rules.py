@@ -104,7 +104,7 @@ def layer_order(tree: Tree) -> Report:
         groups=_LAYERS,
         may_import=_MAY_IMPORT,
         kinds=ALL,
-        unresolved=_COMPUTED_IMPORTS,
+        allow_computed=_COMPUTED_IMPORTS,
     )
 
 
@@ -130,7 +130,7 @@ def runtime_deps(tree: Tree) -> Report:
         rule="wcwidth is the only third-party runtime import",
         within=["painted.*"],
         only=["painted", "wcwidth"],
-        unresolved=_COMPUTED_IMPORTS,
+        allow_computed=_COMPUTED_IMPORTS,
         fix="defer a type-only import under TYPE_CHECKING, or vet the dependency",
     )
 
