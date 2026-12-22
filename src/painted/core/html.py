@@ -63,20 +63,6 @@ def _style_to_css(style: Style) -> str:
     return "; ".join(parts)
 
 
-def _refs_row(block: Block, row_idx: int) -> tuple[str | None, ...] | None:
-    """The ref annotations for one row, or None when the row carries no refs.
-
-    Mirrors ``Block.cell_ref``: a per-cell grid takes precedence; absent it, a
-    uniform whole-block ref applies to every cell; absent both, the row is
-    ref-less and the anchor state machine never fires.
-    """
-    if block._refs is not None:
-        return block._refs[row_idx]
-    if block.ref is not None:
-        return (block.ref,) * block.width
-    return None
-
-
 def render_html(block: Block) -> str:
     """Render a Block into HTML.
 
@@ -112,7 +98,7 @@ def render_html(block: Block) -> str:
         # to no URI leaves it None, so a later return to a linked ref reopens.
         # An anchor never crosses a row boundary.
         open_ref: str | None = None
-        refs_row = _refs_row(block, row_idx)
+        refs_row = block.ref_row(row_idx)
 
         for x, cell in enumerate(block.row(row_idx)):
             ref = refs_row[x] if refs_row is not None else None

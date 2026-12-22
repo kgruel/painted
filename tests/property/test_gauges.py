@@ -25,6 +25,7 @@ from painted.views import (
 )
 from tests.helpers import row_text
 from tests.helpers import visible_lines as rows
+from tests.helpers import visible_lines as lines
 
 numbers = (
     st.integers(-1000, 1000) | st.floats() | st.sampled_from([nan, inf, -inf, 1.7e308, -1.7e308])
@@ -75,6 +76,20 @@ def test_a_sparkline_of_nothing_is_blank(draw) -> None:
     assert row_text(draw([], 3, empty_char="."), 0) == "..."
     assert (draw([1], 0).width, draw([1], 0).height) == (0, 1)
     assert row_text(draw([1], 3, icons=IconSet(sparkline=())), 0) == "───"
+
+
+def test_a_gap_does_not_hide_the_lowest_value() -> None:
+    assert lines(chart_lens([10, 0, 10, 10, 10, None, None, None], 1, 2)) == ["▁?"]
+
+
+@pytest.mark.parametrize("fill, empty", [("日", "░"), ("█", "日"), ("日", "語")])
+def test_a_wide_bar_never_cuts_the_number_after_it(fill: str, empty: str) -> None:
+    for width in range(1, 30):
+        rows = lines(
+            chart_lens([1234, 617], 3, width, icons=IconSet(bar_fill=fill, bar_empty=empty))
+        )
+        plain = lines(chart_lens([1234, 617], 3, width))
+        assert [row.split()[-1] for row in rows] == [row.split()[-1] for row in plain], width
 
 
 def test_a_flat_series_is_drawn_low() -> None:

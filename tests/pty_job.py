@@ -27,7 +27,7 @@ from pathlib import Path
 _LIMIT = 30  # seconds before a wait is a failure; no test passes by waiting
 
 # Private modes, and which way each is in a terminal nobody has changed.
-_MODES = {"25": "h", "1002": "l", "1003": "l", "1006": "l", "1049": "l", "2026": "l"}
+_MODES = {"7": "h", "25": "h", "1002": "l", "1003": "l", "1006": "l", "1049": "l", "2026": "l"}
 _MODE_CHANGE = re.compile(r"\x1b\[\?(\d+)([hl])")
 
 

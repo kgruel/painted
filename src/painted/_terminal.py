@@ -73,8 +73,15 @@ class Hold:
         if self._made:
             with contextlib.suppress(Exception):
                 _end_cut_frame(self._writer)
-            self._undo(self._writer)
+            try:
+                self._undo(self._writer)
+            except Exception:
+                self._let_go()  # the terminal is gone, so trying again won't help
+                raise
             self._made = False
+        self._let_go()
+
+    def _let_go(self) -> None:
         _held.remove(self)
         if not _held:
             _unwatch()
@@ -99,7 +106,7 @@ class Hold:
 def _end_cut_frame(writer: Writer | None) -> None:
     """Ctrl-C makes the terminal drop what it hasn't shown yet, so a frame may never end."""
     if writer is not None and os.isatty(writer.stream.fileno()):
-        writer.stream.write("\x1b[?2026l" + writer.reset_style())
+        writer.stream.write(writer.end_frame())
 
 
 @contextlib.contextmanager
@@ -120,7 +127,6 @@ def _direct(writer: Writer | None) -> Iterator[Writer | None]:
     encoding, errors = writer.stream.encoding, writer.stream.errors
     with open(fd, "w", encoding=encoding, errors=errors, closefd=False) as stream:
         direct = Writer(stream)
-        stream.write(direct.close_hyperlink())
         _end_cut_frame(direct)
         yield direct
 

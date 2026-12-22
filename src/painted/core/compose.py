@@ -42,81 +42,29 @@ def join_horizontal(*blocks: Block, gap: int = 0, align: Align = Align.START) ->
     if not blocks:
         return Block.empty(0, 0)
 
-    max_height = max(b.height for b in blocks)
-    total_width = sum(b.width for b in blocks) + gap * (len(blocks) - 1)
-
-    has_refs = any((b.ref is not None) or (b._refs is not None) for b in blocks)
-    gap_cell = _SPACE_CELL
-    if not has_refs:
-        if gap == 0 and align is Align.START and all(b.height == max_height for b in blocks):
-            n = len(blocks)
-            if n == 2:
-                b0, b1 = blocks
-                return Block._create(
-                    tuple(b0.row(i) + b1.row(i) for i in range(max_height)),
-                    total_width,
-                )
-            if n == 3:
-                b0, b1, b2 = blocks
-                return Block._create(
-                    tuple(b0.row(i) + b1.row(i) + b2.row(i) for i in range(max_height)),
-                    total_width,
-                )
-            rows: list[tuple[Cell, ...]] = []
-            for row_idx in range(max_height):
-                row = tuple()
-                for block in blocks:
-                    row += block.row(row_idx)
-                rows.append(row)
-            return Block._create(tuple(rows), total_width)
-
-        rows: list[tuple[Cell, ...]] = [tuple() for _ in range(max_height)]
-        gap_cells = (gap_cell,) * gap
-        for i, block in enumerate(blocks):
-            # Calculate vertical offset for alignment
-            offset = _valign_offset(block.height, max_height, align)
-            blank_row = (gap_cell,) * block.width
-
-            for row_idx in range(max_height):
-                src_row = row_idx - offset
-                if 0 <= src_row < block.height:
-                    rows[row_idx] += block.row(src_row)
-                else:
-                    rows[row_idx] += blank_row
-
-                # Add gap cells between blocks (not after the last)
-                if i < len(blocks) - 1 and gap > 0:
-                    rows[row_idx] += gap_cells
-
-        return Block._create(tuple(rows), total_width)
-
-    rows: list[list[Cell]] = [[] for _ in range(max_height)]
-    refs_rows: list[list[str | None]] = [[] for _ in range(max_height)]
+    height, gap = max(b.height for b in blocks), max(gap, 0)
+    rows: list[list[Cell]] = [[] for _ in range(height)]
+    refs: list[list[str | None]] | None = [[] for _ in range(height)] if _linked(blocks) else None
 
     for i, block in enumerate(blocks):
-        # Calculate vertical offset for alignment
-        offset = _valign_offset(block.height, max_height, align)
+        offset = _valign_offset(block.height, height, align)
+        blank = [_SPACE_CELL] * block.width
+        between = gap if i < len(blocks) - 1 else 0
+        for y in range(height):
+            inside = 0 <= y - offset < block.height
+            rows[y] += block.row(y - offset) if inside else blank
+            if refs is not None:
+                refs[y] += (block.ref_row(y - offset) if inside else None) or [None] * block.width
+            if between:
+                rows[y] += [_SPACE_CELL] * between
+                if refs is not None:
+                    refs[y] += [None] * between
 
-        for row_idx in range(max_height):
-            src_row = row_idx - offset
-            if 0 <= src_row < block.height:
-                rows[row_idx].extend(block.row(src_row))
-                if block._refs is not None:
-                    refs_rows[row_idx].extend(block._refs[src_row])
-                elif block.ref is not None:
-                    refs_rows[row_idx].extend([block.ref] * block.width)
-                else:
-                    refs_rows[row_idx].extend([None] * block.width)
-            else:
-                rows[row_idx].extend([gap_cell] * block.width)
-                refs_rows[row_idx].extend([None] * block.width)
+    return _made(rows, sum(b.width for b in blocks) + gap * (len(blocks) - 1), refs=refs)
 
-            # Add gap cells between blocks (not after the last)
-            if i < len(blocks) - 1 and gap > 0:
-                rows[row_idx].extend([gap_cell] * gap)
-                refs_rows[row_idx].extend([None] * gap)
 
-    return _made(rows, total_width, refs=refs_rows)
+def _linked(blocks: Sequence[Block]) -> bool:
+    return any(b.ref is not None or b._refs is not None for b in blocks)
 
 
 def join_vertical(*blocks: Block, gap: int = 0, align: Align = Align.START) -> Block:
@@ -124,61 +72,26 @@ def join_vertical(*blocks: Block, gap: int = 0, align: Align = Align.START) -> B
     if not blocks:
         return Block.empty(0, 0)
 
-    max_width = max(b.width for b in blocks)
-    pad_cell = _SPACE_CELL
-
-    rows: list[list[Cell] | tuple[Cell, ...]] = []
-    has_refs = any((b.ref is not None) or (b._refs is not None) for b in blocks)
-    refs_rows: list[list[str | None]] | None = [] if has_refs else None
-
-    if refs_rows is None:
-        gap_row = (pad_cell,) * max_width
-        for i, block in enumerate(blocks):
-            offset = _halign_offset(block.width, max_width, align)
-            pad_left = (pad_cell,) * offset
-            pad_right = (pad_cell,) * (max_width - offset - block.width)
-            for row_idx in range(block.height):
-                rows.append(pad_left + block.row(row_idx) + pad_right)
-            if i < len(blocks) - 1 and gap > 0:
-                for _ in range(gap):
-                    rows.append(gap_row)
-        return Block._create(tuple(rows), max_width)
+    width = max(b.width for b in blocks)
+    rows: list[tuple[Cell, ...]] = []
+    refs: list[tuple[str | None, ...]] | None = [] if _linked(blocks) else None
 
     for i, block in enumerate(blocks):
-        offset = _halign_offset(block.width, max_width, align)
+        left = _halign_offset(block.width, width, align)
+        right = width - left - block.width
+        before, after = (_SPACE_CELL,) * left, (_SPACE_CELL,) * right
+        rows += [before + block.row(y) + after for y in range(block.height)]
+        between = max(gap, 0) if i < len(blocks) - 1 else 0
+        rows += [(_SPACE_CELL,) * width] * between
+        if refs is not None:
+            none = (None,) * block.width
+            refs += [
+                ((None,) * left + (block.ref_row(y) or none) + (None,) * right)
+                for y in range(block.height)
+            ]
+            refs += [(None,) * width] * between
 
-        for row_idx in range(block.height):
-            row: list[Cell] = []
-            row_refs: list[str | None] = []
-            # Left padding
-            if offset > 0:
-                row.extend([pad_cell] * offset)
-                row_refs.extend([None] * offset)
-            # Block content
-            row.extend(block.row(row_idx))
-            if block._refs is not None:
-                row_refs.extend(block._refs[row_idx])
-            elif block.ref is not None:
-                row_refs.extend([block.ref] * block.width)
-            else:
-                row_refs.extend([None] * block.width)
-            # Right padding
-            right_pad = max_width - offset - block.width
-            if right_pad > 0:
-                row.extend([pad_cell] * right_pad)
-                row_refs.extend([None] * right_pad)
-            rows.append(row)
-            refs_rows.append(row_refs)
-
-        # Insert gap rows between blocks (not after the last)
-        if i < len(blocks) - 1 and gap > 0:
-            for _ in range(gap):
-                rows.append([pad_cell] * max_width)
-                refs_rows.append([None] * max_width)
-
-    if refs_rows is None:
-        return _made(rows, max_width)
-    return _made(rows, max_width, refs=refs_rows)
+    return _made(rows, width, refs=refs)
 
 
 def pad(
@@ -190,51 +103,22 @@ def pad(
     bottom: int = 0,
     style: Style = Style(),
 ) -> Block:
-    """Add empty cell padding around a block."""
-    new_width = block.width + left + right
+    """Add empty cell padding around a block. Less than none is none."""
+    left, right, top, bottom = max(left, 0), max(right, 0), max(top, 0), max(bottom, 0)
+    width = left + block.width + right
     space = cell_of(" ", style)
+    before, after, blank = (space,) * left, (space,) * right, (space,) * width
+    rows = [blank] * top
+    rows += [before + block.row(y) + after for y in range(block.height)]
+    rows += [blank] * bottom
+    if block._refs is None:
+        return Block._create(tuple(rows), width, ref=block.ref)
 
-    rows: list[list[Cell] | tuple[Cell, ...]] = []
-    refs_rows: list[list[str | None]] | None = [] if block._refs is not None else None
-
-    if refs_rows is None:
-        pad_left = (space,) * left
-        pad_right = (space,) * right
-        pad_row = (space,) * new_width
-        for _ in range(top):
-            rows.append(pad_row)
-        for row_idx in range(block.height):
-            rows.append(pad_left + block.row(row_idx) + pad_right)
-        for _ in range(bottom):
-            rows.append(pad_row)
-        return Block._create(tuple(rows), new_width, ref=block.ref)
-
-    # Top padding
-    for _ in range(top):
-        rows.append([space] * new_width)
-        refs_rows.append([None] * new_width)
-
-    # Content rows with left/right padding
-    for row_idx in range(block.height):
-        row: list[Cell] = []
-        row_refs: list[str | None] = []
-        if left > 0:
-            row.extend([space] * left)
-            row_refs.extend([None] * left)
-        row.extend(block.row(row_idx))
-        row_refs.extend(block._refs[row_idx])
-        if right > 0:
-            row.extend([space] * right)
-            row_refs.extend([None] * right)
-        rows.append(row)
-        refs_rows.append(row_refs)
-
-    # Bottom padding
-    for _ in range(bottom):
-        rows.append([space] * new_width)
-        refs_rows.append([None] * new_width)
-
-    return _made(rows, new_width, refs=refs_rows)
+    none = (None,) * width
+    refs = [none] * top
+    refs += [(None,) * left + row + (None,) * right for row in block._refs]
+    refs += [none] * bottom
+    return Block._create(tuple(rows), width, refs=tuple(refs))
 
 
 def border(

@@ -6,7 +6,7 @@ import os
 import unicodedata
 
 import pytest
-from hypothesis import example, given
+from hypothesis import assume, example, given
 from hypothesis import strategies as st
 from wcwidth import iter_graphemes, wcswidth, wcwidth
 
@@ -54,12 +54,17 @@ def test_characters_are_the_text_without_what_is_never_shown(text: str) -> None:
     assert all(columns in (1, 2) and columns == wcswidth(char) for char, columns, _ in found)
     assert sum(columns for _, columns, _ in found) == display_width(text)
 
-    instead = {"Cc": " ", "Cs": "\ufffd"}
+    # A control character is a space, here a line break so as to find it again.
+    instead = {"Cc": "\n", "Cs": "\ufffd"}
     kept = "".join(instead.get(unicodedata.category(ch), ch) for ch in text if not never_shown(ch))
-    joined = "".join(char for char, _, _ in found)
-    # A mark with nothing before it has nowhere to go.
-    lost = nfd(kept)[: len(nfd(kept)) - len(nfd(joined))]
-    assert nfd(kept) == lost + nfd(joined) and all(wcwidth(ch) == 0 for ch in lost)
+    is_control = {at for at, ch in enumerate(text) if unicodedata.category(ch) == "Cc"}
+    assert all(char == " " for char, _, at in found if at in is_control)
+    joined = "".join("\n" if at in is_control else char for char, _, at in found)
+    # Marks with nothing before them have nowhere to go, and nothing joins a control character.
+    for whole, piece in zip(kept.split("\n"), joined.split("\n"), strict=True):
+        lost = nfd(whole)[: len(nfd(whole)) - len(nfd(piece))]
+        assert nfd(whole) == lost + nfd(piece)
+        assert all(wcwidth(ch) == 0 or unicodedata.category(ch) == "Mc" for ch in lost)
 
 
 @given(text=texts, at=st.integers(0, 8))
@@ -69,8 +74,10 @@ def test_characters_are_the_text_without_what_is_never_shown(text: str) -> None:
 @example("\u094d\uff9e\uff9e\u0915", 0).via("a cell held two characters")
 @example("e\u0301\u0301\u094d\u0939\u093f", 0).via("raised: composed, it was wider")
 @example("\u304b\u094d\u3099\u1019\u304b", 0).via("composed, it joined the next letter")
+@example("\u0b92\u0bd7\u0e33\u094d\u0915\u093f", 3).via("composed, it was narrower")
 def test_text_divided_again_is_the_same(text: str, at: int) -> None:
     """Also when it is divided in two spans, each of which is then divided by itself."""
+    assume(not any(unicodedata.category(ch) == "Cc" for ch in text))  # a space is joined
     found = [char for char, _, _ in clusters(text)]
     assert [char for char, _, _ in clusters("".join(found))] == found
     assert all([char for char, _, _ in clusters(one)] == [one] for one in found)
@@ -78,6 +85,14 @@ def test_text_divided_again_is_the_same(text: str, at: int) -> None:
     assert apart == found
     line = Line((Span(text[:at]), Span(text[at:])))
     assert line.width == line.to_block(None).width == display_width(text)
+
+
+@given(text=texts, more=texts, tab=st.sampled_from("\t\x00\x7f\x85"))
+@example("a", "\u0301b", "\t").via("a mark joined the space of a tab")
+def test_nothing_joins_a_control_character(text: str, more: str, tab: str) -> None:
+    """It is a space of its own, and ends a word, whatever comes after it."""
+    before, found, after = ([c[:2] for c in clusters(t)] for t in (text, text + tab + more, more))
+    assert found == [*before, (" ", 1), *after]
 
 
 @given(text=texts, more=texts, width=st.integers(-1, 6))

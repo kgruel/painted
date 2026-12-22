@@ -47,20 +47,19 @@ def format_value(value: Any) -> str:
     return text_of(value)
 
 
-def counted_items(items: Sequence[str], sep: str, width: int) -> str | None:
-    """Join items on one row, counting those that do not fit; None if none do."""
-    text = sep.join(items)
-    if display_width(text) <= width:
-        return text
-    used = shown = 0
-    for item in items:
-        used += display_width(item) + (len(sep) if shown else 0)
-        if used + len(f" ... +{len(items) - shown - 1} more") > width:
+def counted_items(items: Sequence[str], sep: str, width: int, more: int = 0) -> str | None:
+    """Join items on one row, counting those that do not fit, and ``more`` that were left
+    out before; None if none fit."""
+    used, shown, end = 0, 0, ""
+    for n, item in enumerate(items, 1):
+        used += display_width(item) + (len(sep) if n > 1 else 0)
+        hidden = len(items) - n + more
+        count = f" ... +{hidden} more" if hidden else ""
+        if used + len(count) <= width:
+            shown, end = n, count
+        elif used > width:
             break
-        shown += 1
-    if not shown:
-        return None
-    return f"{sep.join(items[:shown])} ... +{len(items) - shown} more"
+    return sep.join(items[:shown]) + end if shown else None
 
 
 def record_fields(item: Any) -> dict[Any, Any] | None:

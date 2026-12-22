@@ -149,6 +149,8 @@ BROKEN_PROMPTS = [
     ("requires challenge", Confirm, HARD),
     ("non-empty token", Confirm, {**HARD, "challenge": ""}),
     ("non-empty token", Confirm, {**HARD, "challenge": " \t"}),
+    ("on the screen", Confirm, {**HARD, "challenge": "👍🏽"}),
+    ("on the screen", Confirm, {**HARD, "challenge": "e\u0301"}),
     ("only meaningful", Confirm, {"challenge": "x"}),
     ("only meaningful", Confirm, {**SOFT, "challenge": "x"}),
     ("Confirm-only", Select, {**AB, **HARD}),

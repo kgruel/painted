@@ -704,7 +704,7 @@ class CliRunner(Generic[T]):
     def _current_columns() -> int:
         """The terminal's current column count, re-read per live frame.
 
-        The width sibling of ``InPlaceRenderer._viewport_rows``: both re-read
+        The width sibling of ``inplace._viewport``: both re-read
         ambient geometry (``shutil.get_terminal_size``) each frame so a
         mid-run resize re-enters the renderer as changed input (§6). Gated by
         the offer rule — on a non-TTY the read is discarded for ``None``.

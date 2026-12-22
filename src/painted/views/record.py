@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Mapping
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from ..core.block import Block, Wrap
 from ..core.cell import Style
@@ -181,16 +181,21 @@ def _payload_summary_raw(kind: str, payload: dict) -> str:
         name = payload.get("name", "")
         status = payload.get("status", "")
         fold = payload.get("fold", "")
-        parts = [text_of(p) for p in [name, status, fold] if p]
+        parts = [text_of(p) for p in [name, status, fold] if _says_something(p)]
         return " ".join(parts)
 
     # Generic: try well-known keys
     for key in _SUMMARY_KEYS:
-        if key in payload and payload[key]:
+        if key in payload and _says_something(payload[key]):
             return text_of(payload[key])
 
     # Fallback: k=v
-    return " ".join(f"{k}={text_of(v)}" for k, v in payload.items() if v)
+    return " ".join(f"{k}={text_of(v)}" for k, v in payload.items() if _says_something(v))
+
+
+def _says_something(value: Any) -> bool:
+    """False and zero do. None, and what is empty, don't."""
+    return isinstance(value, (bool, int, float)) or bool(value)
 
 
 # ---------------------------------------------------------------------------
@@ -596,8 +601,10 @@ def record_line_composed(
 
     inner_width = None if width is None else width - gutter_cols - marker_cols
 
-    # Base render
-    block = record_line(ts, kind, payload, zoom, inner_width, payload_lens=payload_lens)
+    # Base render, unless apply_attention draws a line of its own instead
+    block = Block.empty(0, 0)
+    if score is None or score >= 0.3:
+        block = record_line(ts, kind, payload, zoom, inner_width, payload_lens=payload_lens)
 
     # Apply attention (may collapse to one-liner)
     if attention_fn:

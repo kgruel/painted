@@ -77,7 +77,8 @@ def _sample(values: Sequence[float], width: int, sampling: SamplingStrategy) -> 
 
     if sampling == "uniform":
         n = len(values)
-        mean = sum(v / n for v in values if isfinite(v))
+        finite = [v for v in values if isfinite(v)]
+        mean = sum(v / len(finite) for v in finite)  # a sum first could overflow
         return [
             max(
                 values[i * n // width : (i + 1) * n // width],

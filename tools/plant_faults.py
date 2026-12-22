@@ -57,7 +57,7 @@ def run(src: Path, tests: Sequence[str]) -> str:
             timeout=TIMEOUT,
         )
     except subprocess.TimeoutExpired:
-        return "failed"
+        return f"ran out of time after {TIMEOUT} s, which says nothing about the test"
     if done.returncode in (0, 1):
         return "failed" if done.returncode else "passed"
     return done.stdout[-600:] + done.stderr[-600:]

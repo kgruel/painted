@@ -101,6 +101,24 @@ def test_a_cut_line_is_its_longest_start_that_fits(line: Line, width: int) -> No
     assert grid(shorter.to_block(None)) == [row[: width_of(kept)]]
 
 
+def test_the_column_a_wide_character_leaves_is_linked_like_the_marker_before_it() -> None:
+    block = Line((Span("日本", ref="r"),)).wrap(2, wrap=Wrap.ELLIPSIS)
+    assert [(cell.char, block.cell_ref(x, 0)) for x, cell in enumerate(block.row(0))] == [
+        ("…", "r"),
+        (" ", "r"),
+    ]
+
+
+def test_a_wide_marker_with_no_room_leaves_a_blank_not_a_letter() -> None:
+    """The same everywhere: a letter alone would look like the whole text."""
+    with use_icons(IconSet(ellipsis="日")):
+        assert truncate_ellipsis("ab", 1) == ""
+        assert Block.text("ab", width=1, wrap=Wrap.ELLIPSIS).row(0)[0].char == " "
+        for side in EllipsisSide:
+            (cell,) = ellipsize_line(Line.plain("ab"), 1, side).to_block(1).row(0)
+            assert cell.char == " "
+
+
 @given(line=lines(), width=widths, marker=st.sampled_from(["~", "~~~"]))
 def test_an_ellipsis_marks_a_cut_and_only_a_cut(line: Line, width: int, marker: str) -> None:
     with use_icons(IconSet(ellipsis=marker)):
@@ -266,7 +284,7 @@ def test_measuring_finds_the_longest_start_that_fits(text: str, width: int, mark
         assert short == text
     else:
         mark = truncate(marker, width)
-        assert short == longest(width - display_width(mark)) + mark
+        assert short == longest(width - display_width(marker)) + mark
     assert truncate_ellipsis(text, width, ellipsis="") == longest(width)
 
 

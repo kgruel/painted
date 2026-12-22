@@ -25,6 +25,7 @@ from painted.core import DOUBLE, ROUNDED, ContractError, display_width, fit_to_w
 from painted.icon_set import ASCII_ICONS, IconSet
 from painted.palette import current_palette
 
+from tests.helpers import assert_blocks_equal
 from tests.property.strategies import CellSeen, any_styles, blocks, grid, styles
 
 BLANK: CellSeen = (" ", Style(), None)
@@ -204,3 +205,12 @@ def test_a_rule_fills_its_width(width: int, style: Style | None) -> None:
         assert grid(rule(width, char=given_char, style=style)) == ([row] if row else [])
     with use_icons(ASCII_ICONS):
         assert {char for row in grid(rule(width)) for char, _, _ in row} <= {"-"}
+
+
+@given(block=blocks(), other=blocks(), less=st.integers(-3, -1))
+def test_less_than_no_space_is_none(block: Block, other: Block, less: int) -> None:
+    """A layout can come out negative in a small window. It never made a row that is longer
+    than its block."""
+    assert_blocks_equal(pad(block, left=less, right=less, top=less, bottom=less), block)
+    for join in (join_horizontal, join_vertical):
+        assert_blocks_equal(join(block, other, gap=less), join(block, other))

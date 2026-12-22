@@ -216,8 +216,8 @@ class StreamSurface(Surface, Generic[T]):
                 await aclose()
 
     async def _consume(self) -> None:
-        self._agen = self._fetch_stream()
         try:
+            self._agen = self._fetch_stream()
             while self._running:
                 if self._paused:
                     await asyncio.sleep(_PAUSE_POLL)

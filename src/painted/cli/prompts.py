@@ -325,6 +325,13 @@ class Confirm(Prompt[bool]):
                     f'{self.name} "" (an unset shell variable), the very accident '
                     "the HARD tier exists to refuse (§9)"
                 )
+            from ..core._text_width import shown
+
+            if (seen := "".join(shown([self.challenge]))) != self.challenge:
+                raise DeclarationError(
+                    f"Confirm {self.name!r}: challenge={ascii(self.challenge)} is shown as "
+                    f"{ascii(seen)}, so typing what is on the screen would not match it"
+                )
         if self.challenge is not None and self.danger is not Danger.HARD:
             raise DeclarationError(
                 f"Confirm {self.name!r}: challenge= is only meaningful at "

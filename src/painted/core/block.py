@@ -6,11 +6,13 @@ import re
 import warnings
 from collections.abc import Sequence
 from enum import Enum
+from itertools import accumulate
 from typing import cast
 
 from ._row_ops import (
     ascii_cells,
     blank_cell,
+    cell_of,
     cells_from_text,
     check_row,
     cut_row,
@@ -19,7 +21,7 @@ from ._row_ops import (
     paired,
     row_text,
 )
-from ._text_width import display_width, fits, shown
+from ._text_width import clusters, display_width
 from .buffer import Buffer, BufferView
 from .cell import Cell, Style
 from .errors import ContractError
@@ -281,6 +283,12 @@ class Block:
         )
         return self.ref
 
+    def ref_row(self, y: int) -> tuple[str | None, ...] | None:
+        """The ref of each cell in a row, or None if the block has none."""
+        if self._refs is not None:
+            return self._refs[y]
+        return None if self.ref is None else (self.ref,) * self.width
+
     def cell_ref(self, x: int, y: int) -> str | None:
         """Return the semantic ref at a local coordinate (or None)."""
         if self._refs is not None:
@@ -326,44 +334,41 @@ _StyledRuns = list[tuple[str, Style, str | None]]
 """One (text, style, ref) for each stretch of a line that shares them, as in a ``Span``."""
 
 
-def _as_shown(runs: _StyledRuns) -> _StyledRuns:
-    """The runs with each character whole in the one it starts in: an accent that starts a
-    run goes to the letter before it, and takes its style and ref."""
-    if len(runs) < 2 or all([text.isascii() for text, _, _ in runs]):
-        return runs
-    texts = shown([text for text, _, _ in runs])
-    return [(text, style, ref) for text, (_, style, ref) in zip(texts, runs, strict=True)]
-
-
 def _cells_from_runs(
     runs: _StyledRuns, *, max_width: int | None = None
 ) -> tuple[list[Cell], list[str | None] | None]:
-    """Materialize a styled-run stream into cells plus a parallel ref lane.
+    """One line as cells, no more than ``max_width`` of them, and the ref of each. There is
+    no list of refs if no run has one, which is the common case.
 
-    Each run batches through `cells_from_text`'s cached maps; a run's ref
-    stamps every cell it produces. The ref
-    lane is ``None`` (not a list of ``None``) when no run carries a ref — the
-    common case allocates nothing. Truncation stops at the first character
-    that does not fit (a wide char at the boundary ends the take; later runs
-    do not spill past it).
+    A character that goes on in the next run is whole in the one it starts in: an accent
+    that starts a run takes the style and ref of the letter before it.
     """
     cells: list[Cell] = []
     refs: list[str | None] | None = None
-    remaining = max_width
-    for text, style, ref in runs:
-        if not text:
-            continue
-        run_cells = cells_from_text(text, style, max_width=remaining)
-        if ref is not None and refs is None:
-            refs = cast("list[str | None]", [None] * len(cells))
-        cells.extend(run_cells)
+    if any([ref is not None for _, _, ref in runs]):
+        refs = []
+    if len(runs) == 1 or all([text.isascii() for text, _, _ in runs]):
+        for text, style, ref in runs:
+            room = None if max_width is None else max_width - len(cells)
+            made = cells_from_text(text, style, max_width=room)
+            cells += made
+            if refs is not None:
+                refs += [ref] * len(made)
+        return cells, refs
+
+    texts = [text for text, _, _ in runs]
+    each = zip(accumulate(map(len, texts)), runs, strict=True)
+    end, (_, style, ref) = next(each)
+    for cluster, width, start in clusters("".join(texts), max_width):
+        while start >= end:
+            end, (_, style, ref) = next(each)
+        if max_width is not None and len(cells) + width > max_width:
+            break
+        cells.append(cell_of(cluster, style))
+        if width == 2:
+            cells.append(cell_of("", style))
         if refs is not None:
-            refs.extend([ref] * len(run_cells))
-        if remaining is not None:
-            before, remaining = remaining, remaining - len(run_cells)
-            # With one column left, a wide character may be what did not fit.
-            if remaining <= 0 or (remaining == 1 and not fits(text, before)):
-                break
+            refs += [ref] * width
     return cells, refs
 
 
@@ -466,9 +471,9 @@ def _wrap_runs(
     if any("\n" in run[0] for run in runs):
         from .compose import join_vertical
 
-        lines = [_as_shown(line) for line in _split_runs_newlines(runs)]
+        lines = _split_runs_newlines(runs)
         if width is None:
-            width = max([sum([display_width(text) for text, _, _ in line]) for line in lines])
+            width = max([display_width("".join([text for text, _, _ in line])) for line in lines])
             if width <= 0:
                 return Block([[] for _ in lines], 0, ref=ref)
         stacked = join_vertical(
@@ -486,7 +491,7 @@ def _wrap_runs(
     # To cut a line, two columns over is enough to tell that it is wider, whatever is there.
     reflow = wrap is Wrap.CHAR or wrap is Wrap.WORD
     enough = None if width is None or reflow else width + 2
-    cells, refs = _cells_from_runs(_as_shown(runs), max_width=enough)
+    cells, refs = _cells_from_runs(runs, max_width=enough)
     if width is None:
         width = len(cells)
     elif not reflow and len(cells) > width:
@@ -496,13 +501,13 @@ def _wrap_runs(
             cells, refs = ellipsized(cells, refs, width, current_icons().ellipsis)
         else:
             cells, refs = list(cut_row(cells, 0, width)), refs and refs[:width]
-    elif width == 1:  # no row has room for a wide character
+    elif reflow and width == 1:  # no row has room for a wide character
         narrow = [x for x in range(len(cells)) if cells[x].char and _whole(cells, x + 1) > x]
         cells, refs = [cells[x] for x in narrow], refs and [refs[x] for x in narrow]
 
     rows = (_word_rows if wrap is Wrap.WORD else _char_rows)(cells, width)
     grid = None
-    if refs:
+    if refs is not None and any([any(refs[a:b]) for a, b in rows]):
         blank = [None] * width  # padding has no ref
         grid = tuple([(*refs[a:b], *blank[b - a :]) for a, b in rows])
     padded = tuple([tuple(pad_row(cells[a:b], width, pad_style)) for a, b in rows])

@@ -86,21 +86,12 @@ def _row_runs(row_cells, row_refs=None) -> list[dict]:
     return runs
 
 
-def _ref_row(block: Block, y: int):
-    """The ref row for a block row: per-cell grid, uniform block ref, or None."""
-    if block._refs is not None:
-        return block._refs[y]
-    if block.ref is not None:
-        return (block.ref,) * block.width
-    return None
-
-
 def serialize_block(block: Block) -> dict:
     """Serialize a Block to a structured char+style+ref map (rows of runs)."""
     return {
         "width": block.width,
         "height": block.height,
-        "rows": [_row_runs(block.row(y), _ref_row(block, y)) for y in range(block.height)],
+        "rows": [_row_runs(block.row(y), block.ref_row(y)) for y in range(block.height)],
     }
 
 

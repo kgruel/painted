@@ -497,7 +497,8 @@ def _render_set(
     shown, more = _within_lines(tags, fidelity)
     text = " ".join(shown) + more
     if width is not None and display_width(text) > width:
-        text = counted_items(tags, " ", width) or truncate_count(f"set[{len(s)}]", width)
+        text = counted_items(shown, " ", width, len(s) - len(shown))
+        text = text or truncate_count(f"set[{len(s)}]", width)
     return Block.text(text, style, width=width)
 
 
@@ -509,12 +510,12 @@ def _cut(text: str, fidelity: Fidelity | None) -> str:
 
 
 def _whole_items(items: list[str], width: int) -> str:
-    """The items that fit whole with ``...`` after them, or the first, cut."""
+    """The items that fit whole with an ellipsis after them, or the first, cut."""
     for n in range(len(items) - 1, 0, -1):
-        text = ", ".join([*items[:n], "..."])
+        text = ", ".join([*items[:n], current_icons().ellipsis])
         if display_width(text) <= width:
             return text
-    return truncate_ellipsis(", ".join(items), width)
+    return truncate_count(", ".join(items), width)
 
 
 def _with_count(text: str, more: str, width: int | None) -> str:
@@ -523,11 +524,11 @@ def _with_count(text: str, more: str, width: int | None) -> str:
     if width is None or display_width(text + more) <= width:
         return text + more
     if not more:
-        return truncate_ellipsis(text, width)
+        return truncate_count(text, width)
     without = f"{text} ..."
     if display_width(without) <= width:
         return without
-    return truncate_ellipsis(f"{text} {current_icons().ellipsis}", width)
+    return truncate_count(f"{text} {current_icons().ellipsis}", width)
 
 
 def _footer(marker: str, width: int | None) -> Block:
@@ -543,17 +544,25 @@ def _within_lines(items: Collection[Any], fidelity: Fidelity | None) -> tuple[li
     return list(items)[: fidelity.lines], f" ... +{len(items) - fidelity.lines} more"
 
 
-def _fits(value: Any, fidelity: Fidelity, level: int = 0) -> bool:
-    """Whether every string and collection in ``value`` is inside the budgets."""
+def _fits(value: Any, fidelity: Fidelity, level: int = 0, seen: dict | None = None) -> bool:
+    """Whether every string and collection in ``value`` is inside the budgets. What is too
+    deep to look at is not."""
     if isinstance(value, Enum):
         return True
     if isinstance(value, str):
         return not fidelity.has_char_limit or display_width(value) <= fidelity.chars
     if fidelity.has_line_limit and child_count(value) > fidelity.lines:
         return False
-    return level >= _MAX_DEPTH or all(
-        _fits(child, fidelity, level + 1) for _, child in child_items(value)
-    )
+    if not child_count(value):
+        return True
+    if level >= _MAX_DEPTH:
+        return False
+    # One list can be in many places, itself included. Keeping it keeps its id its own.
+    seen = {} if seen is None else seen
+    if (id(value), level) in seen:
+        return True
+    seen[id(value), level] = value
+    return all([_fits(child, fidelity, level + 1, seen) for _, child in child_items(value)])
 
 
 def _inline(value: Any, fidelity: Fidelity | None) -> str:
@@ -561,7 +570,8 @@ def _inline(value: Any, fidelity: Fidelity | None) -> str:
     to cut, so one that goes over a budget becomes its count."""
     if isinstance(value, str) and not isinstance(value, Enum):
         return _cut(value, fidelity)
-    if fidelity is None or _fits(value, fidelity):
+    limited = fidelity is not None and (fidelity.has_char_limit or fidelity.has_line_limit)
+    if fidelity is None or not limited or _fits(value, fidelity):
         return format_value(value)
     return f"{type(value).__name__}[{child_count(value)}]"
 

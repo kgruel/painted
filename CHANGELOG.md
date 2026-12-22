@@ -18,6 +18,8 @@ breaking changes.
   running.** Step up to one and the wall is that demo's own output, cell for cell;
   `painted demos gallery_walk` lets you explore it yourself, and new showcases are
   hung automatically. ([712ec18](https://github.com/kgruel/painted/commit/712ec18))
+- **`Block.ref_row(y)` gives the ref of each cell in a row**, beside `row(y)`, or None if the
+  block has none.
 
 ### Changed
 
@@ -206,7 +208,8 @@ breaking changes.
 - **A live region taller than the terminal is left whole when it ends.** Its last frame
   stayed cut, with `… +N rows`, though nothing would redraw it.
   ([221e599](https://github.com/kgruel/painted/commit/221e599))
-- **`ctx.mode` is `STATIC` under `--json` at a terminal**, as documented. It said `LIVE`.
+- **`ctx.mode` is `STATIC` under `--json` at a terminal, unless you ask for another**, as
+  documented. It said `LIVE`.
   ([221e599](https://github.com/kgruel/painted/commit/221e599))
 - **A declared name that ends in a newline is refused**, like any other that is not
   kebab-case: tags, prompts, vocabularies, roles and ref schemes.
@@ -240,8 +243,8 @@ breaking changes.
   gives one four columns, which wrapped at the edge, scrolled the whole screen from the
   bottom corner, and left what followed the flag missing.
   ([bfcaf98](https://github.com/kgruel/painted/commit/bfcaf98))
-- **A file name that is not UTF-8 can be printed.** It raised `UnicodeEncodeError`; the bytes
-  that are not text are now `�`.
+- **A file name that is not UTF-8 can be drawn.** It raised `UnicodeEncodeError`; in a block,
+  the bytes that are not text are now `�`. `paint(name)` alone still prints it as `print` does.
   ([bfcaf98](https://github.com/kgruel/painted/commit/bfcaf98))
 - **Marks typed out of order no longer raise.** An `e` with two accents and then a Hindi
   syllable, for one, was a `ContractError`.
@@ -288,6 +291,21 @@ breaking changes.
   ([6987aee](https://github.com/kgruel/painted/commit/6987aee))
 - **`flame_lens(height=1)` is one row and `height=0` none.** They were two and one.
   ([6987aee](https://github.com/kgruel/painted/commit/6987aee))
+- **Ctrl-C while a link is drawn no longer leaves it open** over everything printed after it.
+- **A live stream that fails to open is an error, with exit 1.** With `live_delivery="surface"`
+  it left a blank screen until you pressed `q`, and exited 0.
+- **An in-place redraw with no rows no longer writes over the line above it.**
+- **The `… +N rows` mark fits a narrow window.** It wrapped, and the next redraw was a row off.
+- **A bar chart shows whole numbers with a wide `bar_fill`.** `1234` was cut to `1`.
+- **A flame graph draws no bar for zero**, and a line break in a label adds no row.
+- **A record's summary says `ok=False` and `count=0`.** Both were left out as if they were empty.
+- **What a budget leaves out of a set stays out in a narrow window**, and a value nested too deep
+  to check is shown as its count.
+- **A list cut to its width ends in the ambient `…`**, and a wider one never shows fewer items.
+- **A `HARD` confirm refuses a challenge that is not shown as it is written**, such as an emoji
+  with a skin tone. Typing what was on the screen cancelled.
+- **Less than no space is none.** A negative `gap` or `pad` made rows longer than their block.
+- **Joining many blocks in a row takes time in proportion.** 2,000 took a quarter of a second.
 
 ## [0.15.0] — 2026-09-28
 

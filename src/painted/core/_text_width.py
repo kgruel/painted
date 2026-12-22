@@ -91,7 +91,7 @@ def reach(cluster: str) -> int:
     return columns
 
 
-_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+_CONTROLS = re.compile(r"([\x00-\x1f\x7f-\x9f])")
 
 
 def _as_seen(text: str) -> tuple[str, list[int]]:
@@ -100,9 +100,7 @@ def _as_seen(text: str) -> tuple[str, list[int]]:
     starts: list[int] = []
     for i, ch in enumerate(text):
         if not stands_alone(ch):
-            if _CONTROLS.match(ch):
-                ch = " "
-            elif "\ud800" <= ch <= "\udfff":
+            if "\ud800" <= ch <= "\udfff":
                 ch = "\ufffd"
             elif _unseen(ch):
                 continue
@@ -118,12 +116,9 @@ def _composed(cluster: str) -> str:
     joins. Then the cluster stays as it was typed.
     """
     composed = normalize("NFC", cluster)
-    if len(composed) >= len(cluster):
+    if len(composed) >= len(cluster) or _columns(composed) != _columns(cluster):
         return cluster
-    if len(composed) == 1:
-        return composed
-    same = composed[-1] == cluster[-1] and _columns(composed) == _columns(cluster)
-    return composed if same else cluster
+    return composed if len(composed) == 1 or composed[-1] == cluster[-1] else cluster
 
 
 def clusters(text: str, max_width: int | None = None) -> list[tuple[str, int, int]]:
@@ -132,7 +127,7 @@ def clusters(text: str, max_width: int | None = None) -> list[tuple[str, int, in
 
     A control character is a space, and half of a surrogate pair, which can't be printed, is
     U+FFFD. A mark is composed into its letter where Unicode has one character for both.
-    Three rules cover what has no cell of its own:
+    Nothing joins a control character. Three rules cover what has no cell of its own:
 
     - What is never shown (``_unseen``) is left out before the text is divided.
     - A cluster with no column joins the one before it. With none before it, it is left out.
@@ -162,15 +157,21 @@ def _divide(text: str) -> tuple[list[tuple[str, int, int]], int]:
     seen, starts = _as_seen(text)
     found = []
     at = whole = 0
-    for cluster in _joined(seen):
-        whole = len(found)
-        for part in (cluster,) if _columns(cluster) <= 2 else _apart(cluster):
-            start = starts[at]
-            at += len(part)
-            if len(part) > 1:
-                part = _composed(part)
-            if columns := _columns(part):
-                found.append((part, columns, start))
+    for i, piece in enumerate(_CONTROLS.split(seen)):
+        if i % 2:  # the control characters, between the pieces of text
+            found.append((" ", 1, starts[at]))
+            at += 1
+            whole = len(found)
+            continue
+        for cluster in _joined(piece):
+            whole = len(found)
+            for part in (cluster,) if _columns(cluster) <= 2 else _apart(cluster):
+                start = starts[at]
+                at += len(part)
+                if len(part) > 1:
+                    part = _composed(part)
+                if columns := _columns(part):
+                    found.append((part, columns, start))
     return found, whole
 
 
@@ -227,15 +228,16 @@ def truncate_ellipsis(text: str, max_width: int, *, ellipsis: str | None = None)
     """Text cut to ``max_width`` columns, ending in an ellipsis if anything was cut.
 
     The ellipsis goes before the text: with room for only one of them it is what shows, and
-    with less it is cut itself. A letter alone would look like the whole value.
+    with less it is cut itself. A letter alone would look like the whole value, also where a
+    wide ellipsis leaves a column free.
 
     ``ellipsis=None`` (the default) reads the ambient ``IconSet.ellipsis``, so the marker
     degrades to ASCII under ``use_icons(ASCII_ICONS)``.
     """
     if fits(text, max_width):
         return text
-    marker = truncate(current_icons().ellipsis if ellipsis is None else ellipsis, max_width)
-    return truncate(text, max_width - display_width(marker)) + marker
+    marker = current_icons().ellipsis if ellipsis is None else ellipsis
+    return truncate(text, max_width - display_width(marker)) + truncate(marker, max_width)
 
 
 def truncate_count(text: str, max_width: int | None) -> str:
