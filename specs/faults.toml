@@ -1568,6 +1568,20 @@ new = '''
         return'''
 
 [[fault]]
+id = "R28"
+promise = "run_cli endings"
+what = "the app's own listener fails and the renderer is blamed"
+caught_by = ["tests/integration/test_live_screen.py::test_a_fault_in_the_apps_own_listener_is_never_lost"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+            if exc is not fault:  # the sink's own fault stays loud (§7)
+                raise
+'''
+new = '''
+'''
+
+[[fault]]
 id = "P1"
 promise = "prompt refusal"
 what = "stdin gate removed: prompt reads a pipe"
@@ -2047,7 +2061,7 @@ new = '''
 id = "S1"
 promise = "private-helper behaviour"
 what = "stream failure is swallowed"
-caught_by = ["tests/unit/test_stream_surface.py::test_stream_error_is_captured_as_fetch"]
+caught_by = ["tests/integration/test_run_delivery.py::test_how_it_ends"]
 [[fault.edits]]
 file = "cli/stream_surface.py"
 old = '''
@@ -2060,7 +2074,7 @@ new = '''
 id = "S2"
 promise = "private-helper behaviour"
 what = "pause toggles nothing"
-caught_by = ["tests/unit/test_stream_surface.py::test_space_toggles_pause"]
+caught_by = ["tests/integration/test_live_screen.py::test_space_stops_the_stream_until_space_again"]
 [[fault.edits]]
 file = "cli/stream_surface.py"
 old = '''
@@ -2074,7 +2088,7 @@ new = '''
 id = "S3"
 promise = "private-helper behaviour"
 what = "resize while a yield is pending publishes it twice"
-caught_by = ["tests/unit/test_stream_surface.py::test_a_pending_yield_publishes_once_across_a_width_resize"]
+caught_by = ["tests/integration/test_live_screen.py::test_a_state_is_drawn_once_at_each_width"]
 [[fault.edits]]
 file = "cli/stream_surface.py"
 old = '''
@@ -2086,7 +2100,7 @@ new = '''
 id = "S4"
 promise = "private-helper behaviour"
 what = "generator never closed on quit"
-open = "no test notices"
+caught_by = ["tests/integration/test_live_screen.py::test_stopping_a_stream_leaves_its_last_state"]
 [[fault.edits]]
 file = "cli/stream_surface.py"
 old = '''
@@ -2098,13 +2112,37 @@ new = '''
 id = "S5"
 promise = "private-helper behaviour"
 what = "meter row not reserved (frame overflows by one)"
-open = "no test notices"
+caught_by = ["tests/integration/test_live_screen.py::test_the_meter_is_on_the_screen_however_tall_the_frame"]
 [[fault.edits]]
 file = "cli/stream_surface.py"
 old = '''
         return 1 if self._live_meter else 0'''
 new = '''
         return 0'''
+
+[[fault]]
+id = "S6"
+promise = "live delivery"
+what = "an in-place stream leaves its last frame cut to the terminal"
+caught_by = ["tests/integration/test_live_screen.py::test_what_is_left_is_what_a_static_run_prints"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+                            renderer.finalize(last)'''
+new = '''
+                            renderer.finalize()'''
+
+[[fault]]
+id = "S7"
+promise = "live delivery"
+what = "the meter's budget is the last gap, not the median"
+caught_by = ["tests/property/test_live_meter.py::test_the_gauge_is_one_row_of_what_was_measured"]
+[[fault.edits]]
+file = "cli/live_meter.py"
+old = '''
+budget_ms=median(self._periods)'''
+new = '''
+budget_ms=self._periods[-1]'''
 
 [[fault]]
 id = "L1"
