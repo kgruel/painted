@@ -30,10 +30,6 @@ variable {σ : Type}
 def Cell.style : Cell σ → σ
   | .one _ s | .left _ s | .right s => s
 
-def Cell.isRight : Cell σ → Bool
-  | .right _ => true
-  | _ => false
-
 def blank (s : σ) : Cell σ := .one ⟨' ', []⟩ s
 
 abbrev Row (σ : Type) := List (Cell σ)

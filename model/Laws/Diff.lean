@@ -279,18 +279,8 @@ theorem diff_touches (old new : Buffer σ) (w : Write σ) (h : w ∈ diff old ne
   cases c <;> simp [Cell.placed] at h3 <;> rw [← h3] <;> simp [Placed.cells]
 
 /-- Equal buffers are written nothing. -/
-theorem diff_self (buf : Buffer σ) : diff buf buf = [] := by
-  have row : ∀ (r : Row σ) (y x : Nat), diffRow y x r r = [] := by
-    intro r y
-    induction r with
-    | nil => intro x; rfl
-    | cons c r ih => intro x; simp [diffRow, diffCell, ih]
-  have : ∀ (b : Buffer σ) (y : Nat), diffFrom y b b = [] := by
-    intro b
-    induction b with
-    | nil => intro y; rfl
-    | cons r b ih => intro y; simp [diffFrom, row, ih]
-  exact this buf 0
+theorem diff_self (buf : Buffer σ) : diff buf buf = [] :=
+  List.eq_nil_iff_forall_not_mem.2 fun w h => (diff_touches buf buf w h).1 rfl
 
 /-- **What painted must never send.** Every character of a diff fits on its row, as long as
 the new buffer has no lone half: a wide character is never written at the last column. -/
