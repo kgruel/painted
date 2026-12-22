@@ -21,8 +21,6 @@ from typing import Any
 from unittest import mock
 
 from painted.cli import run_cli
-from painted.core.writer import Writer
-from painted.inplace import InPlaceRenderer
 
 INTERRUPTED = 128 + signal.SIGINT  # what a shell reports for KeyboardInterrupt
 _LIMIT = 10  # seconds before a run is stuck; no test passes by waiting
@@ -181,9 +179,6 @@ def run(
         _standard_input(stdin, data) as given,
         _environment(env),
         mock.patch.multiple("sys", stdin=given, stdout=out, stderr=err),
-        # Both take the stdout their module was imported under.
-        mock.patch.object(Writer.__init__, "__defaults__", (out,)),
-        mock.patch.object(InPlaceRenderer.__init__, "__defaults__", (out,)),
     ):
         previous = signal.signal(signal.SIGALRM, _stuck)
         signal.setitimer(signal.ITIMER_REAL, _LIMIT)
