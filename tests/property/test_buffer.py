@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
 from painted import Cell, Style
-from painted.core import Buffer, BufferView, display_width
+from painted.core import Buffer, BufferView, ContractError, display_width
+from painted.core._row_ops import _STYLES_KEPT, _style_cell_maps
 
 Held = tuple[Cell, str | None]
 Place = tuple[int, int]
@@ -202,6 +204,27 @@ def test_a_scroll_fills_the_rows_it_uncovers() -> None:
         (0, 1): (fill, None),
         (0, 2): (fill, None),
     }
+
+
+def test_half_a_character_is_refused_wherever_it_is_put() -> None:
+    buffer = Buffer(4, 2)
+    for half_put in (
+        lambda: buffer.put(0, 0, "", Style()),
+        lambda: buffer.put_ref(9, 9, "", Style(), "r"),
+        lambda: buffer.fill(0, 0, 2, 1, "", Style()),
+        lambda: buffer.scroll_region_in_place(0, 1, 1, fill=Cell("日", Style())),
+        lambda: buffer.scroll_region_in_place(0, 1, 1, fill=Cell("", Style())),
+    ):
+        with pytest.raises(ContractError, match="half"):
+            half_put()
+    assert holds(buffer) == holds(Buffer(4, 2))
+
+
+def test_styles_that_never_come_back_are_not_kept() -> None:
+    buffer = Buffer(4, 1)
+    for shade in range(3 * _STYLES_KEPT):
+        buffer.put(0, 0, "x", Style(fg=f"#{shade:06x}"))
+    assert len(_style_cell_maps) <= _STYLES_KEPT
 
 
 def test_an_accent_typed_apart_is_kept_and_takes_no_column() -> None:

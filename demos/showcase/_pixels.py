@@ -63,7 +63,8 @@ def _halves(char: str, fg: Any, bg: Any, dim: bool, reverse: bool) -> tuple[int,
         return ink, ground
     if char == "▄":
         return ground, ink
-    code = ord(char) - 0x2800
+    # The right half of a wide character is "", and inked like its left.
+    code = ord(char) - 0x2800 if len(char) == 1 else -1
     if 0 <= code < 256:  # Braille: dots 1 2 4 5 fill the top half, 3 6 7 8 the bottom
         return (
             mix(ground, ink, (code & 0x1B).bit_count() / 4),

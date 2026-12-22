@@ -3408,7 +3408,7 @@ caught_by = ["tests/property/test_compose.py::test_a_border_two_columns_wide_is_
 [[fault.edits]]
 file = "core/compose.py"
 old = '''
-        if display_width(char) != 1:'''
+        if part != "crossing" and display_width(char) != 1:'''
 new = '''
         if False:'''
 
@@ -3416,13 +3416,13 @@ new = '''
 id = "G10"
 promise = "whole characters"
 what = "a Block pickled with a space for a right half stays malformed"
-caught_by = ["tests/unit/test_ref_naming_aliases.py::test_a_right_half_pickled_as_a_space_loads_as_one"]
+caught_by = ["tests/unit/test_ref_naming_aliases.py::test_an_old_pickle_loads_whole_characters"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-        object.__setattr__(self, "_rows", tuple(map(paired, self._rows)))'''
+pairs = [paired(row, lane) for'''
 new = '''
-        pass'''
+pairs = [(row, lane) for'''
 
 [[fault]]
 id = "G11"
@@ -3511,3 +3511,132 @@ old = '''
 re.compile(r"([ \x00-\x1f\x7f-\x9f]+)")'''
 new = '''
 re.compile(r"( +)")'''
+
+[[fault]]
+id = "G15"
+promise = "whole characters"
+what = "a scroll fills with half a character"
+caught_by = ["tests/property/test_buffer.py::test_half_a_character_is_refused_wherever_it_is_put"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+        check_row((fill,))
+'''
+new = '''
+'''
+
+[[fault]]
+id = "G16"
+promise = "whole characters"
+what = "half a character can be put by itself"
+caught_by = ["tests/property/test_buffer.py::test_half_a_character_is_refused_wherever_it_is_put"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+    if not char:
+        raise'''
+new = '''
+    if False:
+        raise'''
+
+[[fault]]
+id = "G17"
+promise = "whole characters"
+what = "an old pickle keeps a wide character with no right half"
+caught_by = ["tests/unit/test_ref_naming_aliases.py::test_an_old_pickle_loads_whole_characters"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+                cells[x] = blank_cell(cell.style)
+    return tuple(cells)'''
+new = '''
+                pass
+    return tuple(cells)'''
+
+[[fault]]
+id = "G18"
+promise = "whole characters"
+what = "the halves of a character from an old pickle have different refs"
+caught_by = ["tests/unit/test_ref_naming_aliases.py::test_an_old_pickle_loads_whole_characters"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+                    lane[x + 1] = lane[x]
+'''
+new = '''
+                    pass
+'''
+
+[[fault]]
+id = "G19"
+promise = "whole characters"
+what = "an old buffer's rows are paired as one"
+caught_by = ["tests/unit/test_ref_naming_aliases.py::test_an_old_pickle_loads_whole_characters"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+        for i in range(0, len(cells), w or 1):
+            row, lane = paired(cells[i : i + w], refs and refs[i : i + w])'''
+new = '''
+        for i in range(0, 1):
+            row, lane = paired(cells, refs)'''
+
+[[fault]]
+id = "G20"
+promise = "cost"
+what = "every style ever used is kept"
+caught_by = ["tests/property/test_buffer.py::test_styles_that_never_come_back_are_not_kept"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+            _style_cell_maps.clear()'''
+new = '''
+            pass'''
+
+[[fault]]
+id = "G21"
+promise = "exact width"
+what = "border checks its sides and not its corners"
+caught_by = ["tests/property/test_compose.py::test_a_border_two_columns_wide_is_refused"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+if part != "crossing" and'''
+new = '''
+if part in ("horizontal", "vertical") and'''
+
+[[fault]]
+id = "G22"
+promise = "exact width"
+what = "border refuses a glyph it does not draw"
+caught_by = ["tests/property/test_compose.py::test_a_border_two_columns_wide_is_refused"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+if part != "crossing" and display_width'''
+new = '''
+if display_width'''
+
+[[fault]]
+id = "G23"
+promise = "composition"
+what = "a list marker is drawn in another style"
+caught_by = ["tests/property/test_documents.py::test_how_each_node_is_laid_out"]
+[[fault.edits]]
+file = "core/doc.py"
+old = '''
+    style = row[0].style if row else Style()'''
+new = '''
+    style = Style(bold=True)'''
+
+[[fault]]
+id = "G24"
+promise = "exact width"
+what = "a text field with no columns draws a cursor"
+caught_by = ["tests/property/test_text_input.py::test_a_field_with_no_columns_shows_nothing_and_no_cursor"]
+[[fault.edits]]
+file = "views/components/_text_input.py"
+old = '''
+len(cells) == cursor_col < width:'''
+new = '''
+len(cells) == cursor_col:'''

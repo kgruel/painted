@@ -224,9 +224,7 @@ even when style is unchanged (the `writer.py:219` gotcha):
   final reset. Non-adjacent cell writes (cursor jumps) close the link —
   a hyperlink region must not bleed across cells the frame didn't write.
 - `render_row_ansi` (print_block/InPlaceRenderer path): the row-span walk
-  passes the ref row into `iter_trimmed_row_spans(row, refs)` — the
-  iterator has taken an ids argument since the mouse work; the ANSI reader
-  simply starts supplying it. Any open link closes at row end, before
+  reads the refs beside the cells. Any open link closes at row end, before
   `reset_style` — an OSC 8 must never leak across a newline.
 
 **The change stream becomes ref-aware.** `CellWrite` gains

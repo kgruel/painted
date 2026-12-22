@@ -41,7 +41,8 @@ breaking changes.
   which nothing could tell from a blank. Text and painting build it for you; code that makes
   rows of cells by hand has to write it, because `Block` now refuses half of a wide
   character with a `ContractError` that says so. `Block.row` and `Buffer.get` show it, so
-  the characters of a row, joined, are its text. Older pickles still load.
+  the characters of a row, joined, are its text. `Buffer.put` refuses `""`: to copy cells
+  one by one, skip it, since `put` writes both halves. Older pickles still load.
 - **Breaking: `border` refuses a glyph that is not one column wide**, and a `Cell` a
   character that takes no column. Both drew boxes and rows that did not line up.
 - **Painting past an edge, filling and printing are faster.** A 100×40 block painted partly
@@ -166,6 +167,8 @@ breaking changes.
   wrote to the streams the program had when painted was imported.
 - **Word wrap keeps the spaces a line starts with.** `Wrap.WORD` stripped the indentation
   of every line, even one that fit.
+- **An animation that computes its colors no longer uses more memory with every frame.**
+  Text kept each style it was ever drawn in.
 - **A tab ends a word.** It is shown as a space, but word wrap kept `ab⇥cd` together and
   broke it in the middle.
 - **Word wrap leaves no blank row for a zero-width character standing alone.** A

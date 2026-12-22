@@ -179,7 +179,8 @@ def block_rows(tree: Tree) -> Report:
 # --- One way into a buffer ----------------------------------------------------------
 #
 # A wide character is two cells, and writing over one has to blank the other. `_put_row` is
-# where that is done, so nothing else may put a cell in a buffer.
+# where that is done, so nothing else may put a cell in a buffer. The rule finds assignments
+# to `cells` or `_cells`; it can't see one made through another name.
 _READS_CELLS = {
     "painted.tui.surface::Surface._try_flush_scroll_optimized[._cells]": Exempt(
         "reads rows to send"

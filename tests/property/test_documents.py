@@ -25,6 +25,7 @@ from painted.core import (
 )
 from painted.publish import to_html
 from tests.helpers import row_text, visible_lines
+from tests.property.strategies import grid
 
 # A stand-in for a text: replaced by a word that occurs once in the document.
 WORD = "?"
@@ -188,6 +189,9 @@ def test_how_each_node_is_laid_out() -> None:
     assert lines(Doc(None, (steps, Items(("bare",))))) == ["1. one", "2. two", "", "- bare"]
     assert lines(Doc(None, (Code(src="py:x"), Code()))) == ["[code: py:x]", "", "[code]"]
     assert lines(Doc(None, ())) == []
+    linked = doc_lens(Doc(None, (Items(((Link("x", "fact:1"),),)),)))
+    assert grid(linked)[0][:2] == [("-", Style(), None), (" ", Style(), None)]
+    assert linked.cell_ref(2, 0) == "fact:1"
 
 
 def test_text_wraps_to_the_page_and_a_link_goes_with_it() -> None:

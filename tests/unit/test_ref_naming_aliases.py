@@ -5,6 +5,7 @@ Removed at 1.0 with the aliases themselves.
 
 from __future__ import annotations
 
+import copy
 import pickle
 import warnings
 
@@ -81,16 +82,44 @@ def test_both_names_at_once_are_refused(both) -> None:
         both()
 
 
-def test_a_right_half_pickled_as_a_space_loads_as_one() -> None:
-    wide = Block.text("日 a", S, ref="r")
-    buffer = Buffer(4, 1)
-    wide.paint(buffer)
-    for value, held in ((wide, "_rows"), (buffer, "_cells")):
-        _, slots = value.__reduce_ex__(2)[2]
-        row = [Cell("日", S), Cell(" ", S), Cell(" ", S), Cell("a", S)]
-        old = object.__new__(type(value))
-        old.__setstate__((None, {**slots, held: (tuple(row),) if held == "_rows" else row}))
-        assert getattr(old, held) == getattr(value, held)
+RED = Style(fg="red")
+
+
+@pytest.mark.parametrize(
+    "before, after",
+    [  # rows as painted 0.15 could hold them, and the character of each cell once loaded
+        ([("日", S, "r"), (" ", S, "r"), (" ", S, None), ("a", S, None)], ["日", "", " ", "a"]),
+        ([("日", RED, "r"), (" ", S, None), ("a", S, None), ("b", S, None)], ["日", "", "a", "b"]),
+        ([("日", RED, "r"), ("x", S, None), ("本", S, None), (" ", S, None)], [" ", "x", "本", ""]),
+        ([(" ", S, None), ("b", S, None), ("c", S, None), ("日", RED, "r")], [" ", "b", "c", " "]),
+    ],
+)
+def test_an_old_pickle_loads_whole_characters(before, after: list[str]) -> None:
+    cells = [Cell(char, style) for char, style, _ in before]
+    refs = [ref for *_, ref in before]
+    block = object.__new__(Block)
+    slots = {"width": 4, "height": 2, "ref": None}
+    block.__setstate__((None, {**slots, "_rows": (tuple(cells),) * 2, "_refs": (tuple(refs),) * 2}))
+    buffer = object.__new__(Buffer)
+    size = {"width": 4, "height": 2}
+    buffer.__setstate__((None, {**size, "_cells": cells * 2, "_refs": refs * 2}))
+
+    painted = Buffer(4, 2)
+    Block([block.row(0), block.row(1)], 4, refs=block._refs).paint(painted)  # it is a valid row
+    for x, char in enumerate(after):
+        # A right half goes with its left; everything else is as it was.
+        kept = before[x - 1 if char == "" else x]
+        for y in (0, 1):
+            assert buffer.get(x, y) == painted.get(x, y) == Cell(char, kept[1])
+            assert buffer.hit(x, y) == painted.hit(x, y) == kept[2]
+
+
+def test_a_copy_of_a_buffer_shares_nothing_with_it() -> None:
+    buffer = Buffer(2, 1)
+    buffer.put_ref(0, 0, "a", S, "r")
+    other = copy.copy(buffer)
+    other.put(0, 0, "z", S)
+    assert (buffer.get(0, 0).char, buffer.hit(0, 0)) == ("a", "r")
 
 
 def test_pickles_load_with_the_old_names_and_the_new() -> None:
@@ -102,6 +131,6 @@ def test_pickles_load_with_the_old_names_and_the_new() -> None:
         renamed = {{"ref": "id", "_refs": "_ids"}.get(k, k): v for k, v in slots.items()}
         old = object.__new__(type(value))
         old.__setstate__((None, renamed))
-        for copy in (old, pickle.loads(pickle.dumps(value))):
+        for loaded in (old, pickle.loads(pickle.dumps(value))):
             for name in type(value).__slots__:
-                assert getattr(copy, name) == getattr(value, name)
+                assert getattr(loaded, name) == getattr(value, name)

@@ -45,9 +45,13 @@ class Buffer:
             slots["_refs"] = slots.pop("_ids")
         for name, value in slots.items():
             object.__setattr__(self, name, value)
-        w = self.width
-        rows = [self._cells[i : i + w] for i in range(0, len(self._cells), w or 1)]
-        self._cells = [cell for row in rows for cell in paired(row)]
+        cells, refs, w = self._cells, self._refs, self.width
+        self._cells, self._refs = [], None if refs is None else []
+        for i in range(0, len(cells), w or 1):
+            row, lane = paired(cells[i : i + w], refs and refs[i : i + w])
+            self._cells.extend(row)
+            if self._refs is not None:
+                self._refs.extend(lane or ())
 
     def _ensure_refs(self) -> list[str | None]:
         if self._refs is None:
@@ -105,6 +109,8 @@ class Buffer:
     def _put_text(
         self, x: int, y: int, text: str, style: Style, ref: str | None, clip: _Clip
     ) -> None:
+        if not clip[1] <= y < clip[3]:
+            return
         # One column over, so that a wide character the edge cuts is there to be cut.
         room = clip[2] - x + 1
         self._put_row(x, y, cells_from_text(text, style, max_width=room), ref, None, clip)

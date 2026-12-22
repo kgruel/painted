@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import fields, replace
 
 import pytest
 from hypothesis import given
@@ -121,10 +121,14 @@ def test_a_border_is_one_cell_all_round(block: Block, chars, style: Style, ref: 
     assert cells == [[ch and (ch, *mark) for ch in row] for row in frame]
 
 
-@pytest.mark.parametrize("field", ["top_left", "bottom_right", "horizontal", "vertical"])
+@pytest.mark.parametrize("field", [f.name for f in fields(ROUNDED)])
 def test_a_border_two_columns_wide_is_refused(field: str) -> None:
+    chars, block = replace(ROUNDED, **{field: "世"}), Block.empty(2, 1)
+    if field == "crossing":  # a table draws it; a border has none
+        assert grid(border(block, chars)) == grid(border(block, ROUNDED))
+        return
     with pytest.raises(ContractError, match="one column wide"):
-        border(Block.empty(2, 1), replace(ROUNDED, **{field: "世"}))
+        border(block, chars)
 
 
 @given(

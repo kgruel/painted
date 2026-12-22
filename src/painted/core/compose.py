@@ -259,8 +259,9 @@ def border(
 ) -> Block:
     """Wrap a block with a 1-cell border, optionally with a title in the top row."""
     ref = _resolve_ref_alias(ref, id, spelling="border(id=)")
-    for char in vars(chars).values():
-        if display_width(char) != 1:
+    for part, char in vars(chars).items():
+        # `crossing` is drawn by tables, whose separators may be wider.
+        if part != "crossing" and display_width(char) != 1:
             raise ContractError(f"a border is one column wide, and {char!r} is not")
     new_width = block.width + 2
     rows: list[list[Cell] | tuple[Cell, ...]] = []

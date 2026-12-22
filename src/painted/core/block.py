@@ -305,7 +305,11 @@ class Block:
                 slots[new] = slots.pop(old)
         for name, value in slots.items():
             object.__setattr__(self, name, value)
-        object.__setattr__(self, "_rows", tuple(map(paired, self._rows)))
+        lanes = self._refs or [None] * len(self._rows)
+        pairs = [paired(row, lane) for row, lane in zip(self._rows, lanes, strict=True)]
+        object.__setattr__(self, "_rows", tuple(row for row, _ in pairs))
+        if self._refs is not None:
+            object.__setattr__(self, "_refs", tuple(lane for _, lane in pairs))
 
 
 # --- Styled wrap engine -----------------------------------------------------

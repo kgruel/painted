@@ -12,13 +12,17 @@ from ._text_width import char_width, compose_marks
 from .cell import Cell, Style
 from .errors import ContractError
 
-# Style → character → Cell. Styles are few and characters repeat.
+# Style → character → Cell. Styles are few and characters repeat, except where colors are
+# computed: then every frame brings new styles, so it starts again when it is full.
 _style_cell_maps: dict[Style, dict[str, Cell]] = {}
+_STYLES_KEPT = 1024
 
 
 def _cells_in(style: Style) -> dict[str, Cell]:
     cells = _style_cell_maps.get(style)
     if cells is None:
+        if len(_style_cell_maps) >= _STYLES_KEPT:
+            _style_cell_maps.clear()
         cells = _style_cell_maps[style] = {}
     return cells
 
@@ -144,10 +148,23 @@ def _half(x: int, cell: Cell) -> ContractError:
     )
 
 
-def paired(row: Sequence[Cell]) -> tuple[Cell, ...]:
-    """A row pickled by painted <= 0.15, where a right half was a space in the same style."""
-    cells = list(row)
-    for x, cell in enumerate(cells[:-1]):
-        if char_width(cell.char) == 2 and cells[x + 1] == blank_cell(cell.style):
-            cells[x + 1] = cell_of("", cell.style)
-    return tuple(cells)
+def paired(
+    row: Sequence[Cell], refs: Sequence[str | None] | None
+) -> tuple[tuple[Cell, ...], tuple[str | None, ...] | None]:
+    """A row that was pickled, and its refs, holding whole characters.
+
+    Up to painted 0.15 the right half of a wide character was a space, or whatever had been
+    written there since. A wide character with no room left for it is a blank.
+    """
+    cells, lane = list(row), None if refs is None else list(refs)
+    for x, cell in enumerate(cells):
+        if cell.char == "":
+            continue  # settled with the character before it
+        if char_width(cell.char) == 2:
+            if x + 1 < len(cells) and cells[x + 1].char in ("", " "):
+                cells[x + 1] = cell_of("", cell.style)
+                if lane is not None:
+                    lane[x + 1] = lane[x]
+            else:
+                cells[x] = blank_cell(cell.style)
+    return tuple(cells), None if lane is None else tuple(lane)

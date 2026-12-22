@@ -96,6 +96,11 @@ def test_without_focus_there_is_no_cursor_and_an_empty_field_shows_its_hint(
     assert text or dim <= {Style(dim=True)}
 
 
+def test_a_field_with_no_columns_shows_nothing_and_no_cursor() -> None:
+    for text in ("", "ab"):
+        assert text_input(TextInputState(text), 0).width == 0
+
+
 def test_the_hint_goes_when_the_field_has_focus() -> None:
     block = text_input(TextInputState(), 5, placeholder="name", cursor_style=CURSOR)
     assert read(block) == ("", " ", "    ")
