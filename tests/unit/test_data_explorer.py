@@ -1,5 +1,10 @@
 """Tests for the data_explorer component."""
 
+from collections import namedtuple
+from dataclasses import dataclass, replace
+
+import pytest
+
 from painted.views import (
     DataExplorerState,
     data_explorer,
@@ -189,6 +194,82 @@ class TestDataExplorerState:
 
         state = state.page_down()
         assert state.cursor_index == 4
+
+
+@dataclass
+class _Point:
+    x: int
+    y: int
+
+
+class TestEveryItemIsReachable:
+    @pytest.mark.parametrize("size", [51, 1000])
+    def test_end_reaches_the_last_item(self, size):
+        for data in (list(range(size)), {f"k{i}": i for i in range(size)}):
+            state = DataExplorerState(data=data).with_visible(10).end()
+            assert f"{size - 1}: {size - 1}\n" in block_to_text(data_explorer(state, 30, 10))
+
+    def test_nested_container_is_whole(self):
+        state = DataExplorerState(data={"rows": list(range(1000))}).toggle_expand().end()
+        assert state.nodes[state.cursor_index].path == ("rows", "999")
+
+    @pytest.mark.parametrize(
+        ("value", "keys"),
+        [
+            ((7, 8), ["0", "1"]),
+            ({7, 8}, ["0", "1"]),
+            (frozenset({7, 8}), ["0", "1"]),
+            (_Point(7, 8), ["x", "y"]),
+            (namedtuple("P", "x y")(7, 8), ["x", "y"]),
+        ],
+    )
+    def test_every_container_opens(self, value, keys):
+        assert [(n.key, n.value) for n in flatten(value)] == list(zip(keys, (7, 8)))
+        state = DataExplorerState(data={"v": value})
+        assert "> v [2]" in block_to_text(data_explorer(state, 30, 5))
+        assert [n.key for n in state.toggle_expand().nodes] == ["v", *keys]
+
+    def test_scrolling_reads_the_data_once(self):
+        class Counted(list):
+            reads = 0
+
+            def __iter__(self):
+                Counted.reads += 1
+                return super().__iter__()
+
+        state = DataExplorerState(data=Counted(range(1000))).with_visible(10)
+        for move in ("move_down", "page_down", "end", "move_up", "page_up", "home"):
+            state = getattr(state, move)().with_visible(10)
+            data_explorer(state, 30, 10)
+        assert Counted.reads == 1
+
+
+class TestStateIsItsInputs:
+    def test_replaced_data_is_shown(self):
+        state = DataExplorerState(data={"old": 1}).with_visible(3).move_down()
+        shown = block_to_text(data_explorer(replace(state, data={"new": 2}), 30, 3))
+        assert "new: 2" in shown
+        assert "old" not in shown
+
+    def test_replaced_expansion_is_shown(self):
+        state = DataExplorerState(data={"a": {"b": 1}}).with_visible(3)
+        opened = replace(state, expanded=frozenset({("a",)}))
+        assert "b: 1" in block_to_text(data_explorer(opened, 30, 3))
+
+    def test_none_is_shown_as_a_value(self):
+        state = DataExplorerState(data={"owner": None})
+        assert "owner: None" in block_to_text(data_explorer(state, 30, 3))
+
+    def test_shorter_data_keeps_the_cursor_in_sight(self):
+        state = DataExplorerState(data=list(range(100))).with_visible(5).end()
+        block = data_explorer(replace(state, data=[1, 2]), 30, 5)
+        assert [block.row(y)[0].style.reverse for y in range(3)] == [False, True, False]
+
+    def test_equal_inputs_compare_equal_after_rendering(self):
+        a, b = DataExplorerState(data={"k": 1}), DataExplorerState(data={"k": 1})
+        data_explorer(a, 30, 3)
+        assert a == b
+        assert repr(a) == repr(b)
 
 
 class TestDataExplorerRender:

@@ -72,6 +72,10 @@ breaking changes.
   offset and a naive one shows neither; both used to be labelled Z unconverted.
 - **Low-attention records go through your `payload_lens`.** They printed the raw payload
   whatever the lens returned, and cut it without an ellipsis.
+- **`data_explorer` reaches every item and shows the data it is given.** Containers
+  stopped at 50 items with no way past; tuples, sets and dataclasses did not open; and
+  after `replace(state, data=...)` it kept showing the old data. Two states with equal
+  inputs now compare equal.
 
 ## [0.15.0] — 2026-09-28
 

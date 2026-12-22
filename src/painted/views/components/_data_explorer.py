@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+import sys
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ...core._normalize import freeze_fields
@@ -13,6 +14,7 @@ from ...core.compose import join_vertical
 from ...cursor import Cursor
 from ...viewport import Viewport, _scroll_into_capacity, frame_capacity
 from .._frame import evidence_row
+from ..lens._records import child_count, child_items
 
 _MAX_CHILDREN = 50
 
@@ -42,103 +44,26 @@ def flatten(
 ) -> list[DataNode]:
     """Convert nested data + expansion state into a flat visible list.
 
-    Large collections get a sentinel "... +N more" node.
+    A container past ``max_children`` ends in a "... +N more" node that does not
+    expand. ``DataExplorerState`` sets no limit, so every item can be reached.
     """
+    items = child_items(data)
+    hidden = len(items) - max_children
+
     nodes: list[DataNode] = []
-
-    if isinstance(data, dict):
-        items = list(data.items())
-        truncated = len(items) - max_children if len(items) > max_children else 0
-        if truncated:
-            items = items[:max_children]
-
-        for key, value in items:
-            str_key = str(key)
-            child_path = _path + (str_key,)
-            expandable = isinstance(value, (dict, list)) and len(value) > 0
-            is_expanded = child_path in expanded
-
-            nodes.append(
-                DataNode(
-                    key=str_key,
-                    value=value,
-                    depth=_depth,
-                    path=child_path,
-                    expandable=expandable,
-                    expanded=is_expanded,
-                )
+    for key, value in items[:max_children]:
+        path = _path + (key,)
+        expandable = child_count(value) > 0
+        is_expanded = path in expanded
+        nodes.append(DataNode(key, value, _depth, path, expandable, is_expanded))
+        if is_expanded and expandable:
+            nodes += flatten(
+                value, expanded, max_children=max_children, _path=path, _depth=_depth + 1
             )
 
-            if is_expanded and expandable:
-                nodes.extend(
-                    flatten(
-                        value,
-                        expanded,
-                        max_children=max_children,
-                        _path=child_path,
-                        _depth=_depth + 1,
-                    )
-                )
-
-        if truncated:
-            sentinel_path = _path + (f"__more_{truncated}__",)
-            nodes.append(
-                DataNode(
-                    key=f"... +{truncated} more",
-                    value=None,
-                    depth=_depth,
-                    path=sentinel_path,
-                    expandable=False,
-                    expanded=False,
-                )
-            )
-
-    elif isinstance(data, list):
-        items = list(enumerate(data))
-        truncated = len(items) - max_children if len(items) > max_children else 0
-        if truncated:
-            items = items[:max_children]
-
-        for idx, value in items:
-            str_key = str(idx)
-            child_path = _path + (str_key,)
-            expandable = isinstance(value, (dict, list)) and len(value) > 0
-            is_expanded = child_path in expanded
-
-            nodes.append(
-                DataNode(
-                    key=str_key,
-                    value=value,
-                    depth=_depth,
-                    path=child_path,
-                    expandable=expandable,
-                    expanded=is_expanded,
-                )
-            )
-
-            if is_expanded and expandable:
-                nodes.extend(
-                    flatten(
-                        value,
-                        expanded,
-                        max_children=max_children,
-                        _path=child_path,
-                        _depth=_depth + 1,
-                    )
-                )
-
-        if truncated:
-            sentinel_path = _path + (f"__more_{truncated}__",)
-            nodes.append(
-                DataNode(
-                    key=f"... +{truncated} more",
-                    value=None,
-                    depth=_depth,
-                    path=sentinel_path,
-                    expandable=False,
-                    expanded=False,
-                )
-            )
+    if hidden > 0:
+        path = _path + (f"__more_{hidden}__",)
+        nodes.append(DataNode(f"... +{hidden} more", None, _depth, path, False, False))
 
     return nodes
 
@@ -151,7 +76,8 @@ class DataExplorerState:
     cursor: Cursor = Cursor()
     expanded: frozenset[tuple[str, ...]] = frozenset()
     viewport: Viewport = Viewport()
-    _nodes: tuple[DataNode, ...] | None = None
+    # init=False, so replace() starts without it and new data or expansion is re-read.
+    _nodes: tuple[DataNode, ...] | None = field(default=None, init=False, compare=False, repr=False)
 
     @property
     def cursor_index(self) -> int:
@@ -159,15 +85,18 @@ class DataExplorerState:
 
     @property
     def nodes(self) -> tuple[DataNode, ...]:
-        """Current visible nodes.
-
-        Cached on the instance to avoid re-flattening on cursor/viewport-only updates.
-        """
+        """Current visible nodes, flattened once and kept across cursor moves."""
         if self._nodes is None:
-            object.__setattr__(self, "_nodes", tuple(flatten(self.data, self.expanded)))
+            nodes = tuple(flatten(self.data, self.expanded, max_children=sys.maxsize))
+            object.__setattr__(self, "_nodes", nodes)
         nodes = self._nodes
         assert nodes is not None
         return nodes
+
+    def _moved(self, cursor: Cursor, viewport: Viewport) -> DataExplorerState:
+        moved = replace(self, cursor=cursor, viewport=viewport)
+        object.__setattr__(moved, "_nodes", self._nodes)
+        return moved
 
     def toggle_expand(self) -> DataExplorerState:
         """Toggle expansion of the node at cursor."""
@@ -175,24 +104,24 @@ class DataExplorerState:
         cursor = self.cursor.with_count(len(nodes))
         viewport = self.viewport.with_content(len(nodes))
         if not nodes:
-            return replace(self, cursor=cursor, viewport=viewport)
+            return self._moved(cursor, viewport)
 
         node = nodes[cursor.index]
         if not node.expandable:
-            return replace(self, cursor=cursor, viewport=viewport)
+            return self._moved(cursor, viewport)
         if node.expanded:
             new_expanded = self.expanded - {node.path}
         else:
             new_expanded = self.expanded | {node.path}
 
         # After expansion change, re-sync cursor + viewport to the new node list.
-        new_state = replace(self, expanded=new_expanded, _nodes=None)
+        new_state = replace(self, expanded=new_expanded)
         new_nodes = new_state.nodes
         new_cursor = cursor.with_count(len(new_nodes))
         new_viewport = _scroll_into_capacity(
             viewport.with_content(len(new_nodes)), new_cursor.index
         )
-        return replace(new_state, cursor=new_cursor, viewport=new_viewport)
+        return new_state._moved(new_cursor, new_viewport)
 
     def move_up(self) -> DataExplorerState:
         """Move cursor up by one."""
@@ -201,7 +130,7 @@ class DataExplorerState:
         viewport = self.viewport.with_content(len(nodes))
         new_cursor = cursor.prev()
         new_vp = _scroll_into_capacity(viewport, new_cursor.index)
-        return replace(self, cursor=new_cursor, viewport=new_vp)
+        return self._moved(new_cursor, new_vp)
 
     def move_down(self) -> DataExplorerState:
         """Move cursor down by one."""
@@ -210,7 +139,7 @@ class DataExplorerState:
         viewport = self.viewport.with_content(len(nodes))
         new_cursor = cursor.next()
         new_vp = _scroll_into_capacity(viewport, new_cursor.index)
-        return replace(self, cursor=new_cursor, viewport=new_vp)
+        return self._moved(new_cursor, new_vp)
 
     def page_up(self) -> DataExplorerState:
         """Move cursor up by one page — one *displayed* page, not the allocation.
@@ -227,7 +156,7 @@ class DataExplorerState:
         delta = frame_capacity(viewport.visible, len(nodes))
         new_cursor = cursor.move(-delta)
         new_vp = _scroll_into_capacity(viewport, new_cursor.index)
-        return replace(self, cursor=new_cursor, viewport=new_vp)
+        return self._moved(new_cursor, new_vp)
 
     def page_down(self) -> DataExplorerState:
         """Move cursor down by one page — one *displayed* page (see ``page_up``)."""
@@ -237,7 +166,7 @@ class DataExplorerState:
         delta = frame_capacity(viewport.visible, len(nodes))
         new_cursor = cursor.move(delta)
         new_vp = _scroll_into_capacity(viewport, new_cursor.index)
-        return replace(self, cursor=new_cursor, viewport=new_vp)
+        return self._moved(new_cursor, new_vp)
 
     def home(self) -> DataExplorerState:
         """Move cursor to first item."""
@@ -246,7 +175,7 @@ class DataExplorerState:
         viewport = self.viewport.with_content(len(nodes))
         new_cursor = cursor.home()
         new_vp = _scroll_into_capacity(viewport, new_cursor.index)
-        return replace(self, cursor=new_cursor, viewport=new_vp)
+        return self._moved(new_cursor, new_vp)
 
     def end(self) -> DataExplorerState:
         """Move cursor to last item."""
@@ -255,7 +184,7 @@ class DataExplorerState:
         viewport = self.viewport.with_content(len(nodes))
         new_cursor = cursor.end()
         new_vp = _scroll_into_capacity(viewport, new_cursor.index)
-        return replace(self, cursor=new_cursor, viewport=new_vp)
+        return self._moved(new_cursor, new_vp)
 
     def with_visible(self, height: int) -> DataExplorerState:
         """Update viewport visible height, keeping the cursor in view."""
@@ -263,7 +192,7 @@ class DataExplorerState:
         cursor = self.cursor.with_count(len(nodes))
         new_vp = self.viewport.with_visible(height).with_content(len(nodes))
         new_vp = _scroll_into_capacity(new_vp, cursor.index)
-        return replace(self, cursor=cursor, viewport=new_vp)
+        return self._moved(cursor, new_vp)
 
 
 def _format_leaf_value(value: Any, max_len: int) -> str:
@@ -320,10 +249,11 @@ def data_explorer(
     start = vp.offset
     end = min(start + cap, n)
 
+    cursor_index = state.cursor.with_count(n).index
     rows: list[Block] = []
     for i in range(start, end):
         node = nodes[i]
-        is_cursor = i == state.cursor_index
+        is_cursor = i == cursor_index
 
         # Build line: indent + indicator + key + value
         indent = "  " * node.depth
@@ -343,10 +273,9 @@ def data_explorer(
             line_text = truncate_ellipsis(prefix, width)
         elif node.expandable and not node.expanded:
             # Show key + summary count
-            count = len(node.value) if isinstance(node.value, (dict, list)) else 0
-            summary = f"{node.key} [{count}]"
+            summary = f"{node.key} [{child_count(node.value)}]"
             line_text = prefix + summary
-        elif not node.expandable and node.value is not None:
+        elif not node.expandable:
             # Leaf: key: value
             val_text = _format_leaf_value(
                 node.value, max(1, remaining - display_width(node.key) - 2)

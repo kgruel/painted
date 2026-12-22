@@ -39,7 +39,7 @@ from painted.views import DataExplorerState, data_explorer
 - **`list_view(state, items, render_item) → Block`** — scrollable list with selection.
 - **`table(state, columns, rows, visible_height) → Block`** — scrollable table with headers and selection. For a *static* table, reach for `table_lens` instead.
 - **`text_input(state) → Block`** — single-line input with cursor.
-- **`data_explorer(state) → Block`** — interactive data browser.
+- **`data_explorer(state) → Block`** — interactive data browser. Dicts, dataclasses, lists, tuples and sets open, and every item is reachable. The tree is read once per `data`/`expanded` pair, not per frame; pass new data with `replace(state, data=...)`.
 
 <!-- docgen:begin frag:frozen-state#full -->
 All state types are frozen — immutable dataclasses. State is created through its

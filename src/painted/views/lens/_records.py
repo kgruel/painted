@@ -77,3 +77,26 @@ def record_fields(item: Any) -> dict[Any, Any] | None:
         # repr=False is declared suppression, as in transcribe().
         return {f.name: getattr(item, f.name) for f in fields(item) if f.repr}
     return None
+
+
+def child_items(value: Any) -> list[tuple[str, Any]]:
+    """A container's children as (key, child); empty for a leaf.
+
+    Declared fields go by name, sequence items by index, set items by index in
+    sorted order.
+    """
+    declared = record_fields(value)
+    if declared is not None:
+        return [(str(key), child) for key, child in declared.items()]
+    if isinstance(value, (set, frozenset)):
+        value = sorted(value, key=str)
+    elif not isinstance(value, (list, tuple)):
+        return []
+    return [(str(i), child) for i, child in enumerate(value)]
+
+
+def child_count(value: Any) -> int:
+    """``len(child_items(value))`` without reading the items."""
+    if isinstance(value, (dict, list, tuple, set, frozenset)):
+        return len(value)
+    return len(record_fields(value) or ())

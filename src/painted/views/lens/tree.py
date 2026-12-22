@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -14,7 +14,7 @@ from ...core.block import Block
 from ...core.cell import EMPTY_CELL, Cell, Style
 from ...core.compose import join_vertical
 from ...core.errors import ContractError
-from ._records import format_value, record_fields
+from ._records import child_items, format_value
 
 if TYPE_CHECKING:
     from ...icon_set import IconSet
@@ -118,32 +118,18 @@ def _tree_extract(data: Any) -> tuple[str | None, list[tuple[str, Any]] | None]:
     if isinstance(data, tuple) and len(data) == 2:
         label, children = data
         if isinstance(label, str) and (children is None or isinstance(children, (list, dict))):
-            if children is None:
-                return label, None
-            if isinstance(children, dict):
-                return label, [(str(k), v) for k, v in children.items()]
-            return label, _numbered(children)
+            return label, None if children is None else child_items(children)
 
     # Node protocol: has .children attribute
     if hasattr(data, "children") and not isinstance(data, dict):
         if isinstance(data.children, (list, tuple)):
-            return str(data), _numbered(data.children) or None
+            return str(data), child_items(data.children) or None
         return str(data), None
 
-    fields = record_fields(data)
-    if fields:
-        return None, [(str(k), v) for k, v in fields.items()]
-
-    if isinstance(data, (list, tuple)) and data:
-        return None, _numbered(data)
-    if isinstance(data, (set, frozenset)) and data:
-        return None, _numbered(sorted(data, key=str))
-
+    children = child_items(data)
+    if children:
+        return None, children
     return " ".join(format_value(data).splitlines()), None
-
-
-def _numbered(items: Iterable[Any]) -> list[tuple[str, Any]]:
-    return [(str(i), item) for i, item in enumerate(items)]
 
 
 def _tree_render_children_themed(
