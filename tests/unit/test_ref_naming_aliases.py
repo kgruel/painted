@@ -92,6 +92,8 @@ RED = Style(fg="red")
         ([("日", RED, "r"), (" ", S, None), ("a", S, None), ("b", S, None)], ["日", "", "a", "b"]),
         ([("日", RED, "r"), ("x", S, None), ("本", S, None), (" ", S, None)], [" ", "x", "本", ""]),
         ([(" ", S, None), ("b", S, None), ("c", S, None), ("日", RED, "r")], [" ", "b", "c", " "]),
+        ([("", RED, "r"), ("a", S, None), ("", S, None), ("b", S, None)], [" ", "a", " ", "b"]),
+        ([("日", RED, "r"), ("", RED, "r"), ("", S, None), ("b", S, None)], ["日", "", " ", "b"]),
     ],
 )
 def test_an_old_pickle_loads_whole_characters(before, after: list[str]) -> None:

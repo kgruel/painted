@@ -170,15 +170,19 @@ def paired(
     """A row that was pickled, and its refs, holding whole characters.
 
     Up to painted 0.15 the right half of a wide character was a space, or whatever had been
-    written there since. A wide character with no room left for it is a blank.
+    written there since. Half a character that is left without the other is a blank.
     """
     cells, lane = list(row), None if refs is None else list(refs)
+    owed = False  # whether the next cell is the right half of the character before it
     for x, cell in enumerate(cells):
         if cell.char == "":
-            continue  # settled with the character before it
-        if display_width(cell.char) == 2:
+            if not owed:
+                cells[x] = blank_cell(cell.style)
+            owed = False
+        elif display_width(cell.char) == 2:
             if x + 1 < len(cells) and cells[x + 1].char in ("", " "):
                 cells[x + 1] = cell_of("", cell.style)
+                owed = True
                 if lane is not None:
                     lane[x + 1] = lane[x]
             else:

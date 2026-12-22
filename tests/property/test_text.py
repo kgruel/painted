@@ -116,6 +116,9 @@ def test_an_ellipsis_marks_a_cut_and_only_a_cut(line: Line, width: int, marker: 
 def test_either_end_of_a_line_can_be_kept(line: Line, width: int, marker: str) -> None:
     """The marker is on the other side, and stands for the character it is next to."""
     if line.width <= width:
+        assert (
+            ellipsize_line(line, width, Side.END) == ellipsize_line(line, width, Side.START) == line
+        )
         return
     whole, room = source(line), width - len(marker)
     with use_icons(IconSet(ellipsis=marker)):

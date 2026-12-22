@@ -89,7 +89,8 @@ def chart_lens(
         sparkline = _chart_sparkline_themed(values, width, spark_chars)
         if labels is None:
             return join_vertical(stats, sparkline)
-        names = counted_items(labels, ", ", width) or f"{len(labels)} labels"
+        count = f"{len(labels)} labels"
+        names = counted_items(labels, ", ", width) or truncate_ellipsis(count, width)
         return join_vertical(stats, sparkline, Block.text(names, Style(), width=width))
 
     # zoom >= 3: labeled bars

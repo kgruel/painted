@@ -39,15 +39,17 @@ class EllipsisSide(Enum):
 
 
 def ellipsize_line(line: Line, max_width: int, side: EllipsisSide) -> Line:
-    """Cut a line that is too wide to ``max_width`` columns, with a ``…`` where it was cut.
+    """Cut a line to ``max_width`` columns, with a ``…`` where it was cut, if it is wider.
 
     ``EllipsisSide.END`` keeps the start of the line, and ``START`` its end. The marker is
     the ambient ``IconSet.ellipsis``, in the style and with the ref of the hidden character
     beside it. With no room for both, the marker is what shows.
     """
+    text = "".join([span.text for span in line.spans])
+    if display_width(text) <= max_width:
+        return line
     marker = truncate(current_icons().ellipsis, max_width)
     room = max_width - display_width(marker)
-    text = "".join([span.text for span in line.spans])
     if side is EllipsisSide.END:
         hidden = cut = fits_to(text, room)
         kept = line._between(0, cut)

@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import fit_to_width, join_horizontal, join_vertical
+from ...icon_set import current_icons
 
 # Sampling limits for large data at zoom >= 2
 _MAX_DICT_ITEMS = 20
@@ -276,8 +277,9 @@ def _render_scalar(
     if isinstance(value, str) and display_width(text) > max_str:
         text = truncate(whole, max_str) + f"... [{len(value)} chars]"
     if width is not None and display_width(text) > width:
-        # Without the count: cut, it would be a wrong one.
-        text = truncate_ellipsis(whole, min(width, max_str))
+        # Without the count: cut, it would be a wrong one. Only text has a budget.
+        limit = min(width, max_str) if isinstance(value, str) else width
+        text = truncate_ellipsis(whole, limit)
     return Block.text(text, style, width=width)
 
 
@@ -496,7 +498,7 @@ def _render_set(
     shown, more = _within_lines(tags, fidelity)
     text = " ".join(shown) + more
     if width is not None and display_width(text) > width:
-        text = counted_items(tags, " ", width) or f"set[{len(s)}]"
+        text = counted_items(tags, " ", width) or truncate_ellipsis(f"set[{len(s)}]", width)
     return Block.text(text, style, width=width)
 
 
@@ -509,11 +511,15 @@ def _cut(text: str, fidelity: Fidelity | None) -> str:
 
 def _with_count(text: str, more: str, width: int | None) -> str:
     """Text and the count of what was left out of it. If the count does not fit, it goes
-    as a whole: half of it would be another number."""
+    as a whole, since half of it would be another number, and a mark stands for it."""
     if width is None or display_width(text + more) <= width:
         return text + more
-    without = text + " ..." * bool(more)
-    return without if display_width(without) <= width else truncate_ellipsis(text, width)
+    if not more:
+        return truncate_ellipsis(text, width)
+    without = f"{text} ..."
+    if display_width(without) <= width:
+        return without
+    return truncate_ellipsis(f"{text} {current_icons().ellipsis}", width)
 
 
 def _footer(marker: str, width: int | None) -> Block:

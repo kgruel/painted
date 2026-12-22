@@ -145,6 +145,34 @@ def test_a_count_of_what_is_left_out_is_never_cut(data, zoom: int, count: str) -
     assert found == {count}
 
 
+@pytest.mark.parametrize("icons", [IconSet(), ASCII_ICONS], ids=["unicode", "ascii"])
+@pytest.mark.parametrize(
+    "data", [{"a": "x", "b": "y", "c": "z"}, ["a", "b", "c", "d"], {*map(str, range(32))}], ids=type
+)
+@pytest.mark.parametrize("zoom", [1, 2])
+def test_what_a_budget_leaves_out_leaves_a_mark_at_any_width(data, zoom: int, icons) -> None:
+    with use_icons(icons):
+        for width in range(1, 30):
+            shown = lines(shape_lens(data, zoom, width, fidelity=Fidelity(zoom, lines=1)))
+            marked = any(
+                mark in "\n".join(shown) for mark in (icons.ellipsis[:width], "..."[:width])
+            )
+            assert marked or shown == [f"set[{len(data)}]"], width
+
+
+def test_labels_that_do_not_fit_are_counted_and_the_count_is_whole_or_marked() -> None:
+    labelled = {f"label {i}": i for i in range(32)}
+    for width in range(1, 12):
+        names = lines(chart_lens(labelled, 2, width))[-1]
+        assert names == "32 labels" if width >= 9 else names.endswith("…"), width
+
+
+def test_a_text_budget_is_for_text() -> None:
+    budget = Fidelity(2, chars=5)
+    assert lines(shape_lens(12345678901, 2, 10, fidelity=budget)) == ["123456789…"]
+    assert lines(shape_lens("abcdefghijkl", 2, 10, fidelity=budget)) == ["abcd…"]
+
+
 def test_a_callers_node_is_one_row_and_is_told_its_key_value_and_depth() -> None:
     asked: list = []
 

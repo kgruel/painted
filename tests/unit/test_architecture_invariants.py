@@ -543,7 +543,7 @@ class _Law6Exemption(NamedTuple):
 # Ambient-marker call names: a site that emits any of these is NOT silent, so a
 # listed exemption asserting silence and finding one of these has been
 # remediated and must be removed.
-_LAW6_MARK_NAMES = frozenset({"truncate_ellipsis", "_truncate_ellipsis", "ellipsize_line"})
+_LAW6_MARK_NAMES = frozenset({"truncate_ellipsis", "ellipsize_line"})
 
 # The seven ruled silent-cut identities (store decision
 # design/honesty-remediation-scope, Kyle 2026-07-18). This mapping IS the ruling
@@ -1060,7 +1060,8 @@ def test_planted_faults_still_name_real_code_and_real_tests():
     from tools.plant_faults import load
 
     root = Path(__file__).resolve().parents[2]
-    stale = []
+    ids = [fault["id"] for fault in load(root)]
+    stale = [f"{again}: two faults have this id" for again in {i for i in ids if ids.count(i) > 1}]
     for fault in load(root):
         for edit in fault["edits"]:
             found = (root / "src" / "painted" / edit["file"]).read_text().count(edit["old"])

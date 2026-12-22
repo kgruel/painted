@@ -3611,7 +3611,7 @@ new = '''
 i == cursor:'''
 
 [[fault]]
-id = "K1"
+id = "CL1"
 promise = "characters"
 what = "the writer trusts the cursor after a character of several code points"
 caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
@@ -3623,7 +3623,7 @@ new = '''
 plain = True'''
 
 [[fault]]
-id = "K2"
+id = "CL2"
 promise = "characters"
 what = "the writer draws a character right after one it can join"
 caught_by = ["tests/property/test_screen.py::test_what_joins_its_neighbors_is_placed_by_itself"]
@@ -3635,7 +3635,7 @@ new = '''
 :'''
 
 [[fault]]
-id = "K3"
+id = "CL3"
 promise = "characters"
 what = "a character wider than two columns is kept whole"
 caught_by = ["tests/property/test_clusters.py::test_characters_are_the_text_without_what_is_never_shown"]
@@ -3647,7 +3647,7 @@ new = '''
 (cluster,)'''
 
 [[fault]]
-id = "K4"
+id = "CL4"
 promise = "characters"
 what = "a cluster with no column is lost, not joined to the one before"
 caught_by = ["tests/property/test_clusters.py::test_characters_are_the_text_without_what_is_never_shown"]
@@ -3659,7 +3659,7 @@ new = '''
         if False:'''
 
 [[fault]]
-id = "K5"
+id = "CL5"
 promise = "characters"
 what = "a skin tone is shown"
 caught_by = ["tests/property/test_clusters.py::test_what_text_is_divided_into"]
@@ -3671,7 +3671,7 @@ new = '''
 :'''
 
 [[fault]]
-id = "K6"
+id = "CL6"
 promise = "characters"
 what = "a variation selector is shown"
 caught_by = ["tests/property/test_clusters.py::test_characters_are_the_text_without_what_is_never_shown"]
@@ -3683,7 +3683,7 @@ new = '''
 '''
 
 [[fault]]
-id = "K7"
+id = "CL7"
 promise = "characters"
 what = "an order to reverse the text is shown"
 caught_by = ["tests/property/test_clusters.py::test_what_text_is_divided_into"]
@@ -3783,7 +3783,7 @@ new = '''
     texts = [span.text for span in spans]'''
 
 [[fault]]
-id = "M1"
+id = "CU1"
 promise = "omission evidence"
 what = "the marker has the style of the text before it"
 caught_by = ["tests/integration/test_vectors.py::test_vector"]
@@ -3795,7 +3795,7 @@ new = '''
 row[max(room - 1, 0)].style'''
 
 [[fault]]
-id = "M2"
+id = "CU2"
 promise = "omission evidence"
 what = "the marker does not carry the link of what it hides"
 caught_by = ["tests/integration/test_vectors.py::test_vector"]
@@ -3807,7 +3807,7 @@ new = '''
 *[None] * rest]'''
 
 [[fault]]
-id = "M3"
+id = "CU3"
 promise = "omission evidence"
 what = "text with room for one column shows a letter and no marker"
 caught_by = ["tests/property/test_text.py::test_measuring_finds_the_longest_start_that_fits"]
@@ -3823,7 +3823,7 @@ new = '''
     marker'''
 
 [[fault]]
-id = "M4"
+id = "CU4"
 promise = "omission evidence"
 what = "a marker that does not fit sticks out"
 caught_by = ["tests/property/test_compose.py::test_truncating_keeps_the_start_and_marks_the_cut"]
@@ -3835,7 +3835,7 @@ new = '''
 cells_from_text(marker, hidden)'''
 
 [[fault]]
-id = "M5"
+id = "CU5"
 promise = "exact width"
 what = "the column a cut character leaves is padding"
 caught_by = ["tests/property/test_text.py::test_a_cut_line_is_its_longest_start_that_fits"]
@@ -3849,7 +3849,7 @@ new = '''
 '''
 
 [[fault]]
-id = "M6"
+id = "CU6"
 promise = "omission evidence"
 what = "the number in a marker is cut to another number"
 caught_by = ["tests/property/test_text.py::test_a_marker_is_cut_after_a_whole_word"]
@@ -3861,7 +3861,7 @@ new = '''
 while False:'''
 
 [[fault]]
-id = "M7"
+id = "CU7"
 promise = "omission evidence"
 what = "the footer of a long list counts too few"
 caught_by = ["tests/property/test_lenses.py::test_a_count_of_what_is_left_out_is_never_cut"]
@@ -3873,16 +3873,20 @@ new = '''
 text = marker'''
 
 [[fault]]
-id = "M8"
+id = "CU8"
 promise = "omission evidence"
 what = "a row of pairs ends in half a count"
 caught_by = ["tests/property/test_lenses.py::test_a_count_of_what_is_left_out_is_never_cut"]
 [[fault.edits]]
 file = "views/lens/shape.py"
 old = '''
-return without if display_width(without) <= width else truncate_ellipsis(text, width)'''
+    if not more:
+        return truncate_ellipsis(text, width)
+'''
 new = '''
-return truncate(text + more, width)'''
+    if more:
+        return truncate(text + more, width)
+'''
 
 [[fault]]
 id = "M9"
@@ -3895,3 +3899,77 @@ old = '''
 if side is EllipsisSide.END else (*mark, *kept.spans)'''
 new = '''
 if True else (*mark, *kept.spans)'''
+
+[[fault]]
+id = "M10"
+promise = "omission evidence"
+what = "what a line budget leaves out leaves no mark in a narrow row"
+caught_by = ["tests/property/test_lenses.py::test_what_a_budget_leaves_out_leaves_a_mark_at_any_width"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+truncate_ellipsis(f"{text} {current_icons().ellipsis}", width)'''
+new = '''
+truncate_ellipsis(text, width)'''
+
+[[fault]]
+id = "M11"
+promise = "omission evidence"
+what = "the count of a set is cut to a smaller one"
+caught_by = ["tests/property/test_lenses.py::test_what_a_budget_leaves_out_leaves_a_mark_at_any_width"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+truncate_ellipsis(f"set[{len(s)}]", width)'''
+new = '''
+f"set[{len(s)}]"'''
+
+[[fault]]
+id = "M12"
+promise = "omission evidence"
+what = "the count of labels is cut to a smaller one"
+caught_by = ["tests/property/test_lenses.py::test_labels_that_do_not_fit_are_counted_and_the_count_is_whole_or_marked"]
+[[fault.edits]]
+file = "views/lens/chart.py"
+old = '''
+truncate_ellipsis(count, width)'''
+new = '''
+count'''
+
+[[fault]]
+id = "M13"
+promise = "values as given"
+what = "a text budget cuts a number"
+caught_by = ["tests/property/test_lenses.py::test_a_text_budget_is_for_text"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+min(width, max_str) if isinstance(value, str) else width'''
+new = '''
+min(width, max_str)'''
+
+[[fault]]
+id = "M14"
+promise = "omission evidence"
+what = "a line that fits is marked as cut"
+caught_by = ["tests/property/test_text.py::test_either_end_of_a_line_can_be_kept"]
+[[fault.edits]]
+file = "views/components/_line_ellipsis.py"
+old = '''
+    if display_width(text) <= max_width:
+        return line
+'''
+new = '''
+'''
+
+[[fault]]
+id = "G26"
+promise = "whole characters"
+what = "an old pickle keeps a right half with nothing before it"
+caught_by = ["tests/unit/test_ref_naming_aliases.py::test_an_old_pickle_loads_whole_characters"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+            if not owed:'''
+new = '''
+            if False:'''
