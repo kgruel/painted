@@ -1048,6 +1048,22 @@ def test_formal_models_are_in_sync_with_the_code_they_describe():
         )
 
 
+def test_every_invariant_of_a_model_is_broken_by_a_bug():
+    """An invariant that no planted bug breaks may hold because it says nothing."""
+    specs = sorted((Path(__file__).resolve().parents[2] / "specs").glob("*.spock"))
+    assert specs
+    for spec in specs:
+        text = spec.read_text(encoding="utf-8")
+        held = {
+            name
+            for names in re.findall(r"^\s*invariants = \[(.*?)\];", text, re.M | re.S)
+            for name in re.findall(r"State::\w+", names)
+        }
+        bugs = re.findall(r"^model bug_\w+ \{.*?^\}", text, re.M | re.S)
+        broken = {name for bug in bugs for name in re.findall(r"expect = invariant\((.*?)\)", bug)}
+        assert held and held == broken, f"{spec.name}: no bug_ model breaks {held - broken}"
+
+
 def test_no_default_holds_the_streams_of_the_import():
     """A default is evaluated once, so output would ignore a later ``redirect_stdout``."""
     root = Path(__file__).resolve().parents[2] / "src" / "painted"
