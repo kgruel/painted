@@ -59,6 +59,10 @@ breaking changes.
   frame tokens.** Each accepted `publish` now mints its own generation identity,
   so a stale click can't resolve through different content; `Plan` loses its
   `proposed` field. No shipped host published a plan twice. ([02d8f6b](https://github.com/kgruel/painted/commit/02d8f6b))
+- **`tree_lens` shows the contents of lists, tuples and sets.** They were reduced to
+  their key, so `shape_lens` lost every list in an ordinary nested dict; items are now
+  child nodes, and any other leaf shows its value. A set too wide for its row counts the
+  items it leaves out.
 
 ## [0.15.0] — 2026-09-28
 

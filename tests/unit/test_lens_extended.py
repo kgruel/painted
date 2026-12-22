@@ -1,5 +1,10 @@
 """Extended tests for lens functions — targeting uncovered lines in _lens.py."""
 
+from datetime import date
+from pathlib import Path
+
+import pytest
+
 from painted.core.block import Block
 from painted.core.cell import Style
 from painted.views import chart_lens, flame_lens, shape_lens, tree_lens
@@ -135,6 +140,16 @@ class TestRenderSetEdges:
         block = shape_lens(set(), 1, 40)
         text = block_to_text(block)
         assert "{}" in text
+
+    @pytest.mark.parametrize(
+        ("width", "row"),
+        [(10, "set[100]"), (16, "[0] ... +99 more"), (22, "[0] [1] ... +98 more")],
+    )
+    def test_set_overflow_is_counted(self, width, row):
+        assert block_to_text(shape_lens(set(range(100)), 2, width)).rstrip() == row
+
+    def test_set_that_just_fits_is_unmarked(self):
+        assert block_to_text(shape_lens({1, 2, 3}, 2, 11)).rstrip() == "[1] [2] [3]"
 
     def test_set_overflow_tags(self):
         """Set with many items at narrow width truncates tags."""
@@ -299,6 +314,41 @@ class TestTreeLensExtended:
         block = tree_lens(data, 2, 40, node_renderer=renderer)
         text = block_to_text(block)
         assert "[root]" in text
+
+    @pytest.mark.parametrize(
+        ("value", "rows"),
+        [
+            (["prod", "eu"], ["├─ 0: prod", "└─ 1: eu"]),
+            ((80, 443), ["├─ 0: 80", "└─ 1: 443"]),
+            ({"b", "a"}, ["├─ 0: a", "└─ 1: b"]),
+            ([{"id": 7}], ["└─ 0", "   └─ id: 7"]),
+        ],
+    )
+    @pytest.mark.parametrize("lens", [tree_lens, shape_lens])
+    def test_sequence_items_are_nodes(self, lens, value, rows):
+        text = block_to_text(lens({"tags": value, "more": {"x": 1}}, 4, 40))
+        for row in rows:
+            assert f"│  {row}" in text
+
+    def test_collapsed_sequence_is_counted(self):
+        text = block_to_text(tree_lens({"tags": ["prod", "eu"]}, 1, 40))
+        assert "└─ tags [2]" in text
+
+    def test_leaf_without_a_scalar_type_shows_its_value(self):
+        data = {"when": date(2026, 1, 2), "tags": [], "at": Path("etc")}
+        text = block_to_text(tree_lens(data, 1, 40))
+        for row in ("when: 2026-01-02", "tags: []", "at: etc"):
+            assert row in text
+
+    def test_labelled_child_shows_its_label(self):
+        text = block_to_text(tree_lens({"env": ("prod", ["eu"])}, 2, 40))
+        assert "└─ env: prod" in text
+        assert "└─ 0: eu" in text
+
+    def test_multiline_leaf_stays_on_its_row(self):
+        block = tree_lens({"log": ["one\ntwo"]}, 2, 40)
+        assert block.height == 3
+        assert "└─ 0: one two" in block_to_text(block)
 
     def test_very_narrow_tree_skips_branches(self):
         """When content_width <= 0, branches are skipped."""

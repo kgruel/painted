@@ -475,7 +475,7 @@ def _render_list(
 
 def _render_set(s: set | frozenset, zoom: int, width: int | None) -> Block:
     """Render set/frozenset at zoom levels. Natural sizing (width None) keeps
-    every tag; an int width stops once the budget is spent."""
+    every tag; an int width counts the tags it has no room for."""
     style = Style()
 
     if zoom <= 0:
@@ -487,18 +487,20 @@ def _render_set(s: set | frozenset, zoom: int, width: int | None) -> Block:
     if not s:
         return Block.text("{}", style, width=width)
 
-    tags: list[str] = []
-    total_len = 0
-
-    for item in sorted(s, key=str):
-        tag = f"[{item}]"
-        sep_len = 1 if tags else 0  # space separator
-        if width is not None and total_len + sep_len + display_width(tag) > width:
-            break
-        tags.append(tag)
-        total_len += sep_len + display_width(tag)
-
+    tags = [f"[{item}]" for item in sorted(s, key=str)]
     text = " ".join(tags)
+    if width is None or display_width(text) <= width:
+        return Block.text(text, style, width=width)
+
+    used = shown = 0
+    for tag in tags:
+        used += display_width(tag) + 1
+        if used + len(f"... +{len(tags) - shown - 1} more") > width:
+            break
+        shown += 1
+    if not shown:
+        return Block.text(f"set[{len(s)}]", style, width=width)
+    text = " ".join(tags[:shown]) + f" ... +{len(tags) - shown} more"
     return Block.text(text, style, width=width)
 
 
