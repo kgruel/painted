@@ -93,18 +93,16 @@ new = '''
 [[fault]]
 id = "W8"
 promise = "exact width"
-what = "Fill columns drop the largest-remainder columns (CLIP)"
+what = "Fill columns drop the largest-remainder columns"
 caught_by = ["tests/property/test_column_widths.py::test_fill_columns_share_what_the_others_leave"]
 [[fault.edits]]
 file = "views/components/_table.py"
 old = '''
     for i in by_frac[:remainder]:
         share[i] += 1
-    for i in fill_idx:
-        widths[i] = clamp(floor[i] + share[i], columns[i])'''
+'''
 new = '''
-    for i in fill_idx:
-        widths[i] = clamp(floor[i] + share[i], columns[i])'''
+'''
 
 [[fault]]
 id = "W9"
@@ -3023,18 +3021,14 @@ new = '''
 [[fault]]
 id = "W16"
 promise = "exact width"
-what = "a shrunk table leaves columns nobody uses (FIT)"
+what = "a shrunk column is wider than its content (FIT)"
 caught_by = ["tests/property/test_column_widths.py::test_fit_shrinks_only_the_fills_and_never_drops_anything"]
 [[fault.edits]]
 file = "views/components/_table.py"
 old = '''
-        for i in by_frac[:remainder]:
-            share[i] += 1
-        for i in fill_idx:
-            w = max('''
+clamp(min(w, natural[i]) if overflow == Overflow.FIT else w, columns[i])'''
 new = '''
-        for i in fill_idx:
-            w = max('''
+clamp(w, columns[i])'''
 
 [[fault]]
 id = "B6"

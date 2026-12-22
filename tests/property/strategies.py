@@ -54,27 +54,10 @@ _JAMO = "\u1112\u1161\u11ab"  # the separate letters of U+D55C
 _JOINER = "‍"  # ZWJ — zero-width, splices emoji into clusters
 MIXED_ALPHABET = _ASCII + _NARROW_NONASCII + _WIDE + _COMBINING + _JAMO + _JOINER
 
-# Wide-heavy alphabet: forces 2-column chars against small width boundaries.
-WIDE_ALPHABET = "ab世界\U0001f600"  # a b 世 界 😀
-
 
 def text_st(*, max_size: int = 30) -> st.SearchStrategy[str]:
     """Text drawn from the mixed (heavily non-ASCII) alphabet."""
     return st.text(alphabet=MIXED_ALPHABET, max_size=max_size)
-
-
-def wide_text_st(*, max_size: int = 30) -> st.SearchStrategy[str]:
-    """Text biased toward wide chars, to stress small-width boundaries."""
-    return st.text(alphabet=WIDE_ALPHABET, max_size=max_size)
-
-
-def word_text_st(*, max_words: int = 6, max_word: int = 8) -> st.SearchStrategy[str]:
-    """Space-separated words for exercising Wrap.WORD."""
-    return st.lists(
-        st.text(alphabet=MIXED_ALPHABET, min_size=1, max_size=max_word),
-        min_size=1,
-        max_size=max_words,
-    ).map(" ".join)
 
 
 def styles() -> st.SearchStrategy[Style]:

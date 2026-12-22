@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import replace
 from itertools import combinations
 
-import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -100,8 +99,6 @@ def test_fill_columns_share_what_the_others_leave(layout, slack: int) -> None:
 def test_fit_shrinks_only_the_fills_and_never_drops_anything(layout, over: int, under: int) -> None:
     columns, rows = layout
     fills = [at for at, c in enumerate(columns) if isinstance(c.width, Fill)]
-    if len(fills) > 1:
-        columns = [replace(c, min_width=None) for c in columns]  # see the next test
     natural = widths(columns, rows, None)
     seps = len(columns) - 1
     assert widths(columns, rows, sum(natural) + seps + under, Overflow.FIT) == natural
@@ -115,15 +112,6 @@ def test_fit_shrinks_only_the_fills_and_never_drops_anything(layout, over: int, 
     else:
         assert sum(fitted) + seps <= budget
         assert fitted == [*map(min, natural, widths(columns, rows, budget))]
-
-
-@pytest.mark.xfail(strict=True, reason="what one Fill takes for its min_width, no other gives up")
-def test_fit_stays_in_the_budget_when_one_of_two_fills_is_at_its_least() -> None:
-    columns = [
-        Column(Line.plain("a" * 9), Fill(), min_width=6),
-        Column(Line.plain("a" * 9), Fill()),
-    ]
-    assert sum(widths(columns, [], 9, Overflow.FIT)) + 1 <= 9
 
 
 @given(count=st.integers(0, 9), height=st.integers(1, 6), selected=st.integers(0, 9))

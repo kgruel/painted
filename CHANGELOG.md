@@ -163,6 +163,10 @@ breaking changes.
 - **Half a wide character no longer lands in the last column when a region hangs off the
   buffer.** Terminals wrapped it onto the next row, or scrolled the whole screen when it
   was on the last one. It is a blank now, as at any other edge.
+- **A click after a resize names the row under it.** When the frame grew while the host
+  followed a selected row near the end, the window kept a position past the end.
+- **A `FIT` table with several `Fill` columns stays in its width.** One held at its
+  `min_width` pushed the table past it.
 - **`text_input` always shows its cursor.** It vanished after a wide character at the end
   of a full field, and inside a letter typed as letter plus accent.
 - **`data_explorer` shows the selected row after new data, and marks what it cuts.** A row

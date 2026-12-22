@@ -187,8 +187,6 @@ class Beside:
 
     def resize(self, height: int) -> None:
         old, new = self.model, replace(self.model, height=height)
-        if old.cursor is not None and new.near(old.top) != new:
-            return  # see test_a_click_after_growing_with_a_tracked_row
         content = self.adapter.content
         self.adapter = self.adapter.resize(height)
         assert self.adapter.content is content
@@ -274,7 +272,6 @@ def test_before_the_first_content_the_frame_is_blank(session) -> None:
     assert adapter.resolve(0, 0, frame.token) == Hit(FrameRegion.OUTSIDE)
 
 
-@pytest.mark.xfail(strict=True, reason="resize keeps an offset past the end for a tracked row")
 def test_a_click_after_growing_with_a_tracked_row() -> None:
     adapter = ViewportAdapter(frame_height=4)
     adapter = adapter.publish(block(("fact:1",) * 10), adapter.plan(RenderKey("a", 0, WIDTH)))

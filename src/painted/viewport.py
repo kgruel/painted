@@ -101,13 +101,14 @@ class Viewport:
 
         If index is above the viewport, scrolls up to show it at top.
         If index is below the viewport, scrolls down to show it at bottom.
-        If index is already visible, returns unchanged.
+        If index is already visible, moves only as far as the content reaches.
         """
-        if index < self.offset:
-            return replace(self, offset=max(0, index))
-        elif index >= self.offset + self.visible:
-            return replace(self, offset=self._clamp(index - self.visible + 1))
-        return self
+        offset = self._clamp(self.offset)
+        if index < offset:
+            offset = index
+        elif index >= offset + self.visible:
+            offset = index - self.visible + 1
+        return self.scroll_to(offset)
 
     def with_content(self, content: int) -> Viewport:
         """Return viewport with updated content height, clamping offset if needed."""
