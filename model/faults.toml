@@ -226,13 +226,28 @@ claim = "∀ row ∈ wrapWords 3 [⟨⟨'a', []⟩, false, 0⟩, ⟨⟨'a', []�
 by_law = "wrapWords_fits _ _"
 
 [[fault]]
+law = "wrapWords_no_blank"
+what = "an indent that the first word does not fit after leaves a blank row"
+file = "Floor/Wrap.lean"
+old = "(if row.isEmpty then [] else [row])"
+new = "(if (row ++ gap).isEmpty then [] else [row])"
+claim = "[] ∉ wrapWords 1 [⟨⟨' ', []⟩, false, 0⟩, ⟨⟨'a', []⟩, false, 0⟩]"
+by_law = "fun h => absurd (wrapWords_no_blank _ _ h).2 (by simp [Spaces, Placed.cells, Placed.isSpace])"
+
+[[fault]]
 law = "wrapWords_broken"
 what = "spaces that start the text are lost"
 file = "Floor/Wrap.lean"
 old = "then layWords n (row ++ gap ++ word) more"
 new = "then layWords n (if row.isEmpty then word else row ++ gap ++ word) more"
 claim = "Broken 4 (wrapWords 4 [⟨⟨' ', []⟩, false, 0⟩, ⟨⟨'a', []⟩, false, 0⟩]) [⟨⟨' ', []⟩, false, 0⟩, ⟨⟨'a', []⟩, false, 0⟩]"
-by_law = "wrapWords_broken _ _"
+by_law = """by
+  obtain ⟨indent, rest, e, h, b⟩ := wrapWords_broken 4 [⟨⟨' ', []⟩, false, 0⟩, ⟨⟨'a', []⟩, false, 0⟩]
+  rcases h with rfl | ⟨_, word, more, rfl, _, _, over⟩
+  · rw [List.nil_append] at e; rw [← e] at b; simpa [Placed.cells] using b
+  · have := congrArg (fun gs => (cells gs).length) e
+    simp [cells, Placed.cells] at this over
+    omega"""
 refuted = """fun h => by
   change Broken 4 [[⟨⟨'a', []⟩, false, 0⟩]] _ at h
   generalize e : ([⟨⟨' ', []⟩, false, 0⟩, ⟨⟨'a', []⟩, false, 0⟩] : List (Placed Nat)) = text at h

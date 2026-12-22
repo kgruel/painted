@@ -194,6 +194,7 @@ def wrapCases : List Made := [
     [("ab", "blue"), ("cd", "plain"), ("e", "blue")] 3 "red",
   wrapped "character" "characters: a link goes on across a break" ``wrapChars_keeps
     [("a", "plain"), ("b日cd", "link")] 4,
+  wrapped "character" "characters: a tab is a space" ``control_is_space (plain "ab\tcd") 4,
   wrapped "word" "words: empty text is one blank row" ``fit_row (plain "") 3,
   wrapped "word" "words: text that fits is one row, spaces and all" ``wrapWords_broken (plain "ab  cd") 6,
   wrapped "word" "words: a row ends between words, without its spaces" ``wrapWords_broken
@@ -206,6 +207,15 @@ def wrapCases : List Made := [
   wrapped "word" "words: a wide character too wide for any row is left out" ``wrapWords_broken
     (plain "a 日 b") 1,
   wrapped "word" "words: spaces that start the text are kept" ``wrapWords_broken (plain "  ab cd") 4,
+  wrapped "word" "words: an indent with no room after it for the first word is left out"
+    ``wrapWords_no_blank (plain "    a") 3,
+  wrapped "word" "words: an indent before a word too long for any row is left out" ``wrapWords_broken
+    (plain "  abcde f") 4,
+  wrapped "word" "words: a line of spaces is one blank row" ``wrapWords_no_blank (plain "     ") 3
+    "red",
+  wrapped "word" "words: a tab ends a word" ``control_is_space (plain "ab\tcd") 4,
+  wrapped "word" "words: a tab at a break is left out with the spaces" ``control_is_space
+    (plain "ab \tcd\t\tef") 5,
   wrapped "word" "words: a word of two styles is one word" ``wrapWords_unbroken
     [("ab c", "blue"), ("de", "plain"), (" f", "blue")] 4 "red",
   wrapped "word" "words: a link goes on across a break" ``wrapWords_broken

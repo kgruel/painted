@@ -158,9 +158,61 @@ theorem broken_onto {n : Nat} {rows after : List (List (Placed σ))} {rest : Lis
       obtain ⟨⟨g, more, rfl, hg⟩, tail⟩ := h
       simpa using Broken.inside hg (by simpa using ih tail (by simp) (by simpa using last))
 
+theorem greedy_starts {n room : Nat} {a : List (Placed σ)} {rows : List (List (Placed σ))}
+    (h : Greedy n room (a :: rows)) : ∀ r ∈ rows, r ≠ [] := by
+  induction rows generalizing a room with
+  | nil => simp
+  | cons b rows ih =>
+    obtain ⟨⟨g, more, rfl, _⟩, h⟩ := h
+    simpa using ih h
+
+/-- A word is never broken into a row that has none of it. -/
+theorem fill_no_blank (n : Nat) (word : List (Placed σ)) (ne : word ≠ [])
+    (hw : ∀ g ∈ word, g.cells.length ≤ n) : ∀ r ∈ fill n n word, r ≠ [] := by
+  obtain ⟨row, rows, e, _, _, greedy⟩ := fill_spec n n word hw
+  have flat := fill_flatten n n word
+  rw [e] at flat ⊢
+  intro r hr
+  rcases List.mem_cons.1 hr with rfl | hr
+  · rintro rfl
+    cases rows with
+    | nil => exact ne (by simpa using flat.symm)
+    | cons b rows =>
+      obtain ⟨⟨g, more, rfl, over⟩, _⟩ := greedy
+      have := hw g (by rw [← flat]; simp)
+      simp [cells] at over
+      omega
+  · exact greedy_starts greedy r hr
+
+theorem fill_last (n : Nat) (word : List (Placed σ)) (ne : word ≠ [])
+    (hw : ∀ g ∈ word, g.cells.length ≤ n) : (fill n n word).getLastD [] ≠ [] := by
+  refine fill_no_blank n word ne hw _ ?_
+  rw [List.getLastD_eq_getLast?]
+  cases h : (fill n n word).getLast? with
+  | none => exact absurd (List.getLast?_eq_none_iff.1 h) (fill_ne_nil n n word)
+  | some last => exact List.mem_of_getLast? h
+
+/-- What follows a word: more words, each with spaces before it, and then only spaces. -/
+theorem after_word {more : List (List (Placed σ) × List (Placed σ))} {tail : List (Placed σ)}
+    (ht : Spaces tail) (shape : ∀ p ∈ more, Spaces p.1 ∧ Word p.2) (gaps : ∀ p ∈ more, p.1 ≠ []) :
+    ∀ g ∈ (joined more ++ tail).head?, g.isSpace := by
+  intro g hg
+  cases more with
+  | nil => exact ht g (by simpa using List.mem_of_mem_head? hg)
+  | cons w more =>
+    have ne := gaps w (by simp)
+    have sp := (shape w (by simp)).1
+    cases hgap : w.1 with
+    | nil => exact absurd hgap ne
+    | cons s _ =>
+      rw [hgap] at sp
+      simp [hgap] at hg
+      subst hg
+      exact sp s (by simp)
+
 theorem layWords_broken (n : Nat) (row : List (Placed σ)) (ws) (tail : List (Placed σ))
-    (ht : Spaces tail) (shape : ∀ p ∈ ws, Spaces p.1 ∧ Word p.2) (gaps : ∀ p ∈ ws.tail, p.1 ≠ [])
-    (hw : ∀ p ∈ ws, ∀ g ∈ p.2, g.cells.length ≤ n) :
+    (hrow : row ≠ []) (ht : Spaces tail) (shape : ∀ p ∈ ws, Spaces p.1 ∧ Word p.2)
+    (gaps : ∀ p ∈ ws.tail, p.1 ≠ []) (hw : ∀ p ∈ ws, ∀ g ∈ p.2, g.cells.length ≤ n) :
     Broken n (layWords n row ws) (row ++ (joined ws ++ tail)) := by
   induction ws generalizing row with
   | nil => simpa [layWords] using Broken.ends ht
@@ -170,43 +222,84 @@ theorem layWords_broken (n : Nat) (row : List (Placed σ)) (ws) (tail : List (Pl
     have gaps' : ∀ p ∈ more.tail, p.1 ≠ [] := fun p hp => gaps p (List.mem_of_mem_tail hp)
     unfold layWords
     split
-    · have := ih (row ++ gap ++ word) shape.2 gaps' hw.2
+    · have := ih (row ++ gap ++ word) (by simp [hrow]) shape.2 gaps' hw.2
       simpa using this
     · next over =>
       obtain ⟨first, rest', e, _, _, greedy⟩ := fill_spec n n word hw.1
       have here := broken_onto (e ▸ greedy) (fill_ne_nil n n word)
-        (ih ((fill n n word).getLastD []) shape.2 gaps' hw.2)
+        (ih ((fill n n word).getLastD []) (fill_last n word shape.1.2.1 hw.1) shape.2 gaps' hw.2)
       rw [fill_flatten] at here
-      split
-      · next h =>
-        simp only [List.isEmpty_iff, List.append_eq_nil_iff] at h
-        obtain ⟨rfl, rfl⟩ := h
-        simpa using here
-      · have := Broken.between (row := row) shape.1.1 shape.1.2 ?_ (by omega) here
-        · simpa using this
-        · intro g hg
-          cases more with
-          | nil => exact ht g (by simpa using List.mem_of_mem_head? hg)
-          | cons w more =>
-            have ne := gaps w (by simp)
-            have sp := (shape.2 w (by simp)).1
-            cases hgap : w.1 with
-            | nil => exact absurd hgap ne
-            | cons s _ =>
-              rw [hgap] at sp
-              simp [hgap] at hg
-              subst hg
-              exact sp s (by simp)
+      have := Broken.between (row := row) shape.1.1 shape.1.2
+        (after_word ht shape.2 (by simpa using gaps)) (by omega) here
+      simpa [hrow] using this
 
 /-- Breaking a line between words loses only the spaces where a row ends, and ends a row
-only where the next word, or the next character of a broken word, does not fit. -/
+only where the next word, or the next character of a broken word, does not fit. The spaces
+that start the line are lost too, all of them, if the first word does not fit after them. -/
 theorem wrapWords_broken (n : Nat) (gs : List (Placed σ)) :
-    Broken n (wrapWords n gs) (gs.filter (·.cells.length ≤ n)) := by
+    ∃ indent rest, gs.filter (·.cells.length ≤ n) = indent ++ rest ∧
+      (indent = [] ∨ Overflows n indent rest) ∧ Broken n (wrapWords n gs) rest := by
   obtain ⟨⟨tail, ht, e⟩, shape, gaps⟩ := words_spec (fitting n gs)
-  have := layWords_broken n [] _ tail ht shape gaps ?_
-  · rw [← e] at this; simpa [wrapWords, fitting] using this
-  · intro p hp g hg
+  have small : ∀ p ∈ words (fitting n gs), ∀ g ∈ p.2, g.cells.length ≤ n := by
+    intro p hp g hg
     refine fitting_le (gs := gs) g ?_
+    rw [e]
+    simp only [List.mem_append, List.mem_flatMap]
+    exact .inl ⟨p, hp, .inr hg⟩
+  change ∃ indent rest, fitting n gs = _ ∧ _ ∧ Broken n (layWords n [] (words (fitting n gs))) rest
+  generalize words (fitting n gs) = ws at *
+  rw [e]
+  cases ws with
+  | nil => exact ⟨[], tail, by simp, .inl rfl, by simpa [layWords] using Broken.ends (row := []) ht⟩
+  | cons w more =>
+    obtain ⟨gap, word⟩ := w
+    simp only [List.mem_cons, forall_eq_or_imp] at shape small
+    have gaps' : ∀ p ∈ more.tail, p.1 ≠ [] := fun p hp => gaps p (List.mem_of_mem_tail hp)
+    unfold layWords
+    split
+    · refine ⟨[], gap ++ word ++ (joined more ++ tail), by simp, .inl rfl, ?_⟩
+      exact layWords_broken n _ more tail (by simp [shape.1.2.1]) ht shape.2 gaps' small.2
+    · next over =>
+      obtain ⟨first, rest', e', _, _, greedy⟩ := fill_spec n n word small.1
+      have here := broken_onto (e' ▸ greedy) (fill_ne_nil n n word)
+        (layWords_broken n _ more tail (fill_last n word shape.1.2.1 small.1) ht shape.2 gaps' small.2)
+      rw [fill_flatten] at here
+      refine ⟨gap, word ++ (joined more ++ tail), by simp, .inr ⟨shape.1.1, word, _, rfl, shape.1.2,
+        after_word ht shape.2 (by simpa using gaps), by simpa using over⟩, by simpa using here⟩
+
+theorem layWords_no_blank (n : Nat) (row : List (Placed σ)) (ws) (hrow : row ≠ [] ∨ ws ≠ [])
+    (hw : ∀ p ∈ ws, p.2 ≠ [] ∧ ∀ g ∈ p.2, g.cells.length ≤ n) : ∀ r ∈ layWords n row ws, r ≠ [] := by
+  induction ws generalizing row with
+  | nil => simpa [layWords] using hrow
+  | cons w more ih =>
+    obtain ⟨gap, word⟩ := w
+    simp only [List.mem_cons, forall_eq_or_imp] at hw
+    unfold layWords
+    split
+    · exact ih _ (.inl (by simp [hw.1.1])) hw.2
+    · intro r hr
+      simp only [List.mem_append] at hr
+      rcases hr with (hr | hr) | hr
+      · split at hr
+        · simp at hr
+        · next h => simp only [List.mem_singleton] at hr; simpa [hr] using h
+      · exact fill_no_blank n word hw.1.1 hw.1.2 r (List.dropLast_subset _ hr)
+      · exact ih _ (.inl (fill_last n word hw.1.1 hw.1.2)) hw.2 r hr
+
+/-- A row is blank only if the line has nothing but spaces, and then it is the only one. -/
+theorem wrapWords_no_blank (n : Nat) (gs : List (Placed σ)) (h : [] ∈ wrapWords n gs) :
+    wrapWords n gs = [[]] ∧ Spaces (gs.filter (·.cells.length ≤ n)) := by
+  obtain ⟨⟨tail, ht, e⟩, shape, _⟩ := words_spec (fitting n gs)
+  unfold wrapWords at h ⊢
+  cases hws : words (fitting n gs) with
+  | nil =>
+    rw [hws] at e
+    have e : gs.filter (·.cells.length ≤ n) = tail := by simpa [fitting] using e
+    exact ⟨rfl, e ▸ ht⟩
+  | cons w more =>
+    refine absurd rfl (layWords_no_blank n [] _ (.inr (by simp [hws])) ?_ _ h)
+    intro p hp
+    refine ⟨(shape p hp).2.1, fun g hg => fitting_le (gs := gs) g ?_⟩
     rw [e]
     simp only [List.mem_append, List.mem_flatMap]
     exact .inl ⟨p, hp, .inr hg⟩
@@ -267,10 +360,10 @@ theorem layWords_starts (n : Nat) (row : List (Placed σ)) (ws) :
     split
     · obtain ⟨r, hr, h⟩ := ih (row ++ w.1 ++ w.2)
       exact ⟨r, hr, (by simp : row <+: row ++ w.1 ++ w.2).trans h⟩
-    · by_cases h : (row ++ w.1).isEmpty
+    · by_cases h : row.isEmpty
       · obtain ⟨r, hr, _⟩ := ih ((fill n n w.2).getLastD [])
-        simp only [List.isEmpty_iff, List.append_eq_nil_iff] at h
-        exact ⟨r, List.mem_append.2 (.inr hr), by simp [h.1]⟩
+        simp only [List.isEmpty_iff] at h
+        exact ⟨r, List.mem_append.2 (.inr hr), by simp [h]⟩
       · exact ⟨row, by simp only [h]; simp, List.prefix_refl _⟩
 
 /-- A word that fits on a row is never broken. -/

@@ -494,7 +494,8 @@ def _char_wrap_runs(
     return rows, _ref_grid(lanes, width)
 
 
-_SPACE_RE = re.compile(r"( +)")
+# A control character is shown as a space, so it is one here too.
+_SPACE_RE = re.compile(r"([ \x00-\x1f\x7f-\x9f]+)")
 
 
 def _word_wrap_runs(runs: _StyledRuns, width: int) -> list[_StyledRuns]:
@@ -514,7 +515,7 @@ def _word_wrap_runs(runs: _StyledRuns, width: int) -> list[_StyledRuns]:
         for token in _SPACE_RE.split(text):
             if not token:
                 continue
-            sp = token[0] == " "
+            sp = _SPACE_RE.match(token) is not None
             if segments and segments[-1][0] == sp:
                 segments[-1][1].append((token, style, ref))
             else:

@@ -100,6 +100,19 @@
     ]
   },
   {
+    "name": "characters: a tab is a space",
+    "kind": "wrap",
+    "law": "control_is_space",
+    "text": [{"text": "ab\u0009cd", "widths": [1, 1, 1, 1, 1], "style": "plain"}],
+    "break": "character",
+    "width": 4,
+    "line": "plain",
+    "expect": [
+      [["a", "plain"], ["b", "plain"], [" ", "plain"], ["c", "plain"]],
+      [["d", "plain"], [" ", "plain"], [" ", "plain"], [" ", "plain"]]
+    ]
+  },
+  {
     "name": "words: empty text is one blank row",
     "kind": "wrap",
     "law": "fit_row",
@@ -210,6 +223,72 @@
     "expect": [
       [[" ", "plain"], [" ", "plain"], ["a", "plain"], ["b", "plain"]],
       [["c", "plain"], ["d", "plain"], [" ", "plain"], [" ", "plain"]]
+    ]
+  },
+  {
+    "name": "words: an indent with no room after it for the first word is left out",
+    "kind": "wrap",
+    "law": "wrapWords_no_blank",
+    "text": [{"text": "    a", "widths": [1, 1, 1, 1, 1], "style": "plain"}],
+    "break": "word",
+    "width": 3,
+    "line": "plain",
+    "expect": [[["a", "plain"], [" ", "plain"], [" ", "plain"]]]
+  },
+  {
+    "name": "words: an indent before a word too long for any row is left out",
+    "kind": "wrap",
+    "law": "wrapWords_broken",
+    "text": [{"text": "  abcde f", "widths": [1, 1, 1, 1, 1, 1, 1, 1, 1], "style": "plain"}],
+    "break": "word",
+    "width": 4,
+    "line": "plain",
+    "expect": [
+      [["a", "plain"], ["b", "plain"], ["c", "plain"], ["d", "plain"]],
+      [["e", "plain"], [" ", "plain"], ["f", "plain"], [" ", "plain"]]
+    ]
+  },
+  {
+    "name": "words: a line of spaces is one blank row",
+    "kind": "wrap",
+    "law": "wrapWords_no_blank",
+    "text": [{"text": "     ", "widths": [1, 1, 1, 1, 1], "style": "plain"}],
+    "break": "word",
+    "width": 3,
+    "line": "red",
+    "expect": [[[" ", "red"], [" ", "red"], [" ", "red"]]]
+  },
+  {
+    "name": "words: a tab ends a word",
+    "kind": "wrap",
+    "law": "control_is_space",
+    "text": [{"text": "ab\u0009cd", "widths": [1, 1, 1, 1, 1], "style": "plain"}],
+    "break": "word",
+    "width": 4,
+    "line": "plain",
+    "expect": [
+      [["a", "plain"], ["b", "plain"], [" ", "plain"], [" ", "plain"]],
+      [["c", "plain"], ["d", "plain"], [" ", "plain"], [" ", "plain"]]
+    ]
+  },
+  {
+    "name": "words: a tab at a break is left out with the spaces",
+    "kind": "wrap",
+    "law": "control_is_space",
+    "text": [
+      {
+        "text": "ab \u0009cd\u0009\u0009ef",
+        "widths": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        "style": "plain"
+      }
+    ],
+    "break": "word",
+    "width": 5,
+    "line": "plain",
+    "expect": [
+      [["a", "plain"], ["b", "plain"], [" ", "plain"], [" ", "plain"], [" ", "plain"]],
+      [["c", "plain"], ["d", "plain"], [" ", "plain"], [" ", "plain"], [" ", "plain"]],
+      [["e", "plain"], ["f", "plain"], [" ", "plain"], [" ", "plain"], [" ", "plain"]]
     ]
   },
   {

@@ -44,7 +44,8 @@ def words : List (Placed σ) → List (List (Placed σ) × List (Placed σ))
     | false, more => ([], [g]) :: more
 
 /-- Add words to a row while they fit. A word wider than a whole row is broken at any
-character. The spaces at a break are left out. -/
+character. The spaces at a break are left out, and so are the spaces that start the line
+when the first word does not fit after them. -/
 def layWords (n : Nat) (row : List (Placed σ)) :
     List (List (Placed σ) × List (Placed σ)) → List (List (Placed σ))
   | [] => [row]
@@ -52,7 +53,7 @@ def layWords (n : Nat) (row : List (Placed σ)) :
     if (cells (row ++ gap ++ word)).length ≤ n then layWords n (row ++ gap ++ word) more
     else
       let broken := fill n n word
-      (if (row ++ gap).isEmpty then [] else [row]) ++ broken.dropLast ++
+      (if row.isEmpty then [] else [row]) ++ broken.dropLast ++
         layWords n (broken.getLastD []) more
 
 /-- Break a line between words. -/
@@ -70,6 +71,12 @@ def Greedy (n : Nat) : Nat → List (List (Placed σ)) → Prop
 
 def Spaces (gs : List (Placed σ)) : Prop := ∀ g ∈ gs, g.isSpace
 def Word (gs : List (Placed σ)) : Prop := gs ≠ [] ∧ ∀ g ∈ gs, g.isSpace = false
+
+/-- The spaces that start a line are left out only when the first word of what follows does
+not fit after them. -/
+def Overflows (n : Nat) (indent rest : List (Placed σ)) : Prop :=
+  Spaces indent ∧ ∃ word more, rest = word ++ more ∧ Word word ∧
+    (∀ g ∈ more.head?, g.isSpace) ∧ n < (cells (indent ++ word)).length
 
 /-- Rows that hold all of a text but the spaces where a row ends. A row ends at the end
 of the text, or where the next word does not fit after the spaces, or inside a word where

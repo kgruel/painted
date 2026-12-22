@@ -43,7 +43,11 @@ ZWJ = "\U0001f469\u200d\U0001f4bb"
 def source(line: Line) -> list[CellSeen]:
     """The characters a line declares, each with the style and ref of its span."""
     return [
-        (unicodedata.normalize("NFD", ch)[0], line.style.merge(span.style), span.ref)
+        (
+            " " if unicodedata.category(ch) == "Cc" else unicodedata.normalize("NFD", ch)[0],
+            line.style.merge(span.style),
+            span.ref,
+        )
         for span in line.spans
         for ch in span.text
         if display_width(ch)
@@ -111,7 +115,7 @@ def test_char_wrap_fills_each_row_before_the_next(line: Line, width: int) -> Non
     assert not text
 
 
-@given(line=lines(alphabet="ab   é世\u0301"), width=widths)
+@given(line=lines(alphabet="ab   \té世\u0301"), width=widths)
 @example(Line.plain("a 中"), 1).via("left a blank row at the end")
 @example(Line.plain(f"世a{MARK}"), 1).via("left a blank row at the end")
 @example(Line.plain(f" {MARK} a"), 1).via("left a blank row in the middle")
@@ -119,9 +123,11 @@ def test_char_wrap_fills_each_row_before_the_next(line: Line, width: int) -> Non
 def test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit(
     line: Line, width: int
 ) -> None:
-    line = replace(line, spans=(Span("a"), *line.spans))  # what leading spaces do is not promised
+    """And an indent is kept, or all of it dropped when the first word does not fit after it."""
     text = [c for c in source(line) if display_width(c[0]) <= width]
-    at = 0
+    indent = run(text, of_spaces=True)
+    first = run(text[indent:], of_spaces=False)
+    at = indent if first and width_of(text[: indent + first]) > width else 0
     for y, row in enumerate(shown(cells) for cells in grid(line.wrap(width))):
         if y:
             at += run(text[at:], of_spaces=True)

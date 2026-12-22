@@ -3485,3 +3485,29 @@ old = '''
 new = '''
         derived = [Column(c.header, c.width, ellipsis=c.ellipsis) for c in columns]
 '''
+
+[[fault]]
+id = "W18"
+promise = "exact width"
+what = "an indent that is dropped leaves a blank row"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+        if line:
+            # Word does not fit'''
+new = '''
+        if line or (pending and not lines):
+            # Word does not fit'''
+
+[[fault]]
+id = "W19"
+promise = "control characters"
+what = "a tab does not end a word"
+caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_only_when_the_next_word_does_not_fit"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+re.compile(r"([ \x00-\x1f\x7f-\x9f]+)")'''
+new = '''
+re.compile(r"( +)")'''

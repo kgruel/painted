@@ -87,12 +87,13 @@ Break the line in `text` into rows of exactly `width` columns, and compare the r
 `expect`. `break` says where a row may end:
 
 - `character`: anywhere. A row ends where the next character doesn't fit.
-- `word`: at spaces, which are left out where a row ends and nowhere else. A row ends
-  where the next word doesn't fit. A word wider than a whole row starts a row of its own
-  and is broken at characters.
+- `word`: at spaces, which are left out where a row ends. A row ends where the next word
+  doesn't fit. A word wider than a whole row starts a row of its own and is broken at
+  characters. Spaces that start the text are kept, unless the first word doesn't fit after
+  them: then all of them are left out, and there is no blank row.
 
-A character wider than a whole row is left out. No case has a control character here:
-whether a tab ends a word is not settled.
+A character wider than a whole row is left out. A control character is a space, so a tab
+ends a word.
 
 ### `paint`
 
