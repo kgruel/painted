@@ -99,6 +99,9 @@ breaking changes.
   flags prints its description instead of starting.
 - **An unknown command's message is plain when stderr is redirected**, and an unknown demo
   or doc name goes to stderr, not stdout. `app typo 2>log` wrote escape codes to the log.
+- **`--max-chars` and `--max-lines` limit the default renderer's output at every depth.**
+  With `budgets=True` and no renderer they parsed and did nothing below `-vv` for most
+  data. A nested value over its budget shows as its count, `dict[3]`.
 
 ## [0.15.0] — 2026-09-28
 

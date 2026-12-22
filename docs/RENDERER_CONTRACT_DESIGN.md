@@ -270,7 +270,9 @@ declares structurally impossible, owned by painted's own renderer where
 own logic: **declaring `tags=` with neither `render=` nor `renderer=`
 raises `DeclarationError` at runner construction** (§3) — the dead flag
 is unconstructible. `depth_aliases` and `budgets=True` stay valid with
-the default: transcription consumes depth and the budget facets.
+the default: transcription consumes depth and the budget facets. The
+budgets apply at every depth that shows values or items; `-q` shows only a
+count.
 
 Consequences:
 
