@@ -67,9 +67,10 @@ def evidence_row(
     a host can route clicks on the evidence row through the denotation channel.
 
     It is a row, never a rail: the result is exactly ``width`` columns
-    (clipped/padded per the width contract), so a height-only re-slice never
+    (cut after a whole word, or padded), so a height-only re-slice never
     perturbs width.
     """
+    from ..core._text_width import fit_marker
     from ..core.block import Block
     from ..icon_set import current_icons
     from ..palette import current_palette
@@ -90,7 +91,7 @@ def evidence_row(
     text = label if label is not None else f"{above + below} more rows"
     marker = " ".join(part for part in (icons.ellipsis, direction, text) if part)
 
-    return Block.text(marker, current_palette().muted, width=width, ref=ref)
+    return Block.text(fit_marker(marker, width), current_palette().muted, width=width, ref=ref)
 
 
 def assemble_frame(

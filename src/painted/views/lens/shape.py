@@ -7,7 +7,7 @@ from dataclasses import fields, is_dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
-from ...core._text_width import display_width, truncate, truncate_ellipsis
+from ...core._text_width import display_width, fit_marker, truncate, truncate_ellipsis
 from ._records import (
     child_count,
     child_items,
@@ -51,7 +51,7 @@ def _muted_marker(text: str, width: int | None) -> Block:
 
     style = current_palette().muted
     if width is not None and display_width(text) > width:
-        text = truncate_ellipsis(text, width) if width > 1 else truncate(text, width)
+        text = truncate_ellipsis(text, width)
     return Block.text(text, style, width=width)
 
 
@@ -246,7 +246,7 @@ def _render_enum(value: Enum, width: int | None) -> Block:
     label = format_value(value)
     style = Style()
     if width is not None and display_width(label) > width:
-        label = truncate_ellipsis(label, width) if width > 1 else truncate(label, width)
+        label = truncate_ellipsis(label, width)
     return Block.text(label, style, width=width)
 
 
@@ -265,19 +265,19 @@ def _render_scalar(
         # Truncated value
         text = _cut(value, fidelity) if isinstance(value, str) else format_value(value)
         if width is not None and display_width(text) > width:
-            text = truncate_ellipsis(text, width) if width > 1 else truncate(text, width)
+            text = truncate_ellipsis(text, width)
         return Block.text(text, style, width=width)
 
     # zoom >= 2: full value (with length indicator for long strings). The
     # `max_str` cap is a char budget (fidelity.chars), not a width — it applies
     # under natural sizing too; only the final display-width clip is width-gated.
     max_str = fidelity.chars if fidelity and fidelity.chars > 0 else _MAX_STR_DISPLAY
-    text = format_value(value)
+    whole = text = format_value(value)
     if isinstance(value, str) and display_width(text) > max_str:
-        original_chars = len(value)
-        text = truncate(text, max_str) + f"... [{original_chars} chars]"
+        text = truncate(whole, max_str) + f"... [{len(value)} chars]"
     if width is not None and display_width(text) > width:
-        text = truncate_ellipsis(text, width) if width > 1 else truncate(text, width)
+        # Without the count: cut, it would be a wrong one.
+        text = truncate_ellipsis(whole, min(width, max_str))
     return Block.text(text, style, width=width)
 
 
@@ -308,10 +308,8 @@ def _render_dict(
             text = "{}"
         else:
             shown, more = _within_lines(d.items(), fidelity)
-            pairs = ", ".join(f"{text_of(k)}: {_inline(v, fidelity)}" for k, v in shown) + more
-            if width is not None and display_width(pairs) > width:
-                pairs = truncate_ellipsis(pairs, width) if width > 1 else truncate(pairs, width)
-            text = pairs
+            pairs = ", ".join(f"{text_of(k)}: {_inline(v, fidelity)}" for k, v in shown)
+            text = _with_count(pairs, more, width)
         return Block.text(text, style, width=width)
 
     # zoom >= 2: key-value table
@@ -330,11 +328,7 @@ def _render_dict(
             else min(display_width(key_text) + 1, width // 2)
         )
         if display_width(key_text) > key_col_width:
-            key_text = (
-                truncate_ellipsis(key_text, key_col_width)
-                if key_col_width > 1
-                else truncate(key_text, key_col_width)
-            )
+            key_text = truncate_ellipsis(key_text, key_col_width)
         val_col_width = None if width is None else max(1, width - key_col_width)
         key_block = Block.text(key_text, key_style, width=key_col_width)
         val_block = _shape_lens(
@@ -361,11 +355,7 @@ def _render_dict(
     for key, value in items:
         key_text = text_of(key) + ":"
         if display_width(key_text) > key_col_width:
-            key_text = (
-                truncate_ellipsis(key_text, key_col_width)
-                if key_col_width > 1
-                else truncate(key_text, key_col_width)
-            )
+            key_text = truncate_ellipsis(key_text, key_col_width)
         key_block = Block.text(key_text, key_style, width=key_col_width)
 
         # Render value recursively with reduced zoom
@@ -378,7 +368,7 @@ def _render_dict(
         rows.append(row)
 
     if truncated:
-        footer = Block.text(f"... +{truncated} more", Style(dim=True), width=width)
+        footer = _footer(f"... +{truncated} more", width)
         rows.append(footer)
 
     if not rows:
@@ -431,9 +421,9 @@ def _render_list(
                     break
                 items.append(item_str)
                 total_len += sep_len + item_w
-            text = ", ".join(items) + more
-            if more and width is not None:
-                text = truncate_ellipsis(text, width)
+            text = ", ".join(items)
+            if more:
+                text = _with_count(text, more, width)
         return Block.text(text, style, width=width)
 
     # zoom >= 2: vertical list
@@ -475,7 +465,7 @@ def _render_list(
                 rows.append(Block([indent_cells], len(indent_cells)))
 
     if truncated:
-        footer = Block.text(f"... +{truncated} more", Style(dim=True), width=width)
+        footer = _footer(f"... +{truncated} more", width)
         rows.append(footer)
 
     # Fit to exact width: the "- " prefix can push a row past its budget at narrow
@@ -515,6 +505,21 @@ def _cut(text: str, fidelity: Fidelity | None) -> str:
     if fidelity is None or not fidelity.has_char_limit:
         return text
     return truncate_ellipsis(text, fidelity.chars)
+
+
+def _with_count(text: str, more: str, width: int | None) -> str:
+    """Text and the count of what was left out of it. If the count does not fit, it goes
+    as a whole: half of it would be another number."""
+    if width is None or display_width(text + more) <= width:
+        return text + more
+    without = text + " ..." * bool(more)
+    return without if display_width(without) <= width else truncate_ellipsis(text, width)
+
+
+def _footer(marker: str, width: int | None) -> Block:
+    """The row that counts what is left out."""
+    text = marker if width is None else fit_marker(marker, width)
+    return Block.text(text, Style(dim=True), width=width)
 
 
 def _within_lines(items: Collection[Any], fidelity: Fidelity | None) -> tuple[list[Any], str]:

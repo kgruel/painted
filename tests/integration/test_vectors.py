@@ -122,11 +122,7 @@ def replay(terminal: Terminal, old: Buffer, new: Buffer) -> str:
 
 
 def answers(case: Case, got: object, form: Callable[[Any], object] = lambda rows: rows) -> None:
-    """An open question takes either answer, but nothing else."""
-    if "answers" in case:
-        assert got in [form(answer) for answer in case["answers"].values()]
-    else:
-        assert got == form(case["expect"])
+    assert got == form(case["expect"])
 
 
 # --- Text --------------------------------------------------------------------
@@ -153,7 +149,13 @@ def text_paths(case: Case) -> Iterator[tuple[str, Check]]:
     line, width = line_of(case["text"], case["line"]), case["width"]
     yield "Line.to_block", only_row(case, lambda: line.to_block(width))
     if width is not None:
-        yield "Line.truncate", only_row(case, lambda: line.truncate(width).to_block(width))
+
+        def shorter(case: Case) -> None:
+            (row,) = rows_of(line.truncate(width).to_block(None))
+            assert row == case["expect"][: len(row)]
+            assert all(char == " " for char, _ in case["expect"][len(row) :])
+
+        yield "Line.truncate", shorter
     if one := one_style(case):
         yield "Block.text", only_row(case, lambda: Block.text(*one, width=width))
         yield "Block.column", only_row(case, lambda: Block.column([one], width=width))

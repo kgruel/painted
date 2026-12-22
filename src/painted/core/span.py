@@ -109,8 +109,8 @@ class Line:
         with its characters across line breaks. `wrap` mirrors `Block.text`'s
         modes exactly — the same operation `Block.text(..., wrap=...)` gives a
         single-style `str`, one rung up in style richness. Defaults to
-        `Wrap.WORD`. Pad cells and the ELLIPSIS marker inherit the Line's base
-        style.
+        `Wrap.WORD`. Pad cells are in the Line's base style. The ELLIPSIS marker is
+        in the style of what it hides, and has its ref.
         """
         from .block import Wrap, _wrap_runs
 

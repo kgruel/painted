@@ -211,7 +211,7 @@
     ],
     "width": 2,
     "line": "plain",
-    "expect": [["a", "bold"], [" ", "plain"]]
+    "expect": [["a", "bold"], [" ", "reverse"]]
   },
   {
     "name": "colors that differ only in the color",
@@ -387,12 +387,21 @@
     "expect": [["a", "red"], ["b", "blue"], ["c", "red"], [" ", "red"]]
   },
   {
-    "name": "a wide character cut in a line with a style",
+    "name": "what is left of a wide character keeps its style",
     "kind": "text",
     "law": "fit_keeps",
-    "text": [{"text": "a", "widths": [1], "style": "blue"}, {"text": "日", "widths": [2], "style": "blue"}],
+    "text": [{"text": "a", "widths": [1], "style": "plain"}, {"text": "日", "widths": [2], "style": "blue"}],
     "width": 2,
     "line": "red",
-    "expect": [["a", "blue"], [" ", "red"]]
+    "expect": [["a", "red"], [" ", "blue"]]
+  },
+  {
+    "name": "what is left of a linked character keeps its link",
+    "kind": "text",
+    "law": "fit_keeps",
+    "text": [{"text": "日本", "widths": [2, 2], "style": "link"}],
+    "width": 3,
+    "line": "plain",
+    "expect": [["日", "link"], ["", "link"], [" ", "link"]]
   }
 ]

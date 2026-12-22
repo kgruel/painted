@@ -25,9 +25,6 @@ case. All cases have:
 | `law` | The theorem in `model/Laws` that the case is an instance of |
 | `expect` | The one right answer |
 
-A case in `questions.json` has `question` and `answers` in place of `law` and
-`expect`. Nobody has ruled on it yet. Accept any of its answers, and nothing else.
-
 **A cell** is `[character, style]`, one for each column. A wide character takes two:
 its left half `["日", "plain"]`, then its right half, whose character is the empty
 string, `["", "plain"]`. A right half is not a blank, `[" ", "plain"]`: a diff that can't
@@ -77,13 +74,17 @@ condition, for a block that hangs off an edge as much as for one that fits.
 ### `text`
 
 Turn the runs in `text` into one row. If `width` is a number, clip or pad to exactly
-that many columns. If it is null, use as many as the text takes. Compare the row with
-`expect`.
+that many columns. If it is null, use as many as the text takes. Padding is in the line's
+own style. A column that is left because a wide character was cut there is a blank with
+that character's style and link. Compare the row with `expect`.
 
 ### `ellipsis`
 
-The same with a `width`, but text that doesn't fit ends in the run `marker`, in the line's
-own style. Compare the row with `expect`.
+The same with a `width`, but text that doesn't fit ends in `marker`, right after the last
+character that is kept. The marker stands for what it hides: it has the style and link of
+the first character that is not shown, and so has a column left after it. A marker that
+doesn't fit is cut too, but it is never left out to show text. Compare the row with
+`expect`.
 
 ### `wrap`
 

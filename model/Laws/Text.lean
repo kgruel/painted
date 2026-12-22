@@ -84,84 +84,143 @@ theorem take_longest (n : Nat) (gs : List (Placed σ)) : Longest n (take n gs) g
       simp [cells]
       omega
 
-/-- Clipping keeps the longest start of the text that fits, then blanks. -/
+/-- What is cut, and whose style the first of it has. -/
+theorem take_cut (n : Nat) (gs : List (Placed σ)) :
+    (take n gs = gs ∧ cutStyle n gs = none) ∨
+    ∃ g more, gs = take n gs ++ g :: more ∧ cutStyle n gs = some g.style := by
+  induction gs generalizing n with
+  | nil => simp [take, cutStyle]
+  | cons g rest ih =>
+    unfold take cutStyle
+    split
+    · rcases ih (n - g.cells.length) with ⟨h, h'⟩ | ⟨g', more, h, h'⟩
+      · exact .inl ⟨by rw [h], h'⟩
+      · exact .inr ⟨g', more, by rw [List.cons_append, ← h], h'⟩
+    · exact .inr ⟨g, rest, rfl, rfl⟩
+
+theorem take_all (n : Nat) (gs : List (Placed σ)) (h : (cells gs).length ≤ n) :
+    take n gs = gs ∧ cutStyle n gs = none := by
+  rcases take_cut n gs with h' | ⟨g, more, e, _⟩
+  · exact h'
+  · obtain ⟨_, rest, e', hmore⟩ := take_longest n gs
+    have : rest = g :: more := List.append_cancel_left (e'.symm.trans e)
+    have := hmore g more this
+    have : (cells gs).length = (cells (take n gs)).length + (g.cells.length + (cells more).length) := by
+      conv => lhs; rw [e]
+      simp [cells]
+    omega
+
+theorem take_some (n : Nat) (gs : List (Placed σ)) (h : n < (cells gs).length) :
+    ∃ g more, gs = take n gs ++ g :: more ∧ cutStyle n gs = some g.style := by
+  rcases take_cut n gs with ⟨h', _⟩ | h'
+  · have := take_width n gs
+    rw [h'] at this
+    omega
+  · exact h'
+
+/-- The style of what is cut is the style of the column where it is cut, even if a wide
+glyph starts one column before. -/
+theorem cut_column (n : Nat) (gs : List (Placed σ)) (h : n < (cells gs).length) :
+    (cells gs)[n]?.map Cell.style = cutStyle n gs := by
+  induction gs generalizing n with
+  | nil => simp [cells] at h
+  | cons g rest ih =>
+    unfold cutStyle
+    simp only [cells_cons, List.length_append] at h ⊢
+    split
+    · next fits =>
+      rw [List.getElem?_append_right fits]
+      exact ih _ (by omega)
+    · next over =>
+      rw [List.getElem?_append_left (by omega)]
+      cases hw : g.wide
+      · have : n = 0 := by simp [Placed.cells, hw] at over; omega
+        subst this
+        simp [Placed.cells, hw, Cell.style]
+      · have : n = 0 ∨ n = 1 := by simp [Placed.cells, hw] at over; omega
+        rcases this with rfl | rfl <;> simp [Placed.cells, hw, Cell.style]
+
+/-- Clipping keeps the longest start of the text that fits. Then come blanks: in the style
+of the wide glyph that was cut there, or as padding if nothing was. -/
 theorem fit_keeps (n : Nat) (pad : σ) (gs : List (Placed σ)) :
-    ∃ kept, Longest n kept gs ∧
-      fit n pad gs = cells kept ++ List.replicate (n - (cells kept).length) (blank pad) :=
-  ⟨_, take_longest n gs, rfl⟩
+    ∃ kept rest, gs = kept ++ rest ∧ Longest n kept gs ∧
+      fit n pad gs = cells kept ++ List.replicate (n - (cells kept).length)
+        (blank ((rest.head?.map (·.style)).getD pad)) := by
+  rcases take_cut n gs with ⟨h, h'⟩ | ⟨g, more, h, h'⟩
+  · refine ⟨take n gs, [], by simp [h], take_longest n gs, by simp [fit, padTo, h']⟩
+  · exact ⟨take n gs, g :: more, h, take_longest n gs, by simp [fit, padTo, h']⟩
 
 /-- Text clipped or padded to `n` columns fills exactly `n`. -/
 theorem fit_width (n : Nat) (pad : σ) (gs : List (Placed σ)) : (fit n pad gs).length = n := by
-  obtain ⟨_, ⟨h, _⟩, e⟩ := fit_keeps n pad gs
+  obtain ⟨_, _, _, ⟨h, _⟩, e⟩ := fit_keeps n pad gs
   rw [e]; simp; omega
 
 /-- Clipping and padding leave no half of a wide character alone. -/
 theorem fit_whole (n : Nat) (pad : σ) (gs : List (Placed σ)) : Whole ((fit n pad gs)[·]?) := by
-  obtain ⟨_, _, e⟩ := fit_keeps n pad gs
+  obtain ⟨_, _, _, _, e⟩ := fit_keeps n pad gs
   rw [e]; exact whole_append (cells_whole _) (whole_blanks _ _)
 
+theorem fit_all (n : Nat) (pad : σ) (gs : List (Placed σ)) (h : (cells gs).length ≤ n) :
+    fit n pad gs = cells gs ++ List.replicate (n - (cells gs).length) (blank pad) := by
+  obtain ⟨h1, h2⟩ := take_all n gs h
+  simp [fit, padTo, h1, h2]
+
 /-- Text that fits is never marked as cut. -/
-theorem ellipsize_fits (r : Rulings) (n : Nat) (pad : σ) (marker gs : List (Placed σ))
+theorem ellipsize_fits (n : Nat) (pad : σ) (marker gs : List (Placed σ))
     (h : (cells gs).length ≤ n) :
-    ellipsize r n pad marker gs =
+    ellipsize n pad marker gs =
       cells gs ++ List.replicate (n - (cells gs).length) (blank pad) := by
-  have : take n gs = gs := by
-    obtain ⟨_, rest, e, hmore⟩ := take_longest n gs
-    cases rest with
-    | nil => simpa using e.symm
-    | cons g more =>
-      have := hmore g more rfl
-      have : (cells gs).length = (cells (take n gs)).length + (g.cells.length + (cells more).length) := by
-        conv => lhs; rw [e]
-        simp [cells]
-      omega
-  simp [ellipsize, h, fit, padTo, this]
+  simp only [ellipsize, h, ite_true]
+  exact fit_all n pad gs h
 
-/-- Text that is cut keeps the longest start that leaves room for the whole
-marker, and the spare columns are blank. -/
-theorem ellipsize_cuts (r : Rulings) (n : Nat) (pad : σ) (marker gs : List (Placed σ))
-    (cut : n < (cells gs).length) (room : (cells marker).length < n) :
-    ∃ kept, Longest (n - (cells marker).length) kept gs ∧
-      let spare := List.replicate (n - (cells kept).length - (cells marker).length) (blank pad)
-      ellipsize r n pad marker gs =
-        if r.markerAtEdge then cells kept ++ spare ++ cells marker
-        else cells kept ++ cells marker ++ spare := by
-  refine ⟨_, take_longest _ gs, ?_⟩
-  have h1 : ¬ (cells gs).length ≤ n := by omega
-  have h2 : ¬ n ≤ (cells marker).length := by omega
-  simp only [ellipsize, h1, h2, padTo, List.length_append, ite_false]
-  have e1 : ∀ k m : Nat, n - m - k = n - k - m := by omega
-  have e2 : ∀ k m : Nat, n - (k + m) = n - k - m := by omega
-  rw [e1, e2]
+theorem restyle_width (s : σ) (gs : List (Placed σ)) :
+    (cells (restyle s gs)).length = (cells gs).length := by
+  induction gs with
+  | nil => rfl
+  | cons g rest ih =>
+    simp only [restyle, List.map_cons, cells_cons, List.length_append] at *
+    rw [ih]
+    cases h : g.wide <;> simp [Placed.cells, h]
 
-/-- A row with no room beside the marker shows the marker or the text, clipped. -/
-theorem ellipsize_no_room (r : Rulings) (n : Nat) (pad : σ) (marker gs : List (Placed σ))
-    (cut : n < (cells gs).length) (room : n ≤ (cells marker).length) :
-    ellipsize r n pad marker gs = fit n pad (if r.markerWins then marker else gs) := by
-  have h1 : ¬ (cells gs).length ≤ n := by omega
-  simp [ellipsize, h1, room]
+theorem cells_append (a b : List (Placed σ)) : cells (a ++ b) = cells a ++ cells b := by
+  simp [cells]
 
-/-- Text cut with an ellipsis to `n` columns fills exactly `n`. -/
-theorem ellipsize_width (r : Rulings) (n : Nat) (pad : σ) (marker gs : List (Placed σ)) :
-    (ellipsize r n pad marker gs).length = n := by
-  by_cases fits : (cells gs).length ≤ n
-  · rw [ellipsize_fits _ _ _ _ _ fits]; simp; omega
-  by_cases room : (cells marker).length < n
-  · obtain ⟨_, ⟨h, _⟩, e⟩ := ellipsize_cuts r n pad marker gs (by omega) room
-    rw [e]; split <;> simp <;> omega
-  · rw [ellipsize_no_room _ _ _ _ _ (by omega) (by omega), fit_width]
+/-- Text that is cut keeps the longest start that leaves room for the marker. The marker is
+right after it, and a spare column after that, both in the style of the first glyph that is
+not shown. -/
+theorem ellipsize_cuts (n : Nat) (pad : σ) (marker gs : List (Placed σ))
+    (cut : n < (cells gs).length) (room : (cells marker).length ≤ n) :
+    ∃ kept g more, gs = kept ++ g :: more ∧ Longest (n - (cells marker).length) kept gs ∧
+      ellipsize n pad marker gs = cells kept ++ cells (restyle g.style marker) ++
+        List.replicate (n - (cells kept).length - (cells marker).length) (blank g.style) := by
+  obtain ⟨g, more, e, s⟩ := take_some (n - (cells marker).length) gs (by omega)
+  refine ⟨_, g, more, e, take_longest _ gs, ?_⟩
+  have := take_width (n - (cells marker).length) gs
+  rw [ellipsize, ite_eq_right (by omega)]
+  simp only [s, Option.getD_some]
+  rw [fit_all _ _ _ (by simp only [cells_append, List.length_append, restyle_width]; omega)]
+  simp only [cells_append, List.length_append, restyle_width, Nat.sub_sub]
 
-/-- Cutting with an ellipsis leaves no half of a wide character alone. -/
-theorem ellipsize_whole (r : Rulings) (n : Nat) (pad : σ) (marker gs : List (Placed σ)) :
-    Whole ((ellipsize r n pad marker gs)[·]?) := by
-  by_cases fits : (cells gs).length ≤ n
-  · rw [ellipsize_fits _ _ _ _ _ fits]; exact whole_append (cells_whole _) (whole_blanks _ _)
-  by_cases room : (cells marker).length < n
-  · obtain ⟨_, _, e⟩ := ellipsize_cuts r n pad marker gs (by omega) room
-    rw [e]; split
-    · exact whole_append (whole_append (cells_whole _) (whole_blanks _ _)) (cells_whole _)
-    · exact whole_append (whole_append (cells_whole _) (cells_whole _)) (whole_blanks _ _)
-  · rw [ellipsize_no_room _ _ _ _ _ (by omega) (by omega)]; exact fit_whole _ _ _
+/-- With no room for the whole marker, as much of it is shown as fits, and no text: a cut is
+never hidden. -/
+theorem ellipsize_no_room (n : Nat) (pad : σ) (marker : List (Placed σ)) (g : Placed σ)
+    (more : List (Placed σ)) (cut : n < (cells (g :: more)).length)
+    (none : n ≤ (cells marker).length) :
+    ellipsize n pad marker (g :: more) = fit n g.style (restyle g.style marker) := by
+  have h0 : n - (cells marker).length = 0 := by omega
+  have pos : ¬ g.cells.length ≤ 0 := by cases h : g.wide <;> simp [Placed.cells, h]
+  rw [ellipsize, ite_eq_right (by omega), h0]
+  simp [take, cutStyle, pos]
+
+/-- A marked row fills exactly `n` columns. -/
+theorem ellipsize_width (n : Nat) (pad : σ) (marker gs : List (Placed σ)) :
+    (ellipsize n pad marker gs).length = n := by
+  unfold ellipsize; split <;> exact fit_width _ _ _
+
+/-- A marked row leaves no half of a wide character alone. -/
+theorem ellipsize_whole (n : Nat) (pad : σ) (marker gs : List (Placed σ)) :
+    Whole ((ellipsize n pad marker gs)[·]?) := by
+  unfold ellipsize; split <;> exact fit_whole _ _ _
 
 /-! ## Every character, in order -/
 

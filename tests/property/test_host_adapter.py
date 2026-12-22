@@ -18,6 +18,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from painted import ASCII_ICONS, Block, IconSet, Style, join_vertical, use_icons
+from painted.core import display_width
 from painted.core.errors import ContractError
 from painted.host import Frame, FrameRegion, Hit, Plan, RenderAction, RenderKey, ViewportAdapter
 from painted.views import assemble_frame
@@ -301,6 +302,11 @@ def test_a_frame_is_its_height_and_says_how_much_it_leaves_out(
                 lines[-1] = lines[-1].rpartition(f"{rows - model.room} more rows")[0] + label
             if ascii_only:
                 lines[-1] = lines[-1].replace("…", "...").replace("▲", "^").replace("▼", "v")
+        if model.overflows and height:
+            # What does not fit is left out by the word, so the number is never cut.
+            words = lines[-1].split(" ")
+            starts = [" ".join(words[:n]) for n in range(len(words), 1, -1)]
+            lines[-1] = next((s for s in starts if display_width(s) <= width), words[0])
         expected = [Block.text(line, Style(), width=width) for line in lines]
     assert (frame.width, frame.height) == (width, height)
     assert [row_text(frame, y) for y in range(height)] == [row_text(row, 0) for row in expected]

@@ -146,11 +146,10 @@ def test_a_title_is_whole_or_marked_or_not_there(
         framed = border(Block.empty(width, 1), style=style, title=title, title_style=title_style)
 
     room = max(0, width - 1)  # one cell of line stays before the title
-    starts = [title[:n] + marker for n in range(len(title), 0, -1)]
-    choices = [f" {title} ", f" {title}", title, *starts] if title else []
-    text = next((choice for choice in choices if display_width(choice) <= room), "")
-    if text in starts and display_width(text) < room:
-        return  # the spare column beside a cut wide character: see the next test
+    starts = [title[:n] + marker for n in range(len(title), -1, -1)]
+    markers = [marker[:n] for n in range(len(marker), -1, -1)]
+    choices = [f" {title} ", f" {title}", title, *starts, *markers] if title else [""]
+    text = next(choice for choice in choices if display_width(choice) <= room)
     (drawn,) = grid(Block.text(text, title_style or style))
     line = ("─", style, None)
     assert grid(framed)[0] == [
@@ -166,23 +165,18 @@ def test_a_title_is_whole_or_marked_or_not_there(
 def test_truncating_keeps_the_start_and_marks_the_cut(
     block: Block, width: int, marker: str
 ) -> None:
-    """A cut wide character leaves a spare column, before or after the marker: that is
-    not settled (``vectors/questions.json``), nor is what to show with no room for both."""
+    """The marker is all that shows if there is no room for both, and is cut if it must be.
+    It has the style and ref of what it hides, and so has the column a wide one leaves."""
     short = truncate(block, width, ellipsis=marker)
     if width >= block.width:
         assert short is block
         return
     assert (short.width, short.height) == (max(width, 0), block.height)
-    rows = grid(short)
-    if width <= len(marker):
-        return
-    budget = width - len(marker)
-    for row, whole in zip(rows, grid(block), strict=True):
-        cut_wide = display_width(whole[budget - 1][0]) == 2
-        kept = budget - cut_wide
-        assert row[:kept] == whole[:kept]
-        assert sorted(char for char, _, _ in row[kept:]) == sorted(" " * cut_wide + marker)
-        assert {(style, ref) for _, style, ref in row[kept:]} <= {whole[budget][1:]}
+    room = max(width - len(marker), 0)
+    for row, whole in zip(grid(short) if width > 0 else [], grid(block), strict=width > 0):
+        kept = room - (whole[room][0] == "")
+        tail = f"{marker[:width]:<{width - kept}}"
+        assert row == whole[:kept] + [(char, *whole[room][1:]) for char in tail]
 
 
 @given(block=blocks(), width=st.integers(-1, 12))

@@ -161,22 +161,23 @@ def truncate(text: str, max_width: int) -> str:
 
 
 def truncate_ellipsis(text: str, max_width: int, *, ellipsis: str | None = None) -> str:
-    """Truncate text with an ellipsis if it exceeds max_width columns.
+    """Text cut to ``max_width`` columns, ending in an ellipsis if anything was cut.
 
-    ``ellipsis=None`` (the default) reads the ambient ``IconSet.ellipsis`` so the
-    marker degrades to ASCII under ``use_icons(ASCII_ICONS)``; pass an explicit
-    string to override.
+    The ellipsis goes before the text: with room for only one of them it is what shows, and
+    with less it is cut itself. A letter alone would look like the whole value.
+
+    ``ellipsis=None`` (the default) reads the ambient ``IconSet.ellipsis``, so the marker
+    degrades to ASCII under ``use_icons(ASCII_ICONS)``.
     """
-    if ellipsis is None:
-        ellipsis = current_icons().ellipsis
-    if max_width <= 0:
-        return ""
-
     if display_width(text) <= max_width:
         return text
+    marker = truncate(current_icons().ellipsis if ellipsis is None else ellipsis, max_width)
+    return truncate(text, max_width - display_width(marker)) + marker
 
-    ell_w = display_width(ellipsis)
-    if ell_w <= 0 or ell_w >= max_width:
-        return truncate(text, max_width)
 
-    return truncate(text, max_width - ell_w) + ellipsis
+def fit_marker(text: str, max_width: int) -> str:
+    """A marker such as ``… +12 more``, cut after a whole word, so that a number in it is
+    never cut to a smaller one."""
+    while display_width(text) > max_width and " " in text:
+        text = text.rpartition(" ")[0]
+    return truncate(text, max_width)

@@ -116,13 +116,33 @@ def test_a_callers_node_keeps_its_cells_and_refs_and_only_blanks_go_unmarked(
     given_ = [(cell, node.cell_ref(x, 0)) for x, cell in enumerate(node.row(0))]
     drawn = [(cell, block.cell_ref(x, 0)) for x, cell in enumerate(block.row(0))]
     blank = (EMPTY_CELL, None)
-    mark = [(Cell(char, Style()), None) for char in icons.ellipsis]
     if all(cell == blank for cell in given_[width:]):
         assert drawn == (given_ + [blank] * width)[:width]
-    elif width > len(mark):
-        assert drawn == given_[: width - len(mark)] + mark
-    else:
-        assert drawn == given_[:width]
+        return
+    marker = icons.ellipsis[:width]
+    hidden, ref = given_[width - len(marker)]
+    mark = [(Cell(char, hidden.style), ref) for char in marker]
+    assert drawn == given_[: width - len(marker)] + mark
+
+
+@pytest.mark.parametrize(
+    ("data", "zoom", "count"),
+    [
+        (["ab"] * 140, 1, "120"),
+        (["ab"] * 140, 2, "120"),
+        ({f"k{i}": "ab" for i in range(140)}, 1, "120"),
+        ({f"k{i}": "ab" for i in range(140)}, 2, "120"),
+        ("word " * 60, 2, "300"),
+    ],
+)
+def test_a_count_of_what_is_left_out_is_never_cut(data, zoom: int, count: str) -> None:
+    """Half of ``... +120 more`` would be another number."""
+    found = set()
+    for width in range(1, 260):
+        shown = "\n".join(lines(shape_lens(data, zoom, width, fidelity=Fidelity(zoom, lines=20))))
+        found |= {*re.findall(r"[+\[](\d+)", shown)}
+        assert found <= {count}, width
+    assert found == {count}
 
 
 def test_a_callers_node_is_one_row_and_is_told_its_key_value_and_depth() -> None:

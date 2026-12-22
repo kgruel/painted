@@ -317,8 +317,11 @@ class Writer:
             if not w.cell.char:
                 continue  # a right half is drawn with its left
 
-            # Where a terminal draws what joins the character before it is not known.
-            if w.x != cursor_x or w.y != cursor_y or not stands_alone(w.cell.char[0]):
+            # Terminals differ on the width of a character of several code points, and on what
+            # joins the one before or after it, so the cursor is moved to such a one and on.
+            char = w.cell.char
+            plain = len(char) == 1 and stands_alone(char)
+            if w.x != cursor_x or w.y != cursor_y or not (plain or stands_alone(char[0])):
                 # A cursor jump breaks link adjacency: an open link must not
                 # bleed across cells the frame didn't write.
                 if last_ref is not None:
@@ -341,12 +344,9 @@ class Writer:
                     parts.append(self.open_hyperlink(uri))
                 last_ref = target_ref
 
-            parts.append(w.cell.char)
+            parts.append(char)
 
-            # Terminals differ on the width of a character of several code points, and on
-            # what joins the next one, so after such a character the cursor is moved.
-            sure = len(w.cell.char) == 1 and stands_alone(w.cell.char)
-            cursor_x = w.x + display_width(w.cell.char) if sure else -1
+            cursor_x = w.x + display_width(char) if plain else -1
             cursor_y = w.y
 
         if last_ref is not None:

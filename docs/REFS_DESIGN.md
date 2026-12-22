@@ -68,7 +68,8 @@ truncate, vslice, paint. Overwriting a cell without a ref clears the ref
 (`Buffer.put`/`put_text` null the slot): an annotation is only as fresh as
 the last paint. When half of a wide character is cut off, or written over, the
 blank left in its place keeps its ref as it keeps its style. Padding that no
-character stood in has only a ref given to the whole block.
+character stood in has only a ref given to the whole block. An ellipsis has the ref
+of the first character it hides, so a link that is cut can still be followed there.
 
 ## 3. The naming pass — `id` becomes `ref`
 

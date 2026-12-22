@@ -15,6 +15,8 @@ from ._row_ops import (
     blank_cell,
     cells_from_text,
     check_row,
+    cut_row,
+    ellipsized,
     pad_row,
     paired,
 )
@@ -649,7 +651,7 @@ def _wrap_runs(
     """Wrap a styled-run stream into a Block — the seam behind `Line.wrap`,
     `Line.to_block`, and `Block.text`'s width-honoring modes.
 
-    `pad_style` styles the trailing pad cells (and the ellipsis marker); it is
+    `pad_style` styles the trailing pad cells; it is
     the reflowing generalization of `Line.to_block` (which is `Wrap.NONE` per
     segment). A newline in any run is a hard break: segments split first, the
     wrap mode applies within each segment, and the segment rows stack
@@ -702,28 +704,15 @@ def _wrap_runs(
             lanes.append(_pad_refs(refs, width) if refs is not None else None)
         return _built(word_rows, width, ref, _ref_grid(lanes, width))
 
-    if wrap == Wrap.NONE:
-        cells, refs = _cells_from_runs(runs, max_width=width)
-        return _row_block(cells, refs, width, pad_style, ref)
-
-    if wrap == Wrap.ELLIPSIS:
-        if _runs_width(runs) <= width:
-            cells, refs = _cells_from_runs(runs, max_width=width)
-        else:
+    if wrap == Wrap.NONE or wrap == Wrap.ELLIPSIS:
+        # Two columns over: enough to tell that the line is wider, whatever is at the cut.
+        cells, refs = _cells_from_runs(runs, max_width=width + 2)
+        if len(cells) > width and wrap == Wrap.ELLIPSIS:
             from ..icon_set import current_icons
 
-            ellipsis = current_icons().ellipsis
-            ell_w = display_width(ellipsis)
-            ell_runs: _StyledRuns = [(ellipsis, pad_style, None)]
-            if ell_w >= width:
-                cells, refs = _cells_from_runs(ell_runs, max_width=width)
-            else:
-                cells, refs = _cells_from_runs(runs, max_width=width - ell_w)
-                ell_cells, _ = _cells_from_runs(ell_runs)
-                if refs is not None:
-                    # The marker denotes nothing — it is loss evidence, not content.
-                    refs.extend([None] * len(ell_cells))
-                cells.extend(ell_cells)
+            cells, refs = ellipsized(cells, refs, width, current_icons().ellipsis)
+        elif len(cells) > width:
+            cells, refs = list(cut_row(cells, 0, width)), refs and refs[:width]
         return _row_block(cells, refs, width, pad_style, ref)
 
     raise ContractError(f"Unknown wrap mode: {wrap}")

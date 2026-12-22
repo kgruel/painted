@@ -12,14 +12,10 @@ namespace Floor
 
 variable {σ : Type}
 
-theorem cells_append (a b : List (Placed σ)) : cells (a ++ b) = cells a ++ cells b := by
-  simp [cells]
-
 /-- A row that fits is shown whole, then blanks. -/
 theorem fit_row (n : Nat) (pad : σ) (row : List (Placed σ)) (h : (cells row).length ≤ n) :
-    fit n pad row = cells row ++ List.replicate (n - (cells row).length) (blank pad) := by
-  have := ellipsize_fits ⟨false, false⟩ n pad [] row h
-  simpa [ellipsize, h] using this
+    fit n pad row = cells row ++ List.replicate (n - (cells row).length) (blank pad) :=
+  fit_all n pad row h
 
 /-! ## At any character -/
 

@@ -206,10 +206,9 @@ rows_of_text = st.lists(words, min_size=1, max_size=4)
 
 
 def is_cut(shown: str, whole: str) -> bool:
-    """Whether ``shown`` is a cut ``whole``, marked as such. Blanks are ignored: where the
-    spare column goes when a wide character does not fit is not settled."""
-    shown = shown.replace(" ", "")
-    return shown.endswith("…") and whole.replace(" ", "").startswith(shown[:-1])
+    """Whether ``shown`` is a cut ``whole``, marked as such right after what is kept."""
+    shown = shown.rstrip()
+    return shown.endswith("…") and whole.startswith(shown[:-1])
 
 
 @given(texts=rows_of_text, width=st.integers(5, 30), at=st.integers(0, 3))
@@ -234,8 +233,8 @@ def test_an_explorer_row_is_whole_or_marked_as_cut(data: dict[str, str], width: 
     for y, (key, value) in enumerate(data.items()):
         shown, whole = row_text(block, y), f"{key}: {value}"
         fits = Line.plain(whole).width + 2 <= width
-        cut = is_cut(shown, whole)
-        assert shown.replace(" ", "") == whole.replace(" ", "") if fits else cut
+        assert shown[:2] == "  "
+        assert shown[2:].rstrip() == whole if fits else is_cut(shown[2:], whole)
 
 
 def test_what_the_caller_gives_wins_over_the_defaults() -> None:

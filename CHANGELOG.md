@@ -176,6 +176,12 @@ breaking changes.
   broke it in the middle.
 - **Word wrap leaves no blank row for a zero-width character standing alone.** A
   zero-width space between two words as wide as the column took a row to itself.
+- **Every cut is marked, down to one column, and in one way.** `…` stands right after the
+  text, in the style and with the link of what it hides; it used to depend on which function
+  did the cutting. With one column a lens, a tree or a border title shows `…`, where it
+  showed a letter that looked like the whole value, or nothing.
+- **A count is never cut to a smaller number.** `... +12 more` in six columns read
+  `... +1`. What does not fit is now left out by the word.
 - **`truncate` takes a negative width as zero**, as `fit_to_width` and `Block.text` do,
   instead of raising.
 - **Half a wide character no longer lands in the last column when a region hangs off the

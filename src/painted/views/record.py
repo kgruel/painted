@@ -217,17 +217,15 @@ def _fit_indented_row(width: int, indent: int, render: Callable[[int], Block]) -
     widths ``width - indent`` can be <= 0 — passing that straight through
     silently collapses the row (RENDER_MODEL_AUDIT path 15). When indent alone
     leaves no cell for content, the row degrades to a single ambient ellipsis
-    marker sized to ``width``; when not even one marker cell fits, returns
-    ``None`` (the physical-space waiver) and the caller drops the row rather
-    than emit a blank line stamped with false content.
+    marker sized to ``width``. With no columns at all it returns ``None``, and the
+    caller drops the row rather than emit a blank line stamped with false content.
     """
     content_width = width - indent
     if content_width >= 1:
         return pad(render(content_width), left=indent)
-    marker = current_icons().ellipsis
-    if width >= display_width(marker):
-        return Block.text(marker, current_palette().muted, width=width)
-    return None
+    if width < 1:
+        return None
+    return Block.text(current_icons().ellipsis, current_palette().muted, width=width)
 
 
 def record_line(

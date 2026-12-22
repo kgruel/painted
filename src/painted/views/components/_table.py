@@ -185,14 +185,13 @@ def _pad_line(
     When ``ellipsis`` is set, an over-wide line is truncated with a ``…`` marker
     on ``ellipsis_side``; otherwise it is cut on the right with no marker.
     """
-    current = line.width
-    if current > target_width:
-        if ellipsis:
-            return ellipsize_line(line, target_width, ellipsis_side, style)
-        return line.truncate(target_width)
-    if current == target_width:
+    if line.width > target_width:
+        cut = ellipsize_line(line, target_width, ellipsis_side) if ellipsis else None
+        line = cut or line.truncate(target_width)
+    # Also after a cut: a wide character that did not fit leaves a column.
+    padding = target_width - line.width
+    if padding == 0:
         return line
-    padding = target_width - current
     if align == Align.START:
         return Line(spans=line.spans + (Span(" " * padding, style),), style=line.style)
     elif align == Align.END:

@@ -28,16 +28,15 @@ width = display_width(rows[0][0])'''
 [[fault]]
 id = "W3"
 promise = "exact width"
-what = "truncate: skip refilling the gap a wide char leaves at the cut (marker shifts left)"
-open = "waits on the spare column question in vectors/questions.json"
+what = "a wide character that is cut leaves its column before the marker"
+caught_by = ["tests/property/test_compose.py::test_truncating_keeps_the_start_and_marks_the_cut"]
 [[fault.edits]]
-file = "core/compose.py"
+file = "core/_row_ops.py"
 old = '''
-            while used < prefix_budget:
-'''
+    cells = kept + pad_row(cells_from_text(marker, hidden, max_width=rest), rest, hidden)'''
 new = '''
-            while False and used < prefix_budget:
-'''
+    mark = cells_from_text(marker, hidden, max_width=rest)
+    cells = pad_row(kept, width - len(mark), hidden) + mark'''
 
 [[fault]]
 id = "W4"
@@ -171,9 +170,9 @@ caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
-display_width(w.cell.char) if sure else -1'''
+display_width(char) if plain else -1'''
 new = '''
-1 if sure else -1'''
+1 if plain else -1'''
 
 [[fault]]
 id = "C6"
@@ -772,11 +771,9 @@ caught_by = ["tests/property/test_compose.py::test_a_title_is_whole_or_marked_or
 [[fault.edits]]
 file = "core/compose.py"
 old = '''
-                if display_width(content) > 0:
-                    _paint_title_run'''
+next(spaced, truncate_ellipsis(title, room))'''
 new = '''
-                if False:
-                    _paint_title_run'''
+next(spaced, title if display_width(title) <= room else "")'''
 
 [[fault]]
 id = "O11"
@@ -786,9 +783,9 @@ caught_by = ["tests/property/test_text.py::test_an_ellipsis_marks_a_cut_and_only
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-                cells.extend(ell_cells)'''
+if len(cells) > width and wrap == Wrap.ELLIPSIS:'''
 new = '''
-                pass'''
+if False:'''
 
 [[fault]]
 id = "O12"
@@ -812,11 +809,13 @@ caught_by = ["tests/property/test_records.py::test_a_record_with_no_room_beside_
 [[fault.edits]]
 file = "views/record.py"
 old = '''
-    if width >= display_width(marker):
-        return Block.text(marker, current_palette().muted, width=width)
-    return None'''
+    if width < 1:
+        return None
+'''
 new = '''
-    return None'''
+    if True:
+        return None
+'''
 
 [[fault]]
 id = "H1"
@@ -2775,11 +2774,9 @@ caught_by = ["tests/property/test_compose.py::test_a_title_is_whole_or_marked_or
 [[fault.edits]]
 file = "core/compose.py"
 old = '''
-        ts = title_style if title_style is not None else style
-        pos = 2'''
+style if title_style is None else title_style'''
 new = '''
-        ts = style
-        pos = 2'''
+style'''
 
 [[fault]]
 id = "B5"
@@ -2789,9 +2786,9 @@ caught_by = ["tests/property/test_compose.py::test_a_title_is_whole_or_marked_or
 [[fault.edits]]
 file = "core/compose.py"
 old = '''
-elif capacity >= title_width:'''
+truncate_ellipsis(title, room))'''
 new = '''
-elif capacity > title_width:'''
+truncate_ellipsis(title, room - 1))'''
 
 [[fault]]
 id = "W14"
@@ -3621,9 +3618,9 @@ caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
-sure = len(w.cell.char) == 1 and stands_alone(w.cell.char)'''
+plain = len(char) == 1 and stands_alone(char)'''
 new = '''
-sure = True'''
+plain = True'''
 
 [[fault]]
 id = "K2"
@@ -3633,7 +3630,7 @@ caught_by = ["tests/property/test_screen.py::test_what_joins_its_neighbors_is_pl
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
- or not stands_alone(w.cell.char[0]):'''
+ or not (plain or stands_alone(char[0])):'''
 new = '''
 :'''
 
@@ -3784,3 +3781,117 @@ old = '''
     texts = shown([span.text for span in spans])'''
 new = '''
     texts = [span.text for span in spans]'''
+
+[[fault]]
+id = "M1"
+promise = "omission evidence"
+what = "the marker has the style of the text before it"
+caught_by = ["tests/integration/test_vectors.py::test_vector"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+row[room].style'''
+new = '''
+row[max(room - 1, 0)].style'''
+
+[[fault]]
+id = "M2"
+promise = "omission evidence"
+what = "the marker does not carry the link of what it hides"
+caught_by = ["tests/integration/test_vectors.py::test_vector"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+*[refs[room]] * rest]'''
+new = '''
+*[None] * rest]'''
+
+[[fault]]
+id = "M3"
+promise = "omission evidence"
+what = "text with room for one column shows a letter and no marker"
+caught_by = ["tests/property/test_text.py::test_measuring_finds_the_longest_start_that_fits"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+    if display_width(text) <= max_width:
+        return text
+    marker'''
+new = '''
+    if display_width(text) <= max_width or max_width == 1:
+        return truncate(text, max_width)
+    marker'''
+
+[[fault]]
+id = "M4"
+promise = "omission evidence"
+what = "a marker that does not fit sticks out"
+caught_by = ["tests/property/test_compose.py::test_truncating_keeps_the_start_and_marks_the_cut"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+cells_from_text(marker, hidden, max_width=rest)'''
+new = '''
+cells_from_text(marker, hidden)'''
+
+[[fault]]
+id = "M5"
+promise = "exact width"
+what = "the column a cut character leaves is padding"
+caught_by = ["tests/property/test_text.py::test_a_cut_line_is_its_longest_start_that_fits"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+            cells, refs = list(cut_row(cells, 0, width)), refs and refs[:width]
+'''
+new = '''
+            cells, refs = _cells_from_runs(runs, max_width=width)
+'''
+
+[[fault]]
+id = "M6"
+promise = "omission evidence"
+what = "the number in a marker is cut to another number"
+caught_by = ["tests/property/test_text.py::test_a_marker_is_cut_after_a_whole_word"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+while display_width(text) > max_width and " " in text:'''
+new = '''
+while False:'''
+
+[[fault]]
+id = "M7"
+promise = "omission evidence"
+what = "the footer of a long list counts too few"
+caught_by = ["tests/property/test_lenses.py::test_a_count_of_what_is_left_out_is_never_cut"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+text = marker if width is None else fit_marker(marker, width)'''
+new = '''
+text = marker'''
+
+[[fault]]
+id = "M8"
+promise = "omission evidence"
+what = "a row of pairs ends in half a count"
+caught_by = ["tests/property/test_lenses.py::test_a_count_of_what_is_left_out_is_never_cut"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+return without if display_width(without) <= width else truncate_ellipsis(text, width)'''
+new = '''
+return truncate(text + more, width)'''
+
+[[fault]]
+id = "M9"
+promise = "omission evidence"
+what = "a table cell cut at its start marks the wrong end"
+caught_by = ["tests/property/test_text.py::test_either_end_of_a_line_can_be_kept"]
+[[fault.edits]]
+file = "views/components/_line_ellipsis.py"
+old = '''
+if side is EllipsisSide.END else (*mark, *kept.spans)'''
+new = '''
+if True else (*mark, *kept.spans)'''

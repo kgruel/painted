@@ -7,7 +7,7 @@ from math import inf, isfinite, nan
 from typing import TYPE_CHECKING, Any
 
 from ..._sparkline_core import fraction, sparkline_text
-from ...core._text_width import display_width, truncate_ellipsis, truncate
+from ...core._text_width import display_width, truncate_ellipsis
 from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import join_vertical
@@ -142,7 +142,7 @@ def _chart_stats(values: list[float], width: int) -> Block:
         rest = f", {n - len(finite)} not finite" if len(finite) < n else ""
         text = f"[{n} values, {spread}{rest}]"
 
-    return Block.text(_truncate_ellipsis(text, width), Style(), width=width)
+    return Block.text(truncate_ellipsis(text, width), Style(), width=width)
 
 
 def _chart_sparkline_themed(values: list[float], width: int, spark_chars: Sequence[str]) -> Block:
@@ -190,7 +190,7 @@ def _chart_bars_themed(
         rows = []
         for lbl, val_text in zip(labels, texts):
             text = f"{lbl}: {val_text}"
-            rows.append(Block.text(_truncate_ellipsis(text, width), Style(), width=width))
+            rows.append(Block.text(truncate_ellipsis(text, width), Style(), width=width))
         return join_vertical(*rows)
 
     scale = [0.0, *(val for val in values if isfinite(val))]
@@ -200,7 +200,7 @@ def _chart_bars_themed(
     rows = []
     for lbl, val, val_text in zip(labels, values, texts):
         # Label column (right-padded)
-        truncated = _truncate_ellipsis(lbl, label_col - 1)
+        truncated = truncate_ellipsis(lbl, label_col - 1)
         pad_needed = label_col - display_width(truncated)
         lbl_text = truncated + " " * max(0, pad_needed)
 
@@ -218,8 +218,3 @@ def _chart_bars_themed(
         rows.append(Block.text(row_text, Style(), width=width))
 
     return join_vertical(*rows)
-
-
-def _truncate_ellipsis(text: str, width: int) -> str:
-    """Truncate text with ellipsis if it exceeds width."""
-    return truncate_ellipsis(text, width) if width > 1 else truncate(text, width)

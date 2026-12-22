@@ -114,6 +114,24 @@ def row_prefix(row: Sequence[Cell], max_width: int) -> Sequence[Cell]:
     return row[: max(max_width, 0)]
 
 
+def ellipsized(
+    row: Sequence[Cell], refs: Sequence[str | None] | None, width: int, marker: str
+) -> tuple[list[Cell], list[str | None] | None]:
+    """A row that is too wide, cut to ``width``, with ``marker`` right after what is kept.
+
+    The marker stands for what it hides, so it has the style and the ref of the first
+    character that is not shown, and so has a column left after it. It is cut itself if it
+    does not fit, and never left out. Proved in ``model/Laws/Text.lean`` (``ellipsize_cuts``).
+    """
+    if width <= 0:
+        return [], None if refs is None else []
+    room = max(width - display_width(marker), 0)
+    kept, hidden = list(row_prefix(row, room)), row[room].style
+    rest = width - len(kept)
+    cells = kept + pad_row(cells_from_text(marker, hidden, max_width=rest), rest, hidden)
+    return cells, None if refs is None else [*refs[: len(kept)], *[refs[room]] * rest]
+
+
 def row_text(row: Sequence[Cell]) -> str:
     return "".join([cell.char for cell in row])
 

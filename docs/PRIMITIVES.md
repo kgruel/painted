@@ -343,7 +343,7 @@ Not a primitive, but essential for combining Blocks.
 | `join_responsive(*blocks, available_width, gap=)` | Horizontal if blocks fit in available_width, else vertical |
 | `pad(block, left=, right=, top=, bottom=)` | Add spacing |
 | `border(block, chars=, style=, title=)` | Wrap with border |
-| `truncate(block, width)` | Clip with ellipsis |
+| `truncate(block, width)` | Clip with an ellipsis, in the style and with the ref of what it hides |
 | `fit_to_width(block, width)` | Resize to exactly width (clip or pad) |
 | `vslice(block, offset, visible)` | Vertical slice for scrolling |
 | `budget_fields(fields, width, *, min_field=, sep=)` | Fit ordered labelled fields into a width budget, shrink-then-drop → `BudgetFit(text, dropped)` |

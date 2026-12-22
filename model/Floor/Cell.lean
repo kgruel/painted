@@ -40,12 +40,4 @@ def reads (row : Row σ) : List (Glyph × σ) :=
     | .one g s | .left g s => [(g, s)]
     | .right _ => []
 
-/-- What nobody has ruled on. Every law holds whichever way these are answered. -/
-structure Rulings where
-  /-- Does the ellipsis sit at the edge, or against the text? They differ when a
-  wide character leaves a spare column. -/
-  markerAtEdge : Bool
-  /-- In a row with no room for text beside the ellipsis, which is shown? -/
-  markerWins : Bool
-
 end Floor

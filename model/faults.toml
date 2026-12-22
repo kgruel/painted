@@ -16,8 +16,8 @@ refuted = "fun h => absurd (h.1 0 ['日'] 0 rfl) (by decide)"
 law = "fit_whole"
 what = "text is clipped by column, through the middle of a wide character"
 file = "Floor/Text.lean"
-old = "padTo n pad (cells (take n gs))"
-new = "padTo n pad ((cells gs).take n)"
+old = "padTo n ((cutStyle n gs).getD pad) (cells (take n gs))"
+new = "padTo n ((cutStyle n gs).getD pad) ((cells gs).take n)"
 claim = "Whole ((fit 1 0 [⟨['日'], true, 0⟩])[·]?)"
 by_law = "fit_whole _ _ _"
 refuted = "fun h => absurd (h.1 0 ['日'] 0 rfl) (by decide)"
@@ -32,36 +32,58 @@ claim = "(fit 2 0 []).length = 2"
 by_law = "fit_width _ _ _"
 
 [[fault]]
+law = "cut_column"
+what = "the marker looks one column past the cut"
+file = "Floor/Text.lean"
+old = "rest else some g.style"
+new = "rest else some ((rest.head?.map (·.style)).getD g.style)"
+claim = "cutStyle 1 [⟨['日'], true, 1⟩, ⟨['a'], false, 2⟩] = some 1"
+by_law = "(cut_column 1 _ (by decide)).symm"
+
+[[fault]]
 law = "fit_keeps"
 what = "a narrow character spills past a wide one that did not fit"
 file = "Floor/Text.lean"
 old = "g :: take (n - g.cells.length) rest else []"
 new = "g :: take (n - g.cells.length) rest else take n rest"
-claim = "fit 1 0 [⟨['日'], true, 0⟩, ⟨['a'], false, 0⟩] = [blank 0]"
+claim = "fit 1 0 [⟨['日'], true, 1⟩, ⟨['a'], false, 0⟩] = [blank 1]"
 by_law = """by
-  obtain ⟨kept, ⟨h1, rest, h2, _⟩, e⟩ := fit_keeps 1 0 [⟨['日'], true, 0⟩, ⟨['a'], false, 0⟩]
+  obtain ⟨kept, rest, h2, ⟨h1, _⟩, e⟩ := fit_keeps 1 0 [⟨['日'], true, 1⟩, ⟨['a'], false, 0⟩]
   cases kept with
-  | nil => exact e
+  | nil => simp at h2; subst h2; exact e
+  | cons g more => simp at h2; obtain ⟨rfl, _⟩ := h2; simp [cells, Placed.cells] at h1"""
+
+[[fault]]
+law = "fit_keeps"
+what = "what is left of a wide character is padding, in the line's style"
+file = "Floor/Text.lean"
+old = "padTo n ((cutStyle n gs).getD pad)"
+new = "padTo n pad"
+claim = "fit 1 0 [⟨['日'], true, 1⟩] = [blank 1]"
+by_law = """by
+  obtain ⟨kept, rest, h2, ⟨h1, _⟩, e⟩ := fit_keeps 1 0 [⟨['日'], true, 1⟩]
+  cases kept with
+  | nil => simp at h2; subst h2; exact e
   | cons g more => simp at h2; obtain ⟨rfl, _⟩ := h2; simp [cells, Placed.cells] at h1"""
 
 [[fault]]
 law = "ellipsize_whole"
-what = "text before the marker is clipped by column"
+what = "a marker that does not fit is cut by column"
 file = "Floor/Text.lean"
-old = "let kept := cells (take (n - m) gs)"
-new = "let kept := (cells gs).take (n - m)"
-claim = "Whole ((ellipsize ⟨false, true⟩ 2 0 [⟨['…'], false, 0⟩] [⟨['日'], true, 0⟩, ⟨['本'], true, 0⟩])[·]?)"
-by_law = "ellipsize_whole _ _ _ _ _"
+old = "fit n s (take room gs ++ restyle s marker)"
+new = "padTo n s ((cells (take room gs ++ restyle s marker)).take n)"
+claim = "Whole ((ellipsize 1 0 [⟨['日'], true, 0⟩] [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩])[·]?)"
+by_law = "ellipsize_whole _ _ _ _"
 refuted = "fun h => absurd (h.1 0 ['日'] 0 rfl) (by decide)"
 
 [[fault]]
 law = "ellipsize_width"
-what = "no room is made for the marker"
+what = "a marker that does not fit sticks out"
 file = "Floor/Text.lean"
-old = "let kept := cells (take (n - m) gs)"
-new = "let kept := cells (take n gs)"
-claim = "(ellipsize ⟨false, true⟩ 2 0 [⟨['…'], false, 0⟩] [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩, ⟨['c'], false, 0⟩]).length = 2"
-by_law = "ellipsize_width _ _ _ _ _"
+old = "fit n s (take room gs ++ restyle s marker)"
+new = "padTo n s (cells (take room gs ++ restyle s marker))"
+claim = "(ellipsize 1 0 [⟨['.'], false, 0⟩, ⟨['.'], false, 0⟩] [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩]).length = 1"
+by_law = "ellipsize_width _ _ _ _"
 
 [[fault]]
 law = "ellipsize_fits"
@@ -69,32 +91,50 @@ what = "text that exactly fills the row is marked as cut"
 file = "Floor/Text.lean"
 old = "if (cells gs).length ≤ n then fit n pad gs"
 new = "if (cells gs).length < n then fit n pad gs"
-claim = "ellipsize ⟨false, true⟩ 2 0 [⟨['…'], false, 0⟩] [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩] = cells [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩]"
-by_law = "ellipsize_fits _ _ _ _ _ (by decide)"
+claim = "ellipsize 2 0 [⟨['…'], false, 9⟩] [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩] = cells [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩]"
+by_law = "ellipsize_fits _ _ _ _ (by decide)"
 
 [[fault]]
 law = "ellipsize_cuts"
 what = "one more character is cut than has to be"
 file = "Floor/Text.lean"
-old = "let kept := cells (take (n - m) gs)"
-new = "let kept := cells (take (n - m - 1) gs)"
-claim = "ellipsize ⟨false, true⟩ 2 0 [⟨['…'], false, 0⟩] [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩, ⟨['c'], false, 0⟩] = cells [⟨['a'], false, 0⟩, ⟨['…'], false, 0⟩]"
+old = "let room := n - (cells marker).length"
+new = "let room := n - (cells marker).length - 1"
+claim = "ellipsize 2 0 [⟨['…'], false, 9⟩] [⟨['a'], false, 0⟩, ⟨['b'], false, 1⟩, ⟨['c'], false, 2⟩] = cells [⟨['a'], false, 0⟩, ⟨['…'], false, 1⟩]"
 by_law = """by
-  obtain ⟨kept, ⟨h1, rest, h2, h3⟩, e⟩ := ellipsize_cuts ⟨false, true⟩ 2 0
-    [⟨['…'], false, 0⟩] [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩, ⟨['c'], false, 0⟩] (by decide) (by decide)
+  obtain ⟨kept, g, more, h, ⟨h1, rest, h2, h3⟩, e⟩ := ellipsize_cuts 2 0 [⟨['…'], false, 9⟩]
+    [⟨['a'], false, 0⟩, ⟨['b'], false, 1⟩, ⟨['c'], false, 2⟩] (by decide) (by decide)
+  obtain rfl := List.append_cancel_left (h2.symm.trans h)
   match kept with
-  | [] => exact absurd (h3 _ _ h2.symm) (by decide)
-  | [g] => simp at h2; obtain ⟨rfl, _⟩ := h2; exact e
-  | g :: g' :: more => simp at h2; obtain ⟨rfl, rfl, _⟩ := h2; simp [cells, Placed.cells] at h1"""
+  | [] => exact absurd (h3 _ _ rfl) (by simp at h; obtain ⟨rfl, _⟩ := h; decide)
+  | [k] => simp at h; obtain ⟨rfl, rfl, rfl⟩ := h; exact e
+  | k :: k' :: more => simp at h; obtain ⟨rfl, rfl, _⟩ := h; simp [cells, Placed.cells] at h1"""
+
+[[fault]]
+law = "ellipsize_cuts"
+what = "the marker is in the style of the text before it"
+file = "Floor/Text.lean"
+old = "restyle s marker"
+new = "restyle pad marker"
+claim = "ellipsize 1 0 [⟨['…'], false, 9⟩] [⟨['a'], false, 1⟩, ⟨['b'], false, 1⟩] = [.one ['…'] 1]"
+by_law = """by
+  obtain ⟨kept, g, more, h, ⟨h1, _⟩, e⟩ := ellipsize_cuts 1 0 [⟨['…'], false, 9⟩]
+    [⟨['a'], false, 1⟩, ⟨['b'], false, 1⟩] (by decide) (by decide)
+  match kept with
+  | [] => simp at h; obtain ⟨rfl, _⟩ := h; exact e
+  | k :: more => simp at h; obtain ⟨rfl, _⟩ := h; simp [cells, Placed.cells] at h1"""
 
 [[fault]]
 law = "ellipsize_no_room"
-what = "the ruling on a row with no room is read backwards"
+what = "with no room for the marker, the text is clipped and the cut is hidden"
 file = "Floor/Text.lean"
-old = "if r.markerWins then marker else gs"
-new = "if r.markerWins then gs else marker"
-claim = "ellipsize ⟨false, true⟩ 1 0 [⟨['…'], false, 0⟩] [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩] = fit 1 0 [⟨['…'], false, 0⟩]"
-by_law = "ellipsize_no_room _ _ _ _ _ (by decide) (by decide)"
+old = """  else
+    let room"""
+new = """  else if n ≤ (cells marker).length then fit n pad gs
+  else
+    let room"""
+claim = "ellipsize 1 0 [⟨['…'], false, 9⟩] [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩] = [.one ['…'] 0]"
+by_law = "by rw [ellipsize_no_room _ _ _ _ _ (by decide) (by decide)]; rfl"
 
 [[fault]]
 law = "place_width"
@@ -145,8 +185,8 @@ by_law = "control_is_space [] _ _ _ _ (by simp only [InControlRange]; decide)"
 law = "fit_row"
 what = "a full row loses its last character"
 file = "Floor/Text.lean"
-old = "padTo n pad (cells (take n gs))"
-new = "padTo n pad (cells (take (n - 1) gs))"
+old = "padTo n ((cutStyle n gs).getD pad) (cells (take n gs))"
+new = "padTo n ((cutStyle n gs).getD pad) (cells (take (n - 1) gs))"
 claim = "fit 2 0 [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩] = cells [⟨['a'], false, 0⟩, ⟨['b'], false, 0⟩]"
 by_law = "by rw [fit_row _ _ _ (by decide)]; rfl"
 

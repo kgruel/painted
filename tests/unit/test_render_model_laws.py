@@ -163,10 +163,8 @@ def test_law8_named_exception_is_real():
     )
 
 
-def test_law6_a_border_title_with_nothing_to_show_leaves_no_mark():
-    """A leading accent has no cell of its own, so beside a mark it is still nothing."""
+def test_law6_a_border_title_leaves_a_mark_if_there_is_a_column_for_one():
     from painted import Block, border
 
-    title = "\u0301世界"
-    assert row_text(border(Block.empty(3, 1), title=title), 0) == "╭───╮"
-    assert row_text(border(Block.empty(4, 1), title=title), 0) == "╭─世…╮"
+    tops = [row_text(border(Block.empty(width, 1), title="世界"), 0) for width in range(5)]
+    assert tops == ["╭╮", "╭─╮", "╭─…╮", "╭─…─╮", "╭─世…╮"]

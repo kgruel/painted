@@ -110,17 +110,123 @@
     "expect": [["a", "plain"], [" ", "plain"], ["b", "plain"], ["…", "plain"]]
   },
   {
-    "name": "the marker is in the line's style, not the text's",
+    "name": "a wide character leaves a spare column after the marker",
+    "kind": "ellipsis",
+    "law": "ellipsize_cuts",
+    "text": [{"text": "日本語", "widths": [2, 2, 2], "style": "plain"}],
+    "width": 4,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "line": "plain",
+    "expect": [["日", "plain"], ["", "plain"], ["…", "plain"], [" ", "plain"]]
+  },
+  {
+    "name": "one column shows the marker, not a letter",
+    "kind": "ellipsis",
+    "law": "ellipsize_no_room",
+    "text": [{"text": "abc", "widths": [1, 1, 1], "style": "plain"}],
+    "width": 1,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "line": "plain",
+    "expect": [["…", "plain"]]
+  },
+  {
+    "name": "a marker with no room is cut",
+    "kind": "ellipsis",
+    "law": "ellipsize_no_room",
+    "text": [{"text": "abcd", "widths": [1, 1, 1, 1], "style": "plain"}],
+    "width": 2,
+    "marker": {"text": "...", "widths": [1, 1, 1], "style": "plain"},
+    "line": "plain",
+    "expect": [[".", "plain"], [".", "plain"]]
+  },
+  {
+    "name": "a wide marker with no room is a blank",
+    "kind": "ellipsis",
+    "law": "ellipsize_no_room",
+    "text": [{"text": "abcd", "widths": [1, 1, 1, 1], "style": "red"}],
+    "width": 1,
+    "marker": {"text": "日", "widths": [2], "style": "plain"},
+    "line": "plain",
+    "expect": [[" ", "red"]]
+  },
+  {
+    "name": "the marker is in the style of the text, not the line's",
     "kind": "ellipsis",
     "law": "ellipsize_cuts",
     "text": [{"text": "abcdef", "widths": [1, 1, 1, 1, 1, 1], "style": "blue"}],
     "width": 4,
     "marker": {"text": "…", "widths": [1], "style": "plain"},
     "line": "red",
+    "expect": [["a", "blue"], ["b", "blue"], ["c", "blue"], ["…", "blue"]]
+  },
+  {
+    "name": "the marker is in the style of what it hides, not of what is before it",
+    "kind": "ellipsis",
+    "law": "ellipsize_cuts",
+    "text": [
+      {"text": "abc", "widths": [1, 1, 1], "style": "blue"},
+      {"text": "def", "widths": [1, 1, 1], "style": "red"}
+    ],
+    "width": 4,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "line": "plain",
     "expect": [["a", "blue"], ["b", "blue"], ["c", "blue"], ["…", "red"]]
   },
   {
-    "name": "a marker in the style that everything has",
+    "name": "the marker hides the last of one style and all of the next",
+    "kind": "ellipsis",
+    "law": "ellipsize_cuts",
+    "text": [
+      {"text": "abc", "widths": [1, 1, 1], "style": "blue"},
+      {"text": "def", "widths": [1, 1, 1], "style": "red"}
+    ],
+    "width": 3,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "line": "plain",
+    "expect": [["a", "blue"], ["b", "blue"], ["…", "blue"]]
+  },
+  {
+    "name": "the marker of a wide character that is cut, and the spare column, are in its style",
+    "kind": "ellipsis",
+    "law": "cut_column",
+    "text": [
+      {"text": "a", "widths": [1], "style": "blue"},
+      {"text": "日", "widths": [2], "style": "red"},
+      {"text": "b", "widths": [1], "style": "bold"}
+    ],
+    "width": 3,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "line": "plain",
+    "expect": [["a", "blue"], ["…", "red"], [" ", "red"]]
+  },
+  {
+    "name": "the marker carries the link of what it hides",
+    "kind": "ellipsis",
+    "law": "ellipsize_cuts",
+    "text": [
+      {"text": "ab", "widths": [1, 1], "style": "plain"},
+      {"text": "日本", "widths": [2, 2], "style": "link"}
+    ],
+    "width": 5,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "line": "plain",
+    "expect": [["a", "plain"], ["b", "plain"], ["日", "link"], ["", "link"], ["…", "link"]]
+  },
+  {
+    "name": "a marker after a link is not linked",
+    "kind": "ellipsis",
+    "law": "ellipsize_cuts",
+    "text": [
+      {"text": "ab", "widths": [1, 1], "style": "link"},
+      {"text": "cd", "widths": [1, 1], "style": "plain"}
+    ],
+    "width": 3,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "line": "plain",
+    "expect": [["a", "link"], ["b", "link"], ["…", "plain"]]
+  },
+  {
+    "name": "wide text in a line with a style",
     "kind": "ellipsis",
     "law": "ellipsize_cuts",
     "text": [{"text": "日本語", "widths": [2, 2, 2], "style": "plain"}],

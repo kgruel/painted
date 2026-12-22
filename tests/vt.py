@@ -88,10 +88,11 @@ class Terminal(io.StringIO):
         self.touched: set[tuple[int, int]] = set()
         self.rewritten: set[tuple[int, int]] = set()  # touched when it already had been
         self.scrolls = 0
-        self.idle_moves = 0  # to where the last character of the frame left the cursor
+        self.idle_moves = 0  # to where the cursor was, or away again with nothing drawn
         self.guesses = 0  # characters drawn where only some terminals have the cursor
         self._last = ""  # the character drawn last, if the cursor has not moved since
         self._moved_after = ""  # or if it was moved to where it already was
+        self._moved = False  # moved, and nothing done there yet
         self._at: tuple[int, int] | None = (0, 0)
         self._look, self._link = Look(), None
         self._margins = (0, rows - 1)
@@ -160,7 +161,7 @@ class Terminal(io.StringIO):
         halves = [char, ""][:width]
         self.put(y, x, [Shown(half, self._look, self._link) for half in halves])
         self._at = (y, x + width) if x + width <= self.columns else None
-        self._last, self._moved_after = char, ""
+        self._last, self._moved_after, self._moved = char, "", False
 
     def _newline(self) -> None:
         self._end("a line")
@@ -188,10 +189,14 @@ class Terminal(io.StringIO):
             return
         if self._link is not None:
             raise ValueError("moves with a link open")
+        if final != "H":
+            self._moved = False
         last, self._last = self._last, ""
         count = int(argument) if argument.isdigit() else 1
         if final == "H":
             y, x = (int(n) - 1 for n in argument.split(";"))
+            self.idle_moves += self._moved
+            self._moved = True
             self._moved_after = last if (y, x) == self._at else ""
             self._at = (y, x)
         elif final in "AB":

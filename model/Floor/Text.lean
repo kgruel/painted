@@ -45,18 +45,27 @@ def take : Nat → List (Placed σ) → List (Placed σ)
 def padTo (n : Nat) (pad : σ) (row : Row σ) : Row σ :=
   row ++ List.replicate (n - row.length) (blank pad)
 
-/-- Clip or pad to exactly `n` columns. -/
-def fit (n : Nat) (pad : σ) (gs : List (Placed σ)) : Row σ :=
-  padTo n pad (cells (take n gs))
+/-- The style of the first glyph that is not shown when a text is cut to `n` columns. -/
+def cutStyle : Nat → List (Placed σ) → Option σ
+  | _, [] => none
+  | n, g :: rest =>
+    if g.cells.length ≤ n then cutStyle (n - g.cells.length) rest else some g.style
 
-/-- Clip to `n` columns, with a marker where text was cut. -/
-def ellipsize (r : Rulings) (n : Nat) (pad : σ) (marker gs : List (Placed σ)) : Row σ :=
-  let m := (cells marker).length
+/-- Clip or pad to exactly `n` columns. A column that is left because a wide glyph was cut
+there is a blank in that glyph's style. -/
+def fit (n : Nat) (pad : σ) (gs : List (Placed σ)) : Row σ :=
+  padTo n ((cutStyle n gs).getD pad) (cells (take n gs))
+
+def restyle (s : σ) (gs : List (Placed σ)) : List (Placed σ) := gs.map ({ · with style := s })
+
+/-- Clip to `n` columns, with a marker right after the text where it was cut. The marker
+stands for what it hides, so it has the style of the first glyph that is not shown, and so
+has a column left after it. A marker that does not fit is cut too, but never left out. -/
+def ellipsize (n : Nat) (pad : σ) (marker gs : List (Placed σ)) : Row σ :=
   if (cells gs).length ≤ n then fit n pad gs
-  else if n ≤ m then fit n pad (if r.markerWins then marker else gs)
   else
-    let kept := cells (take (n - m) gs)
-    if r.markerAtEdge then padTo (n - m) pad kept ++ cells marker
-    else padTo n pad (kept ++ cells marker)
+    let room := n - (cells marker).length
+    let s := (cutStyle room gs).getD pad
+    fit n s (take room gs ++ restyle s marker)
 
 end Floor

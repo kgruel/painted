@@ -14,7 +14,15 @@ from hypothesis import strategies as st
 
 from painted import Block, IconSet, Line, Span, Style, Wrap, border, use_icons
 from painted.core import Buffer, display_width
-from painted.core._text_width import clusters, fits_to, truncate, truncate_ellipsis
+from painted.core import truncate as truncate_block
+from painted.core._text_width import (
+    clusters,
+    fit_marker,
+    fits_to,
+    truncate,
+    truncate_ellipsis,
+)
+from painted.views.components._line_ellipsis import EllipsisSide as Side, ellipsize_line
 from painted.views import (
     Column,
     EllipsisSide,
@@ -58,6 +66,11 @@ def shown(row: list[CellSeen]) -> list[CellSeen]:
     return out
 
 
+def refs_of(line: Line) -> list[str | None]:
+    block = line.to_block(None)
+    return [block.cell_ref(x, 0) for x in range(block.width)]
+
+
 def width_of(text: list[CellSeen]) -> int:
     return sum(display_width(char) for char, _, _ in text)
 
@@ -72,13 +85,20 @@ def padded(text: list[CellSeen], width: int, style: Style) -> list[CellSeen]:
 
 @given(line=lines(), width=widths)
 def test_a_cut_line_is_its_longest_start_that_fits(line: Line, width: int) -> None:
+    """A column that a wide character leaves keeps its style and ref."""
     (row,) = grid(line.wrap(width, wrap=Wrap.NONE))
-    assert shown(row) == padded(start_that_fits(source(line), width), width, line.style)
+    whole = source(line)
+    kept = start_that_fits(whole, width)
+    if kept == whole:
+        assert shown(row) == padded(kept, width, line.style)
+    else:
+        left = [(" ", *whole[len(kept)][1:])] * (width - width_of(kept))
+        assert shown(row) == kept + left
     assert grid(line.to_block(width)) == [row]
 
     shorter = line.truncate(width)
-    assert shorter.width <= width and shorter.style == line.style
-    assert grid(shorter.to_block(width)) == [row]
+    assert shorter.width == width_of(kept) and shorter.style == line.style
+    assert grid(shorter.to_block(None)) == [row[: width_of(kept)]]
 
 
 @given(line=lines(), width=widths, marker=st.sampled_from(["~", "~~~"]))
@@ -87,12 +107,25 @@ def test_an_ellipsis_marks_a_cut_and_only_a_cut(line: Line, width: int, marker: 
         block = line.wrap(width, wrap=Wrap.ELLIPSIS)
     if line.width <= width:
         assert grid(block) == grid(line.to_block(width))
-    elif width > len(marker):
-        (row,) = grid(block)
-        at = [char for char, _, _ in row].index("~")
-        assert row[at : at + len(marker)] == [("~", line.style, None)] * len(marker)
-        without = row[:at] + row[at + len(marker) :]
-        assert [without] == grid(line.to_block(width - len(marker)))
+    else:
+        whole = Block([line.to_block(None).row(0)], line.width, refs=[refs_of(line)])
+        assert grid(block) == grid(truncate_block(whole, width, ellipsis=marker))
+
+
+@given(line=lines(), width=widths, marker=st.sampled_from(["~", "~~~"]))
+def test_either_end_of_a_line_can_be_kept(line: Line, width: int, marker: str) -> None:
+    """The marker is on the other side, and stands for the character it is next to."""
+    if line.width <= width:
+        return
+    whole, room = source(line), width - len(marker)
+    with use_icons(IconSet(ellipsis=marker)):
+        start, end = (
+            shown(grid(ellipsize_line(line, width, side).to_block(None))[0]) for side in Side
+        )
+    kept = start_that_fits(whole, room) if room > 0 else []
+    assert start == kept + [(ch, *whole[len(kept)][1:]) for ch in marker[:width]]
+    kept = start_that_fits(whole[::-1], room)[::-1] if room > 0 else []
+    assert end == [(ch, *whole[-len(kept) - 1][1:]) for ch in marker[:width]] + kept
 
 
 @given(line=lines(), width=widths)
@@ -219,14 +252,22 @@ def test_measuring_finds_the_longest_start_that_fits(text: str, width: int, mark
         return max((s for s in starts if display_width(s) <= max(columns, 0)), key=len)
 
     assert text[: fits_to(text, width)] == truncate(text, width) == longest(width)
-    if width <= 0 or display_width(text) <= width:
-        assert truncate_ellipsis(text, width, ellipsis=marker) == (
-            longest(width) if width > 0 else ""
-        )
-    elif width > len(marker):
-        short = truncate_ellipsis(text, width, ellipsis=marker)
-        assert short == longest(width - len(marker)) + marker
-    assert truncate_ellipsis(text, width, ellipsis="") == (longest(width) if width > 0 else "")
+    short = truncate_ellipsis(text, width, ellipsis=marker)
+    if display_width(text) <= width:
+        assert short == text
+    else:
+        assert short == longest(width - len(marker)) + marker[: max(width, 0)]
+    assert truncate_ellipsis(text, width, ellipsis="") == longest(width)
+
+
+@given(words=st.lists(st.sampled_from(["…", "▼", "+12", "1234", "more", "行"]), min_size=1))
+def test_a_marker_is_cut_after_a_whole_word(words: list[str]) -> None:
+    marker = " ".join(words)
+    for width in range(display_width(marker) + 1):
+        short = fit_marker(marker, width)
+        starts = [" ".join(words[:n]) for n in range(len(words), 0, -1)]
+        whole = [start for start in starts if display_width(start) <= width]
+        assert short == (whole[0] if whole else truncate(words[0], width))
 
 
 @given(text=st.text(alphabet="a\u212b\u0958\uf900", max_size=5), marked=st.booleans())

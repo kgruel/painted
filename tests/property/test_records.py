@@ -509,16 +509,16 @@ def test_groups_come_in_the_order_asked_for() -> None:
         (record_timeline, 3, IconSet(), "  …"),
         (record_timeline, 2, IconSet(), "…"),
         (record_timeline, 1, IconSet(), "…"),
-        (record_timeline, 2, ASCII_ICONS, None),
+        (record_timeline, 2, ASCII_ICONS, ".."),
         (record_map, 5, IconSet(), "    …"),
         (record_map, 4, IconSet(), "…"),
         (record_map, 3, ASCII_ICONS, "..."),
-        (record_map, 2, ASCII_ICONS, None),
+        (record_map, 2, ASCII_ICONS, ".."),
     ],
 )
 def test_a_record_with_no_room_beside_its_indent_leaves_one_mark(draw, width, icons, row) -> None:
     with use_icons(icons):
         block = draw([(NOON, "log", {"message": "hello"})], Zoom.SUMMARY, width)
         assert block.width == width
-        assert lines(block)[1:2] == ([row] if row else lines(block)[1:2])
-        assert len([line for line in lines(block) if line]) == (2 if row else 1)
+        assert lines(block)[1:2] == [row]
+        assert len([line for line in lines(block) if line]) == 2

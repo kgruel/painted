@@ -13,11 +13,12 @@ than inventing the mark twice.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from enum import Enum
 
-from ...core._text_width import clusters, display_width
-from ...core.cell import Style
-from ...core.span import Line, Span
+from ...core._text_width import clusters, display_width, fits_to, truncate
+from ...core.span import Line
+from ...icon_set import current_icons
 
 
 class EllipsisSide(Enum):
@@ -37,46 +38,28 @@ class EllipsisSide(Enum):
     START = "start"
 
 
-def truncate_keep_end(line: Line, max_width: int) -> Line:
-    """Truncate a Line keeping its *rightmost* ``max_width`` columns.
+def ellipsize_line(line: Line, max_width: int, side: EllipsisSide) -> Line:
+    """Cut a line that is too wide to ``max_width`` columns, with a ``…`` where it was cut.
 
-    The mirror of ``Line.truncate`` (which keeps the leftmost) — used for the
-    left-ellipsis case where the tail (a path leaf) is the part worth keeping.
-    Display-width aware; preserves each span's style across the cut.
+    ``EllipsisSide.END`` keeps the start of the line, and ``START`` its end. The marker is
+    the ambient ``IconSet.ellipsis``, in the style and with the ref of the hidden character
+    beside it. With no room for both, the marker is what shows.
     """
+    marker = truncate(current_icons().ellipsis, max_width)
+    room = max_width - display_width(marker)
     text = "".join([span.text for span in line.spans])
-    start = len(text)
-    for _, columns, at in reversed(clusters(text)):
-        max_width -= columns
-        if max_width < 0:
-            break
-        start = at
-    return line._between(start, len(text))
-
-
-def ellipsize_line(line: Line, max_width: int, side: EllipsisSide, style: Style) -> Line:
-    """Truncate ``line`` to ``max_width`` columns with a ``…`` marker.
-
-    ``side == EllipsisSide.START`` puts the ellipsis on the left and keeps the
-    tail; ``EllipsisSide.END`` puts it on the right and keeps the head. Falls
-    back to a plain cut (kept side preserved) when there is no room for the
-    marker.
-
-    The marker is the ambient ``IconSet.ellipsis`` so it degrades to ASCII under
-    ``use_icons(ASCII_ICONS)`` like every other glyph.
-    """
-    from ...icon_set import current_icons
-
-    ellipsis = current_icons().ellipsis
-    ell_w = display_width(ellipsis)
-    if max_width <= ell_w:
-        if side == EllipsisSide.START:
-            return truncate_keep_end(line, max_width)
-        return line.truncate(max_width)
-    budget = max_width - ell_w
-    ell_span = Span(ellipsis, style)
-    if side == EllipsisSide.START:
-        kept = truncate_keep_end(line, budget)
-        return Line(spans=(ell_span, *kept.spans), style=line.style)
-    kept = line.truncate(budget)
-    return Line(spans=(*kept.spans, ell_span), style=line.style)
+    if side is EllipsisSide.END:
+        hidden = cut = fits_to(text, room)
+        kept = line._between(0, cut)
+    else:
+        hidden, cut = 0, len(text)
+        for _, columns, start in reversed(clusters(text)):
+            room -= columns
+            if room < 0:
+                hidden = start
+                break
+            cut = start
+        kept = line._between(cut, len(text))
+    mark = tuple([replace(span, text=marker) for span in line._between(hidden, hidden + 1).spans])
+    spans = (*kept.spans, *mark) if side is EllipsisSide.END else (*mark, *kept.spans)
+    return Line(spans, line.style)

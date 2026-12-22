@@ -517,7 +517,7 @@ def test_demos_render_paths_do_not_read_use_ansi() -> None:
 # ``Buffer`` cannot invent a "12 more records" marker) and fidelity-driven
 # SELECTION (§4's intentional-omission face). This test encodes that set as a
 # shrink-only allowlist, each entry anchored to a *code fact* — a parameter
-# default, the absence of a mark call, a ``width > 1`` waiver guard — so the
+# default, the absence of a mark call — so the
 # enumeration cannot drift into prose.
 #
 # SHRINK-ONLY. Removing an entry is always fine: it means the site was
@@ -545,14 +545,14 @@ class _Law6Exemption(NamedTuple):
 # remediated and must be removed.
 _LAW6_MARK_NAMES = frozenset({"truncate_ellipsis", "_truncate_ellipsis", "ellipsize_line"})
 
-# The eight ruled silent-cut identities (store decision
+# The seven ruled silent-cut identities (store decision
 # design/honesty-remediation-scope, Kyle 2026-07-18). This mapping IS the ruling
 # encoded in the test — ``key → (rel, qualname, anchor)`` — and the live
 # allowlist below may only be a SUBSET of it. That is what makes the ratchet
 # shrink-only: removing an entry keeps the subset relation and passes, while
 # EVERY addition fails — a brand-new key is not in this map, and an entry
 # reusing a ruled key but pointing at a different (rel, qualname, anchor) target
-# (e.g. a ninth site borrowing ``silent_mechanism``) mismatches the ruled
+# (e.g. an eighth site borrowing ``silent_mechanism``) mismatches the ruled
 # identity. A genuinely new exemption is a new RULING: it means editing this map
 # (a deliberate, reviewed diff against §4's ownership rule), never appending to
 # the allowlist.
@@ -572,7 +572,6 @@ _LAW6_RULED_IDENTITIES: dict[str, tuple[str, str, str]] = {
         "record_line",
         "detailed_field_selection",
     ),
-    "tree-width1-label-clip": ("views/lens/tree.py", "_truncate_ellipsis", "tree_width1_waiver"),
 }
 
 _LAW6_SILENT_EXEMPTIONS: tuple[_Law6Exemption, ...] = (
@@ -632,14 +631,6 @@ _LAW6_SILENT_EXEMPTIONS: tuple[_Law6Exemption, ...] = (
         "intentional omission (fidelity face): DETAILED selects well-known / "
         "long secondary fields; the unshown fields are a disclosure choice, not "
         "an allocation loss — no dropped-field count owed",
-    ),
-    _Law6Exemption(
-        "tree-width1-label-clip",
-        "views/lens/tree.py",
-        "_truncate_ellipsis",
-        "tree_width1_waiver",
-        "physical-space waiver: at width 1 there is no room for content and a "
-        "marker, so the plain cut stands (the same one-cell waiver S1–S4 pin)",
     ),
 )
 
@@ -784,31 +775,6 @@ def _law6_check(painted_root: Path, entry: _Law6Exemption) -> str | None:
             )
         return None
 
-    if entry.anchor == "tree_width1_waiver":
-        # Both tree width-cut helpers must gate the ellipsis behind ``width > 1``,
-        # falling back to the plain (marker-free) ``truncate`` at width 1.
-        for helper in ("_truncate_ellipsis", "_tree_truncate"):
-            hnode = _law6_find_def(tree, helper)
-            if hnode is None:
-                return f"{helper} not found in {entry.rel} (tree width-cut path changed)"
-            guarded = any(
-                isinstance(sub, ast.IfExp)
-                and isinstance(sub.test, ast.Compare)
-                and isinstance(sub.test.left, ast.Name)
-                and sub.test.left.id == "width"
-                and len(sub.test.ops) == 1
-                and isinstance(sub.test.ops[0], ast.Gt)
-                and isinstance(sub.test.comparators[0], ast.Constant)
-                and sub.test.comparators[0].value == 1
-                and isinstance(sub.orelse, ast.Call)
-                and isinstance(sub.orelse.func, ast.Name)
-                and sub.orelse.func.id == "truncate"
-                for sub in ast.walk(hnode)
-            )
-            if not guarded:
-                return f"{helper} no longer waives the marker at width 1 (guard changed)"
-        return None
-
     raise AssertionError(f"unknown law-6 anchor {entry.anchor!r} for {entry.key}")
 
 
@@ -835,7 +801,7 @@ def test_law6_silent_exemptions_are_real_and_shrink_only() -> None:
     dup_targets = sorted({t for t in targets if targets.count(t) > 1})
     assert not dup_targets, f"duplicate exemption target(s) (rel, qualname, anchor): {dup_targets}"
 
-    # SHRINK-ONLY: the live allowlist must be a SUBSET of the eight ruled
+    # SHRINK-ONLY: the live allowlist must be a SUBSET of the seven ruled
     # identities, matched exactly. Removal keeps the subset relation (passes);
     # every addition fails — an unruled key, or a ruled key retargeted at a new
     # site (the anchor-reuse hole Sol review finding 1 named). Widening the set is
@@ -846,7 +812,7 @@ def test_law6_silent_exemptions_are_real_and_shrink_only() -> None:
         identity = (entry.rel, entry.qualname, entry.anchor)
         if ruled is None:
             ratchet.append(
-                f"[{entry.key}] is not one of the eight ruled silent-cut identities "
+                f"[{entry.key}] is not one of the seven ruled silent-cut identities "
                 "— a new silent path must leave evidence (TestLaw6EvidencePins), or be "
                 "ratified into _LAW6_RULED_IDENTITIES; it may not be appended here"
             )

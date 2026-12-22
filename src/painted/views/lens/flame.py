@@ -89,8 +89,7 @@ def flame_lens(
 
     if zoom <= 0:
         text = f"flame: {total:.4g}"
-        if display_width(text) > width:
-            text = truncate_ellipsis(text, width) if width > 1 else truncate(text, width)
+        text = truncate_ellipsis(text, width)
         return Block.text(text, Style(), width=width)
 
     if height is not None:
@@ -264,27 +263,12 @@ def _flame_row_layout(
         return widths, remainder
 
 
-def _flame_fit_label(label: str, width: int) -> str:
-    """Fit a segment label to ``width`` cells, marking the cut with the ambient
-    ellipsis where the segment is wider than one cell (RENDER_MODEL law 6); at
-    one cell the physical-space waiver stands (no room for content + mark)."""
-    if display_width(label) <= width:
-        return label
-    return truncate_ellipsis(label, width) if width > 1 else truncate(label, width)
-
-
 def _flame_remainder_text(count: int, width: int) -> str:
-    """The remainder marker: ``+N`` where the cells can spell it, else the ambient
-    ellipsis as the minimal resolution-loss mark (physical-space waiver)."""
+    """The remainder marker: ``+N`` where the cells can spell it, else the ambient ellipsis."""
     from ...icon_set import current_icons
 
     label = f"+{count}"
-    if display_width(label) <= width:
-        return label
-    ellipsis = current_icons().ellipsis
-    if display_width(ellipsis) <= width:
-        return ellipsis
-    return truncate(ellipsis, width)
+    return label if len(label) <= width else truncate(current_icons().ellipsis, width)
 
 
 def _flame_remainder_block(count: int, width: int) -> Block:
@@ -313,7 +297,7 @@ def _flame_build_row(
         color_idx = _flame_color_for_label(label, prev_color_idx, palette)
         prev_color_idx = color_idx
         style = palette[color_idx].merge(Style(reverse=True))
-        text = _flame_fit_label(label, seg_w)
+        text = truncate_ellipsis(label, seg_w)
         text = text + " " * max(0, seg_w - display_width(text))
         blocks.append(Block.text(text, style))
 
@@ -387,7 +371,7 @@ def _flame_render_levels(
             color_idx = _flame_color_for_label(label, prev_color_idx, palette)
             prev_color_idx = color_idx
             child_style = palette[color_idx].merge(Style(reverse=True))
-            text = _flame_fit_label(label, seg_w)
+            text = truncate_ellipsis(label, seg_w)
             text = text + " " * max(0, seg_w - display_width(text))
             child_blocks.append(Block.text(text, child_style))
 
@@ -544,7 +528,7 @@ def _flame_render_vertical(
             prev_color_idx = color_idx
             bar_style = palette[color_idx].merge(Style(reverse=True))
             label_style = Style(dim=True)
-            label_text = _flame_fit_label(label, cw)
+            label_text = truncate_ellipsis(label, cw)
 
         # Label row (bottom)
         if display_width(label_text) == len(label_text):

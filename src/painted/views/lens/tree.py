@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from ...core.fidelity import Fidelity
 
-from ...core._row_ops import row_prefix
-from ...core._text_width import display_width, truncate_ellipsis, truncate
+from ...core._row_ops import ellipsized, row_prefix
+from ...core._text_width import display_width, truncate_ellipsis
 from ...core.block import Block
 from ...core.cell import EMPTY_CELL, Cell, Style
 from ...core.compose import join_vertical
@@ -192,7 +192,7 @@ def _tree_render_children_themed(
                 # Default formatting
                 if grandchildren:
                     text = f"{text} [{len(grandchildren)}]"
-                row_text = branch_prefix + _truncate_ellipsis(text, content_width)
+                row_text = branch_prefix + truncate_ellipsis(text, content_width)
                 rows.append(Block.text(row_text, Style(), width=width))
         else:
             # Expand this branch
@@ -201,7 +201,7 @@ def _tree_render_children_themed(
                     _node_row(node_renderer, key, value, depth, branch_prefix, content_width, width)
                 )
             else:
-                row_text = branch_prefix + _truncate_ellipsis(text, content_width)
+                row_text = branch_prefix + truncate_ellipsis(text, content_width)
                 rows.append(Block.text(row_text, Style(), width=width))
 
             _tree_render_children_themed(
@@ -255,8 +255,7 @@ def _fit_callback_row(content: Block, budget: int) -> tuple[list[Cell], list[str
     underline / reverse styling on a blank is visible on the HTML and buffer
     surfaces (even where the ANSI writer trims trailing spaces), and a ref on a
     blank is a denotation — both are content, and cutting them owes the ambient
-    ellipsis, with the physical-space waiver when content + marker cannot both
-    fit (``budget`` no wider than the marker).
+    ellipsis.
     """
     row = content.row(0)
     # The parallel ref lane, one entry per cell — cell_ref folds a uniform
@@ -266,24 +265,16 @@ def _fit_callback_row(content: Block, budget: int) -> tuple[list[Cell], list[str
     if content.width <= budget:
         return list(row), refs  # fits — nothing discarded
 
-    kept = list(row_prefix(row, budget))
+    kept = row_prefix(row, budget)
     if all(cell == EMPTY_CELL for cell in row[len(kept) :]) and all(
         r is None for r in refs[len(kept) :]
     ):
-        return kept, refs[: len(kept)]  # only neutral padding discarded — a mark would be false
+        return list(kept), refs[: len(kept)]  # only neutral padding — a mark would be false
 
     from ...icon_set import current_icons
 
-    ellipsis = current_icons().ellipsis
-    ell_w = display_width(ellipsis)
-    if budget <= ell_w:
-        return kept, refs[: len(kept)]  # no room for content + marker — the plain cut stands
-    marked = list(row_prefix(row, budget - ell_w))
-    marked_refs = list(refs[: len(marked)])
-    ellipsis_cells = list(Block.text(ellipsis, Style()).row(0))
-    marked.extend(ellipsis_cells)
-    marked_refs.extend([None] * len(ellipsis_cells))  # the mark denotes nothing
-    return marked, marked_refs
+    cells, marked_refs = ellipsized(row, refs, budget, current_icons().ellipsis)
+    return cells, marked_refs or []
 
 
 def _node_row(
@@ -298,8 +289,8 @@ def _node_row(
     """Assemble one node row: branch prefix + fitted callback content, padded to
     ``width``. Shared by the root (empty prefix, full width) and every child, so
     the one-row contract and content-aware fitting apply through one path. The
-    fitted content's refs are carried into the row; branch glyphs, the ellipsis
-    mark, and padding carry none (the ref lane stays ``None`` when nothing does).
+    fitted content's refs are carried into the row; branch glyphs, and
+    padding carry none (the ref lane stays ``None`` when nothing does).
     """
     content = _render_node(node_renderer, key, value, depth)
     branch_cells = list(
@@ -373,12 +364,5 @@ def _subtree_drop_evidence(count: int, width: int) -> Block:
 
 
 def _tree_truncate(text: str, width: int) -> Block:
-    """Create a single-row block, truncating if needed."""
-    if display_width(text) > width:
-        text = truncate_ellipsis(text, width) if width > 1 else truncate(text, width)
-    return Block.text(text, Style(), width=width)
-
-
-def _truncate_ellipsis(text: str, width: int) -> str:
-    """Truncate text with ellipsis if it exceeds width."""
-    return truncate_ellipsis(text, width) if width > 1 else truncate(text, width)
+    """A one-row block, marked if the text is cut."""
+    return Block.text(truncate_ellipsis(text, width), Style(), width=width)
