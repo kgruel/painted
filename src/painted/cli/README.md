@@ -90,6 +90,7 @@ all see it. That is the invariant to preserve.
 | `_prompt_line.py` | LINE rung: cooked-mode prompt rendering (private sibling of `prompts.py`) |
 | `stream_surface.py` | alt-screen LIVE delivery (`live_delivery="surface"`) |
 | `live_meter.py` | the opt-in per-frame `cost_meter` dressing |
+| `_closed_pipe.py` | `tool \| head -1`: end quietly with status 141 |
 
 The `run_cli` dispatch flow (parse → intercept `-h` → compile `Fidelity` →
 `detect_context` → dispatch by mode) is owned by root `CLAUDE.md` Level 2 — read
@@ -141,7 +142,7 @@ level pinning of every row is `tests/integration/test_host_rung_dispatch.py`.
 
 **INTERACTIVE dispatch** (`_run_interactive`): a custom `handlers[INTERACTIVE]`
 still wins first (the escape). Otherwise the framework resolves it: **not a usable
-TTY** → fall back to LIVE (the pre-host-rung behavior); **a declared stream** →
+TTY, or no keyboard on stdin** → fall back to LIVE; **a declared stream** →
 stay on the live tier (`-i` keeps converging onto `StreamSurface`; the single-
 fetch host rung would drop the stream, and the inward seam that would bring
 `follow` home is §7's future work); **otherwise** → the host rung. Because the

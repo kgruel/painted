@@ -106,6 +106,28 @@ breaking changes.
   nothing and exited 0. Leave it out for the usual behavior.
 - **Every Python sample in the README and the guides runs.** The modal layer, focus and
   search samples raised, and four components were shown without the size they require.
+- **A killed program gives the terminal back.** SIGTERM, SIGHUP and SIGQUIT used to leave
+  the alternate screen, a hidden cursor, mouse reporting or raw input behind. The process
+  still dies by the signal, and a handler your app installed runs instead.
+- **Ctrl-Z gives the shell a clean terminal, and `fg` brings the app back**, repainted and
+  with its keys working. Full-screen apps, live regions and prompts all do this.
+- **A failing `on_stop` no longer leaves the terminal broken.** The error is shown on the
+  normal screen, after the restore.
+- **An error while resizing ends a full-screen app.** One raised in `layout` or by an
+  `on_host_event` sink was logged into the screen and dropped, and `run_cli` returned 0.
+- **A full-screen app ends when its terminal closes**, even if SIGHUP is ignored. It used
+  to wait for ever for a key.
+- **Your app's own SIGWINCH handler keeps working while a `Surface` runs**, and is still
+  there afterwards. It used to be removed.
+- **A live region as tall as the terminal no longer tears.** Every redraw lost a row and
+  showed another twice. Such a frame is now clipped one row earlier, with its `… +N rows`.
+- **Ctrl-C in the middle of a frame leaves no colour or frozen screen behind.** The terminal
+  drops the end of that frame, so painted ends it again.
+- **`-i` without a keyboard prints instead of trapping you.** `echo x | tool -i` took the
+  screen and ignored every key.
+- **`tool | head -1` ends quietly with status 141**, not with a traceback.
+- **Ctrl-C on a piped or `--plain` live stream prints its last frame.** It used to print
+  nothing. The exit code is still 0.
 
 ## [0.15.0] — 2026-09-28
 

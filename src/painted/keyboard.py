@@ -21,6 +21,7 @@ can't gate the decision to mutate). The read stream is injectable for tests.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import select
 import sys
@@ -28,6 +29,7 @@ import termios
 import tty
 from typing import TextIO
 
+from ._terminal import Hold, foreground
 from .mouse import MouseEvent, parse_sgr_mouse
 
 
@@ -62,6 +64,8 @@ _ESC_TIMEOUT = 0.050
 
 # UTF-8 continuation bytes are unambiguous; wait generously
 _UTF8_CONT_TIMEOUT = 1.0
+
+_SIGNAL_CHECK = 0.5
 
 # Union type for input events
 Input = str | MouseEvent
@@ -114,35 +118,49 @@ class KeyboardInput:
         # the same discipline PromptSession follows so a mid-run reassignment of
         # sys.stdin can't drift the fd this session already entered cbreak on.
         self._stream: TextIO = stream if stream is not None else sys.stdin
-        self._old_settings = None
+        self._hold: Hold | None = None
         self._available = True
+        self.ended = False  # the stream has closed: no key will ever come
         self._fd: int = -1
         self._mouse_enabled = False
 
     def __enter__(self):
         try:
-            self._fd = self._stream.fileno()
-            self._old_settings = termios.tcgetattr(self._fd)
-            tty.setcbreak(self._fd)
+            fd = self._fd = self._stream.fileno()
+            found = termios.tcgetattr(fd)
+
+            def restore(_writer: object) -> None:
+                # In the background the system would stop us here, and the shell has it back.
+                if foreground(fd):
+                    with contextlib.suppress(termios.error, OSError):
+                        termios.tcsetattr(fd, termios.TCSANOW, found)
+
+            self._hold = Hold(lambda _writer: tty.setcbreak(fd), restore)
+            self._hold.take()
         except (termios.error, OSError, ValueError):
             self._available = False
         return self
 
     def __exit__(self, *args):
-        if self._old_settings:
-            import contextlib
-
-            with contextlib.suppress(termios.error, OSError):
-                termios.tcsetattr(self._fd, termios.TCSADRAIN, self._old_settings)
+        if self._hold is not None:
+            self._hold.give_back()
 
     def _read_byte(self, timeout: float | None = 0) -> bytes | None:
         """Read a single byte. ``timeout`` gates the wait: ``0`` polls, ``None``
         blocks. Returns ``b""`` at EOF, ``None`` when nothing is available."""
+        # A signal that lands just before a wait doesn't end it, and its handler runs only
+        # after: so an endless wait is made of short ones.
+        wait = _SIGNAL_CHECK if timeout is None else timeout
         try:
-            if select.select([self._fd], [], [], timeout)[0]:
-                return os.read(self._fd, 1)
+            while not select.select([self._fd], [], [], wait)[0]:
+                if timeout is not None:
+                    return None
+            byte = os.read(self._fd, 1)
+            self.ended = not byte
+            return byte
         except (OSError, ValueError):
             self._available = False
+            self.ended = True
         return None
 
     def _read_escape_sequence(self) -> str | MouseEvent:

@@ -10,10 +10,10 @@ render lands writes on the wrong visual rows (tearing, reprinted frames).
 Sustained animation belongs on the alt screen (Surface), which is immune.
 
 OVERSIZED FRAMES (declared behavior — LIVE_DELIVERY_DESIGN §10, ratified
-0.10): a live frame taller than the viewport cannot be repainted (its top
-rows are already released to scrollback), so on a TTY ``render()`` **clips
-with evidence** — the top rows survive and a dim ``… +N rows`` marker takes
-the last line. ``finalize()``'s deposit writes full height (nothing repaints
+0.10): a live frame as tall as the viewport cannot be repainted (its top row
+is already released to scrollback, because the cursor needs the row below the
+frame), so on a TTY ``render()`` **clips with evidence** — the top rows
+survive and a dim ``… +N rows`` marker takes the frame's last line. ``finalize()``'s deposit writes full height (nothing repaints
 after it; history keeps everything), and a non-TTY stream has no viewport,
 so it is never clipped.
 
@@ -44,6 +44,7 @@ from __future__ import annotations
 import sys
 from typing import TYPE_CHECKING, TextIO
 
+from ._terminal import Hold
 from .core.errors import LifecycleError
 from .core.writer import Writer, render_block_ansi, render_row_ansi
 
@@ -105,18 +106,23 @@ class InPlaceRenderer:
         self._height = 0  # lines written by last frame
         self._prev: Block | None = None  # last rendered frame, for row diffing
         self._active = False
+        self._hold = Hold(
+            lambda writer: writer.hide_cursor(),
+            lambda writer: writer.show_cursor(),
+            writer=self._writer,
+            resumed=self._redraw,
+        )
 
     def __enter__(self) -> InPlaceRenderer:
         """Enter context: hide cursor."""
-        self._writer.hide_cursor()
+        self._hold.take()
         self._active = True
         return self
 
     def __exit__(self, *args) -> None:
         """Exit context: show cursor."""
-        if self._active:
-            self._writer.show_cursor()
-            self._active = False
+        self._hold.give_back()
+        self._active = False
 
     def render(self, block: Block) -> None:
         """Render block, replacing previous output.
@@ -128,31 +134,43 @@ class InPlaceRenderer:
         goes out as one write wrapped in synchronized-update markers, so a
         line-buffered TTY can't expose a partially drawn state.
 
-        A frame taller than the viewport is clipped with evidence (module
-        contract): the top rows survive and a dim ``… +N rows`` marker takes
-        the last line — the alternative is silent tearing on the next redraw.
+        A frame that would reach the viewport's last row is clipped with evidence
+        (module contract): the top rows survive and a dim ``… +N rows`` marker takes
+        its last line — the alternative is silent tearing on the next redraw.
         """
         if not self._active:
             raise LifecycleError("InPlaceRenderer.render() called outside of a context manager")
         self._render_frame(self._fit_viewport(block))
 
     def _fit_viewport(self, block: Block) -> Block:
-        """Clip a frame taller than the viewport, marking the cut."""
-        rows = _viewport_rows(self._stream)
-        if rows is None or block.height <= rows:
+        """Clip a frame that would reach the last row, marking the cut. The cursor rests
+        there, below the frame: a taller one scrolls, and the next redraw starts too low."""
+        viewport = _viewport_rows(self._stream)
+        if viewport is None:
+            return block
+        rows = max(1, viewport - 1)
+        if block.height <= rows:
             return block
         from .core.block import Block as _Block
         from .core.cell import Style
         from .core.compose import join_vertical, vslice
         from .icon_set import current_icons
 
-        kept = max(0, rows - 1)
+        kept = rows - 1
         marker = f"{current_icons().ellipsis} +{block.height - kept} rows"
         evidence = _Block.text(marker, Style(dim=True))
         return join_vertical(vslice(block, 0, kept), evidence, gap=0)
 
-    def _render_frame(self, block: Block) -> None:
+    def _redraw(self, writer: Writer) -> None:
+        """Draw the last frame again where the cursor is: after Ctrl-Z the shell has
+        written below the old one."""
+        block, self._prev, self._height = self._prev, None, 0
+        if block is not None:
+            self._render_frame(self._fit_viewport(block), writer.stream)
+
+    def _render_frame(self, block: Block, stream: TextIO | None = None) -> None:
         """Write a frame as-is — the shared body behind render/finalize."""
+        stream = stream if stream is not None else self._stream
         parts: list[str] = [_SYNC_BEGIN]
         if self._prev is not None and self._prev.height == block.height:
             parts.append(f"\x1b[{self._height}A")
@@ -183,10 +201,11 @@ class InPlaceRenderer:
                 # covers, then park the cursor at the end of the new content.
                 parts.append("\x1b[2K\n" * leftover + f"\x1b[{leftover}A")
         parts.append(_SYNC_END)
-        self._stream.write("".join(parts))
-        self._stream.flush()
+        # Before the write: if Ctrl-Z lands inside it, this is the frame to draw again.
         self._height = block.height
         self._prev = block
+        stream.write("".join(parts))
+        stream.flush()
 
     def clear(self) -> None:
         """Clear the last rendered content."""
@@ -214,6 +233,5 @@ class InPlaceRenderer:
                 )
             self._render_frame(block)
 
-        if self._active:
-            self._writer.show_cursor()
-            self._active = False
+        self._hold.give_back()
+        self._active = False

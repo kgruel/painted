@@ -36,12 +36,13 @@ import re
 import signal
 import sys
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from enum import Enum
 from functools import total_ordering
 from typing import Any, Generic, TextIO, TypeVar
 
+from .._terminal import handling
 from ..core.errors import ContractError, DeclarationError
 from ..vocabulary import Vocabulary, vocab_style
 
@@ -182,22 +183,14 @@ def _ctrl_c_aborts() -> Iterator[None]:
     ignored SIGINT stays ignored. Off the main thread this changes nothing: signals
     never interrupt a read there.
     """
-    previous = signal.getsignal(signal.SIGINT)
-    replaced = previous is not None and previous is not signal.SIG_IGN
-    if replaced:
-        try:
-            signal.signal(signal.SIGINT, signal.default_int_handler)
-        except ValueError:  # not the main thread
-            replaced = False
+    ignored = signal.getsignal(signal.SIGINT) is signal.SIG_IGN
     try:
-        yield
+        with nullcontext() if ignored else handling(signal.SIGINT, signal.default_int_handler):
+            yield
     except PromptAbort:
         raise
     except KeyboardInterrupt:
         raise PromptAbort from None
-    finally:
-        if replaced:
-            signal.signal(signal.SIGINT, previous)
 
 
 # =============================================================================
