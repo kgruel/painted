@@ -25,4 +25,3 @@ web/node_modules/
 web/dist/
 web/.astro/
 .serena/
-verification/.tools/
