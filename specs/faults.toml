@@ -690,7 +690,7 @@ new = '''
 id = "O3"
 promise = "omission evidence"
 what = "in-place clip under-reports by one row"
-caught_by = ["tests/unit/test_inplace_renderer.py::TestOversizedFrames::test_render_clips_to_viewport_with_evidence"]
+caught_by = ["tests/unit/test_inplace_renderer.py::TestOversizedFrames::test_redrawing_an_oversized_frame_loses_no_row"]
 [[fault.edits]]
 file = "inplace.py"
 old = '''
@@ -702,7 +702,7 @@ new = '''
 id = "O4"
 promise = "omission evidence"
 what = "in-place frame is clipped with no marker"
-caught_by = ["tests/unit/test_inplace_renderer.py::TestOversizedFrames::test_render_clips_to_viewport_with_evidence"]
+caught_by = ["tests/unit/test_inplace_renderer.py::TestOversizedFrames::test_redrawing_an_oversized_frame_loses_no_row"]
 [[fault.edits]]
 file = "inplace.py"
 old = '''

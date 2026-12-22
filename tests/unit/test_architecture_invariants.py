@@ -1046,3 +1046,33 @@ def test_formal_models_are_in_sync_with_the_code_they_describe():
             "Update the model to describe the new code, then run "
             "`./dev spec --sync` (see .claude/skills/verify-host-adapter/SKILL.md)."
         )
+
+
+def _test_names(path: Path) -> set[str]:
+    names: set[str] = set()
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            names.add(node.name)
+        if isinstance(node, ast.ClassDef):
+            names |= {f"{node.name}::{m.name}" for m in node.body if hasattr(m, "name")}
+    return names
+
+
+def test_planted_faults_still_name_real_code_and_real_tests():
+    """``./dev faults`` takes a minute, so it isn't gated. That its entries have not
+    drifted is: a fault that no longer applies, or whose test is gone, checks nothing."""
+    from tools.plant_faults import load
+
+    root = Path(__file__).resolve().parents[2]
+    stale = []
+    for fault in load(root):
+        for edit in fault["edits"]:
+            found = (root / "src" / "painted" / edit["file"]).read_text().count(edit["old"])
+            if found != 1:
+                stale.append(f"{fault['id']}: {edit['file']} has its text {found} times, not once")
+        for test in fault.get("caught_by", ()):
+            file, _, name = test.partition("::")
+            path = root / file
+            if not path.is_file() or (name and name not in _test_names(path)):
+                stale.append(f"{fault['id']}: no test {test}")
+    assert not stale, "specs/faults.toml has drifted:\n  " + "\n  ".join(stale)
