@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Plant a fault in a definition and show that the law it should break is false.
+
+Each fault names a law, one instance of it (`claim`), and how the law gives that
+instance (`by_law`). In the model as it is, `by_law` must prove the claim. With the
+fault planted, Lean must prove its negation (`refuted`, or by computing it). The law
+is then false and nothing can prove it, which is more than its proof breaking.
+
+Works on a copy, and restores the copy after each fault: the model is never edited.
+"""
+
+from __future__ import annotations
+
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import tomllib
+
+MODEL = pathlib.Path(__file__).resolve().parent
+LAKE = shutil.which("lake") or str(pathlib.Path.home() / ".elan/bin/lake")
+HEADER = "\nset_option maxRecDepth 4000\nopen Floor\n"
+
+
+def run(model: pathlib.Path, *args: str) -> tuple[bool, str]:
+    done = subprocess.run([LAKE, *args], cwd=model, capture_output=True, text=True)
+    return done.returncode == 0, done.stdout + done.stderr
+
+
+def holds(model: pathlib.Path, imports: str, proofs: list[tuple[str, str]]) -> tuple[bool, str]:
+    probe = model / "Probe.lean"
+    examples = [f"example : {claim} :=\n  {proof}\n" for claim, proof in proofs]
+    probe.write_text(imports + HEADER + "\n".join(examples))
+    return run(model, "env", "lean", probe.name)
+
+
+def check(model: pathlib.Path, fault: dict[str, str]) -> str | None:
+    """Why this fault was not caught, or None if it was."""
+    path = model / fault["file"]
+    clean = path.read_text()
+    if clean.count(fault["old"]) != 1:
+        return f"`{fault['old']}` is in {fault['file']} {clean.count(fault['old'])} times, not once"
+    try:
+        path.write_text(clean.replace(fault["old"], fault["new"]))
+        built, out = run(model, "build", "Floor")
+        if not built:
+            return f"the fault does not compile\n{out}"
+        refuted = (f"¬ ({fault['claim']})", fault.get("refuted", "by decide"))
+        false, out = holds(model, "import Floor", [refuted])
+        if not false:
+            return f"SURVIVED: the claim is not refuted\n{out}"
+        return None
+    finally:
+        path.write_text(clean)
+
+
+def main() -> int:
+    faults = tomllib.loads((MODEL / "faults.toml").read_text())["fault"]
+    wanted = set(sys.argv[1:])
+    faults = [f for f in faults if not wanted or f["law"] in wanted]
+    bad = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        model = pathlib.Path(tmp) / "model"
+        shutil.copytree(MODEL, model)
+        built, out = run(model, "build", "Laws")
+        if not built:
+            print(out)
+            return 1
+        true, out = holds(model, "import Laws", [(f["claim"], f["by_law"]) for f in faults])
+        if not true:
+            print(f"a claim does not follow from its law\n{out}")
+            return 1
+        for fault in faults:
+            start = time.monotonic()
+            why = check(model, fault)
+            took = time.monotonic() - start
+            bad += why is not None
+            print(f"{'caught' if why is None else 'FAILED'}  {fault['law']:<22} {fault['what']}  ({took:.1f}s)")
+            if why:
+                print(why)
+        if not run(model, "build", "Laws")[0]:
+            print("the copy was not restored")
+            return 1
+    print(f"{len(faults) - bad} of {len(faults)} caught")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

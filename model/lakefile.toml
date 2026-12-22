@@ -1,0 +1,17 @@
+name = "model"
+version = "0.1.0"
+defaultTargets = ["Floor", "Laws", "gen"]
+
+[[lean_lib]]
+name = "Floor"
+
+[[lean_lib]]
+name = "Laws"
+
+[[lean_lib]]
+name = "Gen"
+roots = ["Gen.Json", "Gen.Cases"]
+
+[[lean_exe]]
+name = "gen"
+root = "Gen.Main"

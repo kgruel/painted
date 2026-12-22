@@ -1,0 +1,104 @@
+[
+  {
+    "name": "an accent written as its own character",
+    "kind": "text",
+    "question": "marks",
+    "text": [{"text": "cafe\u0301!", "widths": [1, 1, 1, 1, 0, 1], "style": "plain"}],
+    "width": null,
+    "pad": "plain",
+    "answers": {
+      "dropped": [["c", "plain"], ["a", "plain"], ["f", "plain"], ["e", "plain"], ["!", "plain"]],
+      "kept": [["c", "plain"], ["a", "plain"], ["f", "plain"], ["e\u0301", "plain"], ["!", "plain"]]
+    }
+  },
+  {
+    "name": "a mark on the last character that fits",
+    "kind": "text",
+    "question": "marks",
+    "text": [{"text": "e\u0301a", "widths": [1, 0, 1], "style": "plain"}],
+    "width": 1,
+    "pad": "plain",
+    "answers": {"dropped": [["e", "plain"]], "kept": [["e\u0301", "plain"]]}
+  },
+  {
+    "name": "a mark on a wide character",
+    "kind": "text",
+    "question": "marks",
+    "text": [{"text": "日\u0301a", "widths": [2, 0, 1], "style": "plain"}],
+    "width": 4,
+    "pad": "plain",
+    "answers": {
+      "dropped": [["日", "plain"], ["", "plain"], ["a", "plain"], [" ", "plain"]],
+      "kept": [["日\u0301", "plain"], ["", "plain"], ["a", "plain"], [" ", "plain"]]
+    }
+  },
+  {
+    "name": "a zero width space",
+    "kind": "text",
+    "question": "marks",
+    "text": [{"text": "a\u200bb", "widths": [1, 0, 1], "style": "plain"}],
+    "width": 3,
+    "pad": "plain",
+    "answers": {
+      "dropped": [["a", "plain"], ["b", "plain"], [" ", "plain"]],
+      "kept": [["a\u200b", "plain"], ["b", "plain"], [" ", "plain"]]
+    }
+  },
+  {
+    "name": "left half of a styled wide character is left over",
+    "kind": "paint",
+    "question": "leftover",
+    "before": [[["日", "reverse"], ["", "reverse"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "x", "widths": [1], "style": "plain"}]],
+    "at": [0, 1],
+    "answers": {
+      "its own style": [[[" ", "reverse"], ["x", "plain"], [".", "plain"], [".", "plain"]]],
+      "the style beside it": [[[" ", "plain"], ["x", "plain"], [".", "plain"], [".", "plain"]]]
+    }
+  },
+  {
+    "name": "right half of a styled wide character is left over",
+    "kind": "paint",
+    "question": "leftover",
+    "before": [[["日", "reverse"], ["", "reverse"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "x", "widths": [1], "style": "plain"}]],
+    "at": [0, 0],
+    "answers": {
+      "its own style": [[["x", "plain"], [" ", "reverse"], [".", "plain"], [".", "plain"]]],
+      "the style beside it": [[["x", "plain"], [" ", "plain"], [".", "plain"], [".", "plain"]]]
+    }
+  },
+  {
+    "name": "a wide character leaves a spare column",
+    "kind": "ellipsis",
+    "question": "spare column",
+    "text": [{"text": "日本語", "widths": [2, 2, 2], "style": "plain"}],
+    "width": 4,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "pad": "plain",
+    "answers": {
+      "after the marker": [["日", "plain"], ["", "plain"], ["…", "plain"], [" ", "plain"]],
+      "before the marker": [["日", "plain"], ["", "plain"], [" ", "plain"], ["…", "plain"]]
+    }
+  },
+  {
+    "name": "one column, and a marker one column wide",
+    "kind": "ellipsis",
+    "question": "no room",
+    "text": [{"text": "abc", "widths": [1, 1, 1], "style": "plain"}],
+    "width": 1,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "pad": "plain",
+    "answers": {"text": [["a", "plain"]], "marker": [["…", "plain"]]}
+  },
+  {
+    "name": "two columns, and a marker three columns wide",
+    "kind": "ellipsis",
+    "question": "no room",
+    "text": [{"text": "abcd", "widths": [1, 1, 1, 1], "style": "plain"}],
+    "width": 2,
+    "marker": {"text": "...", "widths": [1, 1, 1], "style": "plain"},
+    "pad": "plain",
+    "answers": {"text": [["a", "plain"], ["b", "plain"]], "marker": [[".", "plain"], [".", "plain"]]}
+  }
+]
