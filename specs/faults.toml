@@ -308,7 +308,7 @@ new = '''
 id = "F6"
 promise = "frozen state"
 what = "use_capabilities never restores"
-caught_by = ["tests/unit/test_capabilities.py::test_narrowing_via_bracket"]
+caught_by = ["tests/unit/test_capabilities.py::test_a_bracket_gives_back_what_it_found"]
 [[fault.edits]]
 file = "capabilities.py"
 old = '''
@@ -497,7 +497,7 @@ self._try_flush_scroll_optimized():
 id = "N1"
 promise = "colour depth / NO_COLOR"
 what = "empty NO_COLOR counts as set (Writer)"
-caught_by = ["tests/unit/test_paint.py::test_no_color_env_empty_is_treated_as_unset"]
+caught_by = ["tests/unit/test_no_color.py::test_who_decides"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
@@ -509,7 +509,7 @@ new = '''
 id = "N2"
 promise = "colour depth / NO_COLOR"
 what = "NO_COLOR suppresses fg but not bg"
-open = "no test notices"
+caught_by = ["tests/unit/test_no_color.py::test_who_decides"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
@@ -583,7 +583,7 @@ new = '''
 id = "N7"
 promise = "colour depth / NO_COLOR"
 what = "explicit no_color=False loses to the environment"
-caught_by = ["tests/unit/test_paint.py::test_forced_color_depth_still_honours_env_no_color"]
+caught_by = ["tests/unit/test_no_color.py::test_who_decides"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
