@@ -68,6 +68,8 @@ breaking changes.
   now extend left of a shared zero. A dict keeps its labels at zoom 2, a lone spike
   survives when a long series is sampled down, and wide numbers are no longer cut. If
   your values are percentages, say so in the label.
+- **FULL record timestamps say Z only for UTC.** A time in another zone now shows its
+  offset and a naive one shows neither; both used to be labelled Z unconverted.
 
 ## [0.15.0] — 2026-09-28
 

@@ -86,6 +86,23 @@ class TestRecordLineZoom:
         text = block_to_text(block)
         assert "2025-01-15T10:00:00Z" in text
 
+    @pytest.mark.parametrize(
+        ("tz", "stamp"),
+        [
+            (None, "2025-01-15T10:00:00  [log]"),
+            (timezone.utc, "2025-01-15T10:00:00Z [log]"),
+            (timezone(timedelta(hours=5)), "2025-01-15T10:00:00+05:00 [log]"),
+        ],
+    )
+    def test_full_names_the_zone_it_was_given(self, tz, stamp):
+        block = record_line(_BASE.replace(tzinfo=tz), "log", {}, Zoom.FULL, 80)
+        assert row_text(block, 0).startswith(stamp)
+
+    def test_full_offset_is_budgeted(self):
+        ts = _BASE.replace(tzinfo=timezone(timedelta(hours=-8)))
+        block = record_line(ts, "log", {"message": "ready"}, Zoom.FULL, 37)
+        assert row_text(block, 0) == "2025-01-15T10:00:00-08:00 [log] ready"
+
     def test_full_shows_all_fields(self):
         """FULL shows every payload field."""
         payload = {"topic": "SQLite", "message": "yes", "author": "me"}

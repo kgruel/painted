@@ -14,6 +14,8 @@ laws are:
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -36,6 +38,16 @@ _WELL_KNOWN = ["message", "summary", "output", "status", "detail", "description"
 _KINDS = ["task", "error", "decision", "log", "tick"]
 
 
+_naive = st.datetimes()
+_aware = st.datetimes(
+    timezones=st.builds(
+        lambda minutes: timezone(timedelta(minutes=minutes)),
+        st.sampled_from([0, 60, 330, -480]) | st.integers(-1439, 1439),
+    )
+)
+_stamps = _naive | _aware
+
+
 def _record_payloads() -> st.SearchStrategy[dict]:
     keys = st.one_of(st.sampled_from(_WELL_KNOWN), text_st(max_size=8))
     vals = st.text(alphabet=MIXED_ALPHABET + "\n", max_size=20)
@@ -56,7 +68,7 @@ def _newline_payloads() -> st.SearchStrategy[dict]:
     kind=st.sampled_from(_KINDS),
     payload=_record_payloads(),
     width=st.integers(min_value=10, max_value=80),
-    ts=st.datetimes(),
+    ts=_stamps,
 )
 def test_record_line_rectangular_all_zoom(zoom, kind, payload, width, ts) -> None:
     b = record_line(ts, kind, payload, zoom, width)
@@ -69,7 +81,7 @@ def test_record_line_rectangular_all_zoom(zoom, kind, payload, width, ts) -> Non
     payload=_newline_payloads(),
     width=st.integers(min_value=20, max_value=80),
     kind=st.sampled_from(["log", "task", "error"]),
-    ts=st.datetimes(),
+    ts=_stamps,
 )
 def test_record_line_no_embedded_newline_minimal_summary_detailed(
     zoom, payload, width, kind, ts
@@ -84,7 +96,7 @@ def test_record_line_no_embedded_newline_minimal_summary_detailed(
     payload=_newline_payloads(),
     width=st.integers(min_value=20, max_value=80),
     kind=st.sampled_from(["log", "task"]),
-    ts=st.datetimes(),
+    ts=_stamps,
 )
 def test_record_line_full_splits_multiline_no_newline_cells(payload, width, kind, ts) -> None:
     b = record_line(ts, kind, payload, Zoom.FULL, width)
@@ -101,7 +113,7 @@ def test_record_line_full_splits_multiline_no_newline_cells(payload, width, kind
     kind=st.sampled_from(_KINDS),
     payload=_record_payloads(),
     width=st.integers(min_value=10, max_value=80),
-    ts=st.datetimes(),
+    ts=_stamps,
 )
 def test_record_line_minimal_single_row_honors_width(kind, payload, width, ts) -> None:
     b = record_line(ts, kind, payload, Zoom.MINIMAL, width)
@@ -114,7 +126,7 @@ def test_record_line_minimal_single_row_honors_width(kind, payload, width, ts) -
     kind=st.sampled_from(_KINDS),
     payload=_record_payloads(),
     width=st.integers(min_value=10, max_value=80),
-    ts=st.datetimes(),
+    ts=_stamps,
 )
 def test_record_line_honors_width_all_zoom(zoom, kind, payload, width, ts) -> None:
     # The "honors width" contract: exact at EVERY zoom. Was false at
@@ -127,7 +139,7 @@ def test_record_line_honors_width_all_zoom(zoom, kind, payload, width, ts) -> No
 @given(
     width=st.integers(min_value=30, max_value=70),
     kind=st.sampled_from(_KINDS),
-    ts=st.datetimes(),
+    ts=_stamps,
 )
 def test_record_line_full_wraps_wide_value_preserves_all_content(width, kind, ts) -> None:
     # FULL = data completeness AT exact width: a value far wider than `width` must
@@ -139,6 +151,14 @@ def test_record_line_full_wraps_wide_value_preserves_all_content(width, kind, ts
     for y in range(b.height):
         assert len(b.row(y)) == b.width
     assert block_to_text(b).count("Z") >= 200
+
+
+@given(ts=_stamps)
+def test_full_timestamp_is_the_time_given(ts) -> None:
+    stamp = row_text(record_line(ts, "log", {}, Zoom.FULL, 80), 0).split()[0]
+    shown = datetime.fromisoformat(stamp)
+    assert shown.replace(tzinfo=None) == ts.replace(microsecond=0, tzinfo=None)
+    assert shown.utcoffset() == ts.utcoffset()
 
 
 @given(
@@ -211,11 +231,16 @@ def _attn_low(kind: str, payload: dict) -> float:
     return 0.1
 
 
-_records_st = st.lists(
-    st.tuples(st.datetimes(), st.sampled_from(_KINDS), _record_payloads()),
-    min_size=0,  # include the empty list — the empty branch must honor width too
-    max_size=4,
-)
+def _record_lists(stamps: st.SearchStrategy[datetime]) -> st.SearchStrategy[list]:
+    return st.lists(
+        st.tuples(stamps, st.sampled_from(_KINDS), _record_payloads()),
+        min_size=0,  # include the empty list — the empty branch must honor width too
+        max_size=4,
+    )
+
+
+# Never mixed in one list: naive and aware datetimes do not order.
+_records_st = _record_lists(_naive) | _record_lists(_aware)
 
 
 @given(
@@ -223,7 +248,7 @@ _records_st = st.lists(
     kind=st.sampled_from(_KINDS),
     payload=_record_payloads(),
     width=st.integers(min_value=20, max_value=80),
-    ts=st.datetimes(),
+    ts=_stamps,
     attn=st.sampled_from([None, _attn_low, _attn_mid, _attn_high]),
     gutter=st.sampled_from([None, gutter_lifecycle]),
 )
