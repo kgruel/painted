@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..core.errors import DeclarationError
+from ._closed_pipe import quiet_when_closed
 from .types import Format, OutputMode, Tag, Zoom, check_declarations, populate_parser
 
 if TYPE_CHECKING:
@@ -194,6 +195,7 @@ class AppRunner:
                 own_aliases.add(alias)
                 seen_aliases[alias] = cmd.name
 
+    @quiet_when_closed
     def run(self, argv: list[str]) -> int:
         """Route argv to command handler, or show help."""
         # No args → painted help

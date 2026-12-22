@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Generic, TypeVar, overload
 from contextlib import AbstractContextManager, ExitStack, nullcontext
 
 from ..core.errors import ContractError, DeclarationError
+from ._closed_pipe import give_up_on_stdout, quiet_when_closed
 from .types import (
     ArgsView,
     CliContext,
@@ -374,6 +375,7 @@ class CliRunner(Generic[T]):
         # test call still sees.
         self._delivery_no_color: bool | None = None
 
+    @quiet_when_closed
     def run(self, args: list[str]) -> int:
         """Parse args, resolve context, dispatch."""
         # Intercept --help before argparse
@@ -925,6 +927,7 @@ class CliRunner(Generic[T]):
 
                     last_block = None
                     last_schemes: tuple[RefScheme, ...] | None = None
+                    interrupted = False
                     try:
                         async for state in self._stream_iter(ctx):
                             try:
@@ -959,13 +962,18 @@ class CliRunner(Generic[T]):
                         # out of run_cli like a static-mode abort (§7).
                         raise
                     except (KeyboardInterrupt, asyncio.CancelledError):
-                        return 0
+                        interrupted = True
                     except Exception as exc:
                         self._emit_error(ctx, self._fetch_error_block(ctx, exc), exc)
                         return 1
                     if last_block is not None:
-                        with self._ref_scope(last_schemes):
-                            print_block(last_block, use_ansi=False)
+                        try:
+                            with self._ref_scope(last_schemes):
+                                print_block(last_block, use_ansi=False)
+                        except BrokenPipeError:
+                            # Ctrl-C in `tool --live | tee log` ends tee too.
+                            if not (interrupted and give_up_on_stdout()):
+                                raise
                     return 0
 
                 meter = None

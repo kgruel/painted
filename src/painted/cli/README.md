@@ -90,6 +90,7 @@ all see it. That is the invariant to preserve.
 | `_prompt_line.py` | LINE rung: cooked-mode prompt rendering (private sibling of `prompts.py`) |
 | `stream_surface.py` | alt-screen LIVE delivery (`live_delivery="surface"`) |
 | `live_meter.py` | the opt-in per-frame `cost_meter` dressing |
+| `_closed_pipe.py` | `tool \| head -1`: end quietly with status 141 |
 
 The `run_cli` dispatch flow (parse → intercept `-h` → compile `Fidelity` →
 `detect_context` → dispatch by mode) is owned by root `CLAUDE.md` Level 2 — read

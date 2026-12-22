@@ -304,3 +304,11 @@ C, which waits for the call to return; one that lands in the instant before the 
 starts to wait, which Python handles when the wait ends (painted's own waits are short, and
 a second kill always works); and a terminal paused by Ctrl-S, whose screen can't
 be written to, so a kill gives up on it after a second.
+
+**An interrupted stream delivers its last frame on every route.** The surface tier deposits
+it (§4) and the in-place region keeps it. Piped or `--plain`, where only the last frame is
+ever printed, Ctrl-C prints it instead of losing it. The exit code stays 0.
+
+**A closed pipe ends quietly.** In `tool | head -1` the run returns 141, what a shell
+reports for a program that SIGPIPE killed, and prints no traceback. After Ctrl-C, which
+ends the reader as well, it is still 0.

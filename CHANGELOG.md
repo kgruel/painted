@@ -74,6 +74,9 @@ breaking changes.
   there afterwards. It used to be removed.
 - **`-i` without a keyboard prints instead of trapping you.** `echo x | tool -i` took the
   screen and ignored every key.
+- **`tool | head -1` ends quietly with status 141**, not with a traceback.
+- **Ctrl-C on a piped or `--plain` live stream prints its last frame.** It used to print
+  nothing. The exit code is still 0.
 
 ## [0.15.0] — 2026-09-28
 
