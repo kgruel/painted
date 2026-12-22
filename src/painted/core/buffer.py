@@ -9,6 +9,7 @@ from typing import cast
 from wcwidth import wcwidth
 
 from ._row_ops import blank_cell
+from ._text_width import compose_marks
 from .cell import EMPTY_CELL, Cell, Style
 
 
@@ -97,13 +98,13 @@ class Buffer:
         # A None ref only needs clearing where a grid already exists; a real
         # ref must allocate one.
         refs = self._ensure_refs() if ref is not None else self._refs
-        for ch in text:
+        for ch in compose_marks(text):
             w = wcwidth(ch)
             if w < 0:
                 # Non-printable — skip
                 continue
             if w == 0:
-                # Zero-width (combining) — skip
+                # Zero-width, with no composed form — skip
                 continue
             if w == 1:
                 idx = self._index(col, y)
@@ -375,7 +376,7 @@ class BufferView:
 
         col = x
         blank = blank_cell(style)
-        for ch in text:
+        for ch in compose_marks(text):
             w = wcwidth(ch)
             if w <= 0:
                 continue

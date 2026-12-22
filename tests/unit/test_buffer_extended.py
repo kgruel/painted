@@ -70,11 +70,10 @@ class TestBufferPutText:
         assert buf.get(0, 0) == Cell("a", S)
         assert buf.get(1, 0) == Cell("b", S)
 
-    def test_put_text_skips_zero_width(self):
-        """Combining characters (wcwidth == 0) are skipped."""
+    def test_put_text_composes_or_skips_marks(self):
         buf = Buffer(5, 1)
-        buf.put_text(0, 0, "a\u0301b", S)  # \u0301 is combining acute accent
-        assert buf.get(0, 0) == Cell("a", S)
+        buf.put_text(0, 0, "a\u0301b\u0315", S)  # \u0315 has no composed form
+        assert buf.get(0, 0) == Cell("\u00e1", S)
         assert buf.get(1, 0) == Cell("b", S)
 
     def test_put_text_clears_refs(self):
@@ -457,12 +456,11 @@ class TestBufferView:
         assert buf.get(0, 0) == Cell("a", S)
         assert buf.get(1, 0) == Cell("b", S)
 
-    def test_view_put_text_skips_zero_width(self):
-        """BufferView.put_text skips combining marks (wcwidth == 0)."""
+    def test_view_put_text_composes_or_skips_marks(self):
         buf = Buffer(10, 10)
         view = buf.region(0, 0, 5, 1)
-        view.put_text(0, 0, "a\u0301b", S)
-        assert buf.get(0, 0) == Cell("a", S)
+        view.put_text(0, 0, "a\u0301b\u0315", S)
+        assert buf.get(0, 0) == Cell("\u00e1", S)
         assert buf.get(1, 0) == Cell("b", S)
 
     def test_view_fill(self):

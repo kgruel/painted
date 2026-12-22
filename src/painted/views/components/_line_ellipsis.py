@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from enum import Enum
 
-from ...core._text_width import display_width
+from ...core._text_width import char_width, compose_marks, display_width
 from ...core.cell import Style
 from ...core.span import Line, Span
 
@@ -54,8 +54,8 @@ def truncate_keep_end(line: Line, max_width: int) -> Line:
         else:
             chars: list[str] = []
             used = 0
-            for ch in reversed(span.text):
-                cw = display_width(ch) or 1
+            for ch in reversed(compose_marks(span.text)):
+                cw = char_width(ch)
                 if used + cw > remaining:
                     break
                 chars.append(ch)

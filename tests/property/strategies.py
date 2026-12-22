@@ -9,8 +9,9 @@ default ``st.text()`` would silently skip the very code these properties guard.
 
 The alphabet deliberately spans every display-width regime painted handles:
 ASCII (width 1) · width-1 non-ASCII (em-dash, arrow) · wide CJK/emoji (width 2,
-stored as lead cell + space placeholder) · combining marks (width 0, *dropped*
-when building cells).
+stored as lead cell + space placeholder) · combining marks (width 0, composed
+into the character before them or dropped when building cells) · Hangul jamo (the
+vowel and final consonant are width 0 too).
 
 It deliberately INCLUDES the zero-width joiner (U+200D). This alphabet once
 excluded it because ``display_width`` used sequence-aware ``wcswidth``, whose
@@ -37,13 +38,14 @@ from painted import Block, Style, Wrap
 from painted.core._text_width import char_width
 from painted.core.cell import Cell
 
-# ASCII + width-1 non-ASCII + wide CJK + wide emoji + combining marks + ZWJ.
+# ASCII + width-1 non-ASCII + wide CJK + wide emoji + combining marks + jamo + ZWJ.
 _ASCII = "ab Z9.#"
 _NARROW_NONASCII = "—→±"  # — → ±
 _WIDE = "世界日本\U0001f600\U0001f389"  # 世 界 日 本 😀 🎉
 _COMBINING = "́̈"  # combining acute, combining diaeresis
+_JAMO = "\u1112\u1161\u11ab"  # the separate letters of U+D55C
 _JOINER = "‍"  # ZWJ — zero-width, splices emoji into clusters
-MIXED_ALPHABET = _ASCII + _NARROW_NONASCII + _WIDE + _COMBINING + _JOINER
+MIXED_ALPHABET = _ASCII + _NARROW_NONASCII + _WIDE + _COMBINING + _JAMO + _JOINER
 
 # Wide-heavy alphabet: forces 2-column chars against small width boundaries.
 WIDE_ALPHABET = "ab世界\U0001f600"  # a b 世 界 😀

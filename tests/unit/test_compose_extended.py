@@ -502,16 +502,13 @@ class TestBorderTitle:
         assert result.height == 3
 
     def test_border_title_with_combining_char(self):
-        """Zero-width combining chars in title are skipped (line 206)."""
         # U+0301 is a combining acute accent (zero-width).
         # Title "a\u0301b" has display_width 2 ("a" + combining + "b").
         # Block must be wide enough: need title_width(2) + 3 = 5.
         b = text_block(["abcde"])
         result = border(b, title="a\u0301b")
         top = row_text(result, 0)
-        # The combining char is skipped, so "a" and "b" appear but not the accent.
-        assert "a" in top
-        assert "b" in top
+        assert " \u00e1b " in top
 
     def test_border_title_exact_fit(self):
         """Title that exactly fits the available space."""

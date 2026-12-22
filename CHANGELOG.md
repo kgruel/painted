@@ -79,6 +79,9 @@ breaking changes.
 - **`--json` writes dataclasses as objects wherever they sit.** A list of rows came out
   as a list of repr strings, exit 0. Data JSON cannot encode, such as a tuple used as a
   dict key, now gives the `{"error": …}` object on stderr and exit 1, not a traceback.
+- **Accents typed as separate marks are kept.** `e` followed by a combining acute, as
+  macOS writes filenames, rendered as a bare `e`, and Korean text in that form lost its
+  vowels. A mark with no composed form is still dropped.
 
 ## [0.15.0] — 2026-09-28
 

@@ -8,6 +8,8 @@ the one-Cell-per-character grid the renderer actually paints.
 
 from __future__ import annotations
 
+from unicodedata import is_normalized, normalize
+
 from wcwidth import wcwidth
 
 from ..icon_set import current_icons
@@ -57,6 +59,33 @@ def char_width(ch: str) -> int:
     return w
 
 
+def clusters(text: str) -> list[str]:
+    """Split text into characters, each with the zero-width ones that follow it."""
+    out: list[str] = []
+    for ch in text:
+        if out and char_width(ch) == 0:
+            out[-1] += ch
+        else:
+            out.append(ch)
+    return out
+
+
+def compose_marks(text: str) -> str:
+    """Join each combining mark to its base where one composed character exists.
+
+    A cell holds one character, so this is what lets ``e`` + U+0301 show as ``é``;
+    a mark left over has no cell to go to. The width is unchanged. Not plain NFC,
+    which would also replace characters that carry no separate mark.
+    """
+    if text.isascii() or is_normalized("NFC", text):
+        return text
+    out: list[str] = []
+    for cluster in clusters(text):
+        composed = normalize("NFC", cluster)
+        out.append(composed if len(composed) < len(cluster) else cluster)
+    return "".join(out)
+
+
 def take_prefix(text: str, max_width: int) -> tuple[str, int]:
     """Take a prefix that fits within max_width display columns.
 
@@ -83,9 +112,6 @@ def take_prefix(text: str, max_width: int) -> tuple[str, int]:
         chars.append(ch)
         used += w
         consumed = i + 1
-
-        if used == max_width:
-            break
 
     return ("".join(chars), consumed)
 
