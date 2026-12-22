@@ -1,0 +1,311 @@
+import Laws.Text
+import Laws.Paint
+import Laws.Diff
+import Gen.Json
+
+/-!
+# The cases
+
+Each expected answer is worked out by the model. A case with one answer is worked
+out under every ruling, and must come out the same under all of them. A case that
+does not is an open question, and has to be written as one, with both answers.
+-/
+
+namespace Gen
+
+open Floor
+
+abbrev Style := String
+abbrev Run := String × Style
+
+/-! ## Characters, with the widths a terminal gives them -/
+
+def widthOf (c : Char) : Width :=
+  if "日本語한Ａ🎉".toList.contains c then .two
+  else if ['\u0301', '\u200b', '\u200d'].contains c then .zero
+  else .one
+
+def chars (runs : List Run) : List (Ch Style) :=
+  runs.flatMap fun (text, style) => text.toList.map fun c => ⟨c, widthOf c, style⟩
+
+/-! ## Rulings -/
+
+def own (s _ : Style) : Style := s
+def besides (_ s : Style) : Style := s
+
+def rulings : List (Rulings Style) :=
+  let bools := [false, true]
+  bools.flatMap fun keepMarks => [own, besides].flatMap fun leftover =>
+    bools.flatMap fun markerAtEdge => bools.map fun markerWins =>
+      { keepMarks, leftover, markerAtEdge, markerWins }
+
+/-! ## To JSON -/
+
+def glyphJ (g : Glyph) : J := .str (String.ofList (g.char :: g.marks))
+
+def cellJ : Cell Style → J
+  | .one g s | .left g s => .arr [glyphJ g, .str s]
+  | .right s => .arr [.str "", .str s]
+
+def rowJ (row : Row Style) : J := .arr (row.map cellJ)
+def bufferJ (buf : Buffer Style) : J := .arr (buf.map rowJ)
+
+def runJ : Run → J
+  | (text, style) => .obj [("text", .str text), ("widths", .arr (text.toList.map fun c =>
+      match widthOf c with | .zero => .num 0 | .one => .num 1 | .two => .num 2)), ("style", .str style)]
+
+def runsJ (runs : List Run) : J := .arr (runs.map runJ)
+def placeJ (y x : Nat) : J := .arr [.num y, .num x]
+
+/-! ## Making a case -/
+
+abbrev Made := Except String J
+
+/-- A case whose answer no open question changes. -/
+def settled (kind name : String) (law : Lean.Name) (input : List (String × J)) (answer : Rulings Style → J) :
+    Made :=
+  match (rulings.map answer).map J.compact |>.eraseDups with
+  | [_] => .ok (.obj ([("name", .str name), ("kind", .str kind), ("law", .str (law.replacePrefix `Floor .anonymous).toString)] ++ input ++
+      [("expect", answer (rulings.headD ⟨false, own, false, false⟩))]))
+  | _ => .error s!"{name}: the answer turns on an open question"
+
+structure Question where
+  name : String
+  /-- The two answers, each with what it sets. -/
+  answers : List (String × (Rulings Style → Rulings Style))
+
+/-- A case whose answer turns on one open question, and on no other. -/
+def unsettled (q : Question) (kind name : String) (input : List (String × J))
+    (answer : Rulings Style → J) : Made := do
+  let answers ← q.answers.mapM fun (label, set) =>
+    match rulings.map (fun r => answer (set r)) with
+    | first :: rest =>
+      if rest.all (·.compact == first.compact) then .ok (label, first)
+      else .error s!"{name}: the answer turns on a second question"
+    | [] => .error "no rulings"
+  if (answers.map (·.2.compact)).eraseDups.length < 2 then
+    .error s!"{name}: both answers are the same"
+  else
+    .ok (.obj ([("name", .str name), ("kind", .str kind), ("question", .str q.name)] ++ input ++
+      [("answers", .obj answers)]))
+
+/-! ## Text -/
+
+abbrev Maker := String → List (String × J) → (Rulings Style → J) → Made
+
+def textCase (make : Maker) (name : String) (runs : List Run) (width : Option Nat) : Made :=
+  let placed (r : Rulings Style) := place r.keepMarks (chars runs)
+  make name
+    [("text", runsJ runs), ("width", width.elim .null (.num ·)), ("pad", .str "plain")]
+    fun r => rowJ (width.elim (cells (placed r)) (fit · "plain" (placed r)))
+
+def text (name : String) (law : Lean.Name) (runs : List Run) (width : Option Nat) : Made :=
+  textCase (settled "text" · law) name runs width
+
+def plain (s : String) : List Run := [(s, "plain")]
+
+def textCases : List Made := [
+  text "empty text, no width given" ``place_width (plain "") none,
+  text "empty text fills its width with blanks" ``fit_width (plain "") (some 3),
+  text "no columns at all" ``fit_width (plain "abc") (some 0),
+  text "short text is padded" ``fit_width (plain "ab") (some 4),
+  text "text that fits exactly" ``fit_keeps (plain "abcd") (some 4),
+  text "long text is clipped" ``fit_keeps (plain "abcdef") (some 3),
+  text "a composed accent is one character" ``place_width (plain "café") none,
+  text "each wide character takes two columns" ``place_width (plain "日本") none,
+  text "wide characters of other kinds" ``place_width (plain "한Ａ🎉") none,
+  text "wide text that fits exactly" ``fit_keeps (plain "日本") (some 4),
+  text "a wide character does not fit in the last column" ``fit_whole (plain "日本") (some 3),
+  text "a wide character in a single column" ``fit_whole (plain "日") (some 1),
+  text "nothing spills past a wide character that did not fit" ``fit_keeps (plain "a日b") (some 2),
+  text "a tab is one space" ``control_is_space (plain "a\tb") none,
+  text "an escape sequence is a space and plain text" ``control_is_blank (plain "\x1b[31mred") none,
+  text "a carriage return is one space" ``control_is_space (plain "a\rb") (some 4),
+  text "NUL, DEL and U+0085 are each one space" ``control_is_blank (plain "\x00\x7f\u0085") none,
+  text "a tab beside wide characters" ``control_is_space (plain "日\t本") (some 6),
+  text "a tab in the last column" ``fit_keeps (plain "ab\tc") (some 3),
+  text "padding is in the line's style, not the text's" ``fit_keeps [("ab", "bold")] (some 4),
+  text "two styles, clipped inside the second" ``place_reads [("ab", "bold"), ("cd", "reverse")] (some 3),
+  text "both halves of a wide character share its style" ``cells_whole [("日", "bold"), ("a", "plain")] none,
+  text "no later run spills past a wide character that did not fit" ``fit_keeps
+    [("a", "bold"), ("日", "reverse"), ("b", "bold")] (some 2)]
+
+/-! ## Ellipsis -/
+
+def ellipsisCase (make : Maker) (name : String) (s marker : String) (width : Nat) : Made :=
+  make name
+    [("text", runsJ (plain s)), ("width", .num width), ("marker", runJ (marker, "plain")),
+      ("pad", .str "plain")]
+    fun r => rowJ (ellipsize r width "plain" (place r.keepMarks (chars (plain marker)))
+      (place r.keepMarks (chars (plain s))))
+
+def ellipsis (name : String) (law : Lean.Name) (s marker : String) (width : Nat) : Made :=
+  ellipsisCase (settled "ellipsis" · law) name s marker width
+
+def ellipsisCases : List Made := [
+  ellipsis "empty text has nothing to mark" ``ellipsize_fits "" "…" 2,
+  ellipsis "no columns, no marker" ``ellipsize_width "abc" "…" 0,
+  ellipsis "short text is padded, not marked" ``ellipsize_fits "ab" "…" 4,
+  ellipsis "text that fits exactly is not marked" ``ellipsize_fits "abcd" "…" 4,
+  ellipsis "wide text that fits exactly is not marked" ``ellipsize_fits "日本" "…" 4,
+  ellipsis "cut text ends in the marker" ``ellipsize_cuts "abcdef" "…" 4,
+  ellipsis "one column too long" ``ellipsize_cuts "abcde" "…" 4,
+  ellipsis "room for one character and the marker" ``ellipsize_cuts "abc" "…" 2,
+  ellipsis "a marker three columns wide" ``ellipsize_cuts "abcdef" "..." 5,
+  ellipsis "wide text cut between characters" ``ellipsize_cuts "日本語" "…" 5,
+  ellipsis "a tab counts as one column" ``ellipsize_cuts "a\tbcd" "…" 4]
+
+/-! ## Paint -/
+
+def rowOf (runs : List Run) : Row Style := cells (place false (chars runs))
+
+/-- A buffer from text. Its rows must already be the same width. -/
+def bufferOf (rows : List (List Run)) : Except String (Buffer Style) :=
+  let buf := rows.map rowOf
+  if (buf.map List.length).eraseDups.length ≤ 1 then .ok buf
+  else .error s!"rows of different widths: {rows}"
+
+def paintCase (make : Maker) (name : String) (before : List (List Run)) (block : List (List Run))
+    (y x : Int) : Made := do
+  let old ← bufferOf before
+  let _ ← bufferOf block
+  make name
+    [("before", bufferJ old), ("block", .arr (block.map runsJ)),
+      ("at", .arr [.num y, .num x])]
+    fun r => bufferJ (paint r old
+      (block.map fun runs => cells (place r.keepMarks (chars runs))) x y)
+
+def painted (name : String) (law : Lean.Name) (before block : List (List Run)) (y x : Int) : Made :=
+  paintCase (settled "paint" · law) name before block y x
+
+def paintCases : List Made := [
+  painted "text in the middle of a row" ``paintRow_under [plain "......"] [plain "ab"] 0 2,
+  painted "a style is painted with its text" ``paintRow_under [plain "...."] [[("ab", "bold")]] 0 1,
+  painted "empty text changes nothing" ``paintRow_beside [plain "...."] [plain ""] 0 1,
+  painted "text past the right edge is cut" ``paint_size [plain "...."] [plain "abcd"] 0 2,
+  painted "text before the left edge is cut" ``paint_size [plain "...."] [plain "abcd"] 0 (-2),
+  painted "a block that misses the buffer changes nothing" ``paint_rows [plain "....", plain "...."]
+    [plain "ab"] 5 9,
+  painted "a block covers its own rows only" ``paint_rows
+    [plain "....", plain "....", plain "....", plain "...."] [plain "ab", plain "cd"] 1 1,
+  painted "a block that starts above the buffer" ``paint_rows [plain "....", plain "...."]
+    [plain "ab", plain "cd"] (-1) 1,
+  painted "a wide character on blanks" ``paintRow_under [plain "    "] [plain "日"] 0 1,
+  painted "a wide character exactly over another" ``paintRow_beside [plain "日本"] [plain "語"] 0 2,
+  painted "over the left half of a wide character" ``paintRow_whole [plain "日本"] [plain "x"] 0 0,
+  painted "over the right half of a wide character" ``paintRow_whole [plain "日本"] [plain "x"] 0 1,
+  painted "a wide character over halves of two others" ``paintRow_whole [plain "日本"] [plain "語"] 0 1,
+  painted "a blank over the right half of a wide character" ``paintRow_whole [plain "日本"] [plain " "] 0 1,
+  painted "a panel over wide text loses neither border" ``paintRow_whole [plain "日本語"]
+    [plain "│ok│"] 0 1,
+  painted "a panel of several rows over wide text" ``paint_whole
+    [plain "日本語", plain "a日本b", plain "日本語"] [plain "┌──┐", plain "│ok│", plain "└──┘"] 0 1,
+  painted "a wide character cut by the right edge" ``paintRow_under [plain "...."] [plain "日"] 0 3,
+  painted "a wide character cut by the left edge" ``paintRow_under [plain "...."] [plain "日"] 0 (-1),
+  painted "a cut half keeps the style it was painted in" ``paintRow_under [plain "...."]
+    [[("日", "reverse")]] 0 3,
+  painted "a wide row cut at both edges" ``paintRow_under [plain "...."] [plain "日本語"] 0 (-1),
+  painted "a tab covers what was under it" ``control_is_space [plain "....."] [plain "a\tb"] 0 0,
+  painted "a tab between two styles" ``control_is_space [plain "......"]
+    [[("a\tb", "plain"), ("Z", "bold")]] 0 0,
+  painted "a carriage return covers what was under it" ``control_is_space [plain "....."]
+    [plain "a\rb"] 0 0]
+
+/-! ## Diff -/
+
+def unknownJ : Option (Cell Style) → J
+  | some c => cellJ c
+  | none => .null
+
+/-- The places the writes put something, in order. -/
+def touched (ws : List (Write Style)) : List J :=
+  ws.flatMap fun w => (List.range w.what.cells.length).map fun k => placeJ w.y (w.x + k)
+
+def diffCase (name : String) (law : Lean.Name) (before after : List (List Run)) : Made := do
+  let old ← bufferOf before
+  let new ← bufferOf after
+  settled "diff" name law [("before", bufferJ old), ("after", bufferJ new)] fun _ =>
+    .obj [("touches", .arr (touched (diff old new)))]
+
+def diffCases : List Made := [
+  diffCase "equal buffers" ``diff_self [plain "abcd", plain "日本"] [plain "abcd", plain "日本"],
+  diffCase "empty buffers" ``diff_self [] [],
+  diffCase "one cell" ``diff_touches [plain "abc"] [plain "axc"],
+  diffCase "a style and nothing else" ``diff_shows [plain "abc"] [[("a", "plain"), ("b", "bold"), ("c", "plain")]],
+  diffCase "one row of three" ``diff_touches [plain "ab", plain "cd", plain "ef"]
+    [plain "ab", plain "cx", plain "ef"],
+  diffCase "the first and last cells" ``diff_touches [plain "abcd"] [plain "xbcy"],
+  diffCase "narrow to wide" ``diff_shows [plain "ab"] [plain "日"],
+  diffCase "wide to narrow" ``diff_shows [plain "日"] [plain "ab"],
+  diffCase "wide to another wide" ``diff_shows [plain "日"] [plain "本"],
+  diffCase "a wide character changes style" ``diff_shows [plain "日"] [[("日", "bold")]],
+  diffCase "a wide character moves right by one" ``diff_shows [plain "日 "] [plain " 日"],
+  diffCase "a wide character moves left by one" ``diff_shows [plain " 日"] [plain "日 "],
+  diffCase "a wide character over halves of two others" ``diff_shows [plain "日本"] [plain " 語 "],
+  diffCase "a wide character is cleared" ``diff_shows [plain "日"] [plain "  "],
+  diffCase "a letter and a blank where a wide character was" ``diff_shows [plain "日"] [plain "x "],
+  diffCase "a blank and a letter where a wide character was" ``diff_shows [plain "日"] [plain " x"],
+  diffCase "a letter and a blank in the wide character's style" ``diff_shows [[("日", "reverse")]]
+    [[("x ", "reverse")]],
+  diffCase "a letter and an unstyled blank where a styled wide character was" ``diff_shows
+    [[("日", "reverse")]] [plain "x "],
+  diffCase "a panel opens over wide text" ``diff_shows [plain "日本語"] [plain " │ok│ "],
+  diffCase "a panel closes over wide text" ``diff_shows [plain " │ok│ "] [plain "日本語"]]
+
+/-! ## The terminal a runner replays writes on -/
+
+def writeCase (name : String) (law : Lean.Name) (before : List Run) (writes : List (Nat × Run)) : Made :=
+  let row := rowOf before
+  let ws : List (Write Style) := writes.flatMap fun (x, run) =>
+    (place false (chars [run])).map fun p => ⟨0, x, p⟩
+  let after := run (screen [row]) ws
+  settled "terminal" name law
+    [("before", bufferJ [row]), ("writes", .arr (ws.map fun w =>
+      .obj [("at", placeJ w.y w.x), ("cells", rowJ w.what.cells)]))]
+    fun _ => .arr [.arr ((List.range row.length).map fun x => unknownJ (after 0 x))]
+
+def terminalCases : List Made := [
+  writeCase "a letter over a letter" ``writeRow_beside (plain "abc") [(1, "x", "bold")],
+  writeCase "a wide character over letters" ``writeRow_shows (plain "abcd") [(1, "日", "plain")],
+  writeCase "over the left half" ``writeRow_whole (plain "日a") [(0, "x", "plain")],
+  writeCase "over the right half" ``writeRow_whole (plain "a日") [(2, "x", "plain")],
+  writeCase "a wide character over two halves" ``writeRow_whole (plain "日本") [(1, "語", "plain")],
+  writeCase "a later write makes a column known again" ``writeRow_shows (plain "日")
+    [(0, "x", "plain"), (1, "y", "plain")]]
+
+/-! ## What is not settled -/
+
+def marks : Question := ⟨"marks", [
+  ("dropped", fun r => { r with keepMarks := false }),
+  ("kept", fun r => { r with keepMarks := true })]⟩
+
+def leftover : Question := ⟨"leftover", [
+  ("its own style", fun r => { r with leftover := own }),
+  ("the style beside it", fun r => { r with leftover := besides })]⟩
+
+def spare : Question := ⟨"spare column", [
+  ("after the marker", fun r => { r with markerAtEdge := false }),
+  ("before the marker", fun r => { r with markerAtEdge := true })]⟩
+
+def noRoom : Question := ⟨"no room", [
+  ("text", fun r => { r with markerWins := false }),
+  ("marker", fun r => { r with markerWins := true })]⟩
+
+def questionCases : List Made := [
+  textCase (unsettled marks "text") "a mark with no composed form" (plain "fax\u0301!") none,
+  textCase (unsettled marks "text") "a mark on the last character that fits" (plain "x\u0301a") (some 1),
+  textCase (unsettled marks "text") "a mark on a wide character" (plain "日\u0301a") (some 4),
+  textCase (unsettled marks "text") "a zero width space" (plain "a\u200bb") (some 3),
+  paintCase (unsettled leftover "paint") "left half of a styled wide character is left over"
+    [[("日", "reverse"), ("..", "plain")]] [plain "x"] 0 1,
+  paintCase (unsettled leftover "paint") "right half of a styled wide character is left over"
+    [[("日", "reverse"), ("..", "plain")]] [plain "x"] 0 0,
+  ellipsisCase (unsettled spare "ellipsis") "a wide character leaves a spare column" "日本語" "…" 4,
+  ellipsisCase (unsettled noRoom "ellipsis") "one column, and a marker one column wide" "abc" "…" 1,
+  ellipsisCase (unsettled noRoom "ellipsis") "two columns, and a marker three columns wide" "abcd" "..." 2]
+
+def files : List (String × List Made) := [
+  ("text", textCases), ("ellipsis", ellipsisCases), ("paint", paintCases), ("diff", diffCases),
+  ("terminal", terminalCases), ("questions", questionCases)]
+
+end Gen

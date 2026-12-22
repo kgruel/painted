@@ -1,0 +1,216 @@
+[
+  {
+    "name": "empty text, no width given",
+    "kind": "text",
+    "law": "place_width",
+    "text": [{"text": "", "widths": [], "style": "plain"}],
+    "width": null,
+    "pad": "plain",
+    "expect": []
+  },
+  {
+    "name": "empty text fills its width with blanks",
+    "kind": "text",
+    "law": "fit_width",
+    "text": [{"text": "", "widths": [], "style": "plain"}],
+    "width": 3,
+    "pad": "plain",
+    "expect": [[" ", "plain"], [" ", "plain"], [" ", "plain"]]
+  },
+  {
+    "name": "no columns at all",
+    "kind": "text",
+    "law": "fit_width",
+    "text": [{"text": "abc", "widths": [1, 1, 1], "style": "plain"}],
+    "width": 0,
+    "pad": "plain",
+    "expect": []
+  },
+  {
+    "name": "short text is padded",
+    "kind": "text",
+    "law": "fit_width",
+    "text": [{"text": "ab", "widths": [1, 1], "style": "plain"}],
+    "width": 4,
+    "pad": "plain",
+    "expect": [["a", "plain"], ["b", "plain"], [" ", "plain"], [" ", "plain"]]
+  },
+  {
+    "name": "text that fits exactly",
+    "kind": "text",
+    "law": "fit_keeps",
+    "text": [{"text": "abcd", "widths": [1, 1, 1, 1], "style": "plain"}],
+    "width": 4,
+    "pad": "plain",
+    "expect": [["a", "plain"], ["b", "plain"], ["c", "plain"], ["d", "plain"]]
+  },
+  {
+    "name": "long text is clipped",
+    "kind": "text",
+    "law": "fit_keeps",
+    "text": [{"text": "abcdef", "widths": [1, 1, 1, 1, 1, 1], "style": "plain"}],
+    "width": 3,
+    "pad": "plain",
+    "expect": [["a", "plain"], ["b", "plain"], ["c", "plain"]]
+  },
+  {
+    "name": "a composed accent is one character",
+    "kind": "text",
+    "law": "place_width",
+    "text": [{"text": "café", "widths": [1, 1, 1, 1], "style": "plain"}],
+    "width": null,
+    "pad": "plain",
+    "expect": [["c", "plain"], ["a", "plain"], ["f", "plain"], ["é", "plain"]]
+  },
+  {
+    "name": "each wide character takes two columns",
+    "kind": "text",
+    "law": "place_width",
+    "text": [{"text": "日本", "widths": [2, 2], "style": "plain"}],
+    "width": null,
+    "pad": "plain",
+    "expect": [["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"]]
+  },
+  {
+    "name": "wide characters of other kinds",
+    "kind": "text",
+    "law": "place_width",
+    "text": [{"text": "한Ａ🎉", "widths": [2, 2, 2], "style": "plain"}],
+    "width": null,
+    "pad": "plain",
+    "expect": [["한", "plain"], ["", "plain"], ["Ａ", "plain"], ["", "plain"], ["🎉", "plain"], ["", "plain"]]
+  },
+  {
+    "name": "wide text that fits exactly",
+    "kind": "text",
+    "law": "fit_keeps",
+    "text": [{"text": "日本", "widths": [2, 2], "style": "plain"}],
+    "width": 4,
+    "pad": "plain",
+    "expect": [["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"]]
+  },
+  {
+    "name": "a wide character does not fit in the last column",
+    "kind": "text",
+    "law": "fit_whole",
+    "text": [{"text": "日本", "widths": [2, 2], "style": "plain"}],
+    "width": 3,
+    "pad": "plain",
+    "expect": [["日", "plain"], ["", "plain"], [" ", "plain"]]
+  },
+  {
+    "name": "a wide character in a single column",
+    "kind": "text",
+    "law": "fit_whole",
+    "text": [{"text": "日", "widths": [2], "style": "plain"}],
+    "width": 1,
+    "pad": "plain",
+    "expect": [[" ", "plain"]]
+  },
+  {
+    "name": "nothing spills past a wide character that did not fit",
+    "kind": "text",
+    "law": "fit_keeps",
+    "text": [{"text": "a日b", "widths": [1, 2, 1], "style": "plain"}],
+    "width": 2,
+    "pad": "plain",
+    "expect": [["a", "plain"], [" ", "plain"]]
+  },
+  {
+    "name": "a tab is one space",
+    "kind": "text",
+    "law": "control_is_space",
+    "text": [{"text": "a\u0009b", "widths": [1, 1, 1], "style": "plain"}],
+    "width": null,
+    "pad": "plain",
+    "expect": [["a", "plain"], [" ", "plain"], ["b", "plain"]]
+  },
+  {
+    "name": "an escape sequence is a space and plain text",
+    "kind": "text",
+    "law": "control_is_blank",
+    "text": [{"text": "\u001b[31mred", "widths": [1, 1, 1, 1, 1, 1, 1, 1], "style": "plain"}],
+    "width": null,
+    "pad": "plain",
+    "expect": [[" ", "plain"], ["[", "plain"], ["3", "plain"], ["1", "plain"], ["m", "plain"], ["r", "plain"], ["e", "plain"], ["d", "plain"]]
+  },
+  {
+    "name": "a carriage return is one space",
+    "kind": "text",
+    "law": "control_is_space",
+    "text": [{"text": "a\u000db", "widths": [1, 1, 1], "style": "plain"}],
+    "width": 4,
+    "pad": "plain",
+    "expect": [["a", "plain"], [" ", "plain"], ["b", "plain"], [" ", "plain"]]
+  },
+  {
+    "name": "NUL, DEL and U+0085 are each one space",
+    "kind": "text",
+    "law": "control_is_blank",
+    "text": [{"text": "\u0000\u007f\u0085", "widths": [1, 1, 1], "style": "plain"}],
+    "width": null,
+    "pad": "plain",
+    "expect": [[" ", "plain"], [" ", "plain"], [" ", "plain"]]
+  },
+  {
+    "name": "a tab beside wide characters",
+    "kind": "text",
+    "law": "control_is_space",
+    "text": [{"text": "日\u0009本", "widths": [2, 1, 2], "style": "plain"}],
+    "width": 6,
+    "pad": "plain",
+    "expect": [["日", "plain"], ["", "plain"], [" ", "plain"], ["本", "plain"], ["", "plain"], [" ", "plain"]]
+  },
+  {
+    "name": "a tab in the last column",
+    "kind": "text",
+    "law": "fit_keeps",
+    "text": [{"text": "ab\u0009c", "widths": [1, 1, 1, 1], "style": "plain"}],
+    "width": 3,
+    "pad": "plain",
+    "expect": [["a", "plain"], ["b", "plain"], [" ", "plain"]]
+  },
+  {
+    "name": "padding is in the line's style, not the text's",
+    "kind": "text",
+    "law": "fit_keeps",
+    "text": [{"text": "ab", "widths": [1, 1], "style": "bold"}],
+    "width": 4,
+    "pad": "plain",
+    "expect": [["a", "bold"], ["b", "bold"], [" ", "plain"], [" ", "plain"]]
+  },
+  {
+    "name": "two styles, clipped inside the second",
+    "kind": "text",
+    "law": "place_reads",
+    "text": [
+      {"text": "ab", "widths": [1, 1], "style": "bold"},
+      {"text": "cd", "widths": [1, 1], "style": "reverse"}
+    ],
+    "width": 3,
+    "pad": "plain",
+    "expect": [["a", "bold"], ["b", "bold"], ["c", "reverse"]]
+  },
+  {
+    "name": "both halves of a wide character share its style",
+    "kind": "text",
+    "law": "cells_whole",
+    "text": [{"text": "日", "widths": [2], "style": "bold"}, {"text": "a", "widths": [1], "style": "plain"}],
+    "width": null,
+    "pad": "plain",
+    "expect": [["日", "bold"], ["", "bold"], ["a", "plain"]]
+  },
+  {
+    "name": "no later run spills past a wide character that did not fit",
+    "kind": "text",
+    "law": "fit_keeps",
+    "text": [
+      {"text": "a", "widths": [1], "style": "bold"},
+      {"text": "日", "widths": [2], "style": "reverse"},
+      {"text": "b", "widths": [1], "style": "bold"}
+    ],
+    "width": 2,
+    "pad": "plain",
+    "expect": [["a", "bold"], [" ", "plain"]]
+  }
+]

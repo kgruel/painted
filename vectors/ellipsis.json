@@ -1,0 +1,112 @@
+[
+  {
+    "name": "empty text has nothing to mark",
+    "kind": "ellipsis",
+    "law": "ellipsize_fits",
+    "text": [{"text": "", "widths": [], "style": "plain"}],
+    "width": 2,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "pad": "plain",
+    "expect": [[" ", "plain"], [" ", "plain"]]
+  },
+  {
+    "name": "no columns, no marker",
+    "kind": "ellipsis",
+    "law": "ellipsize_width",
+    "text": [{"text": "abc", "widths": [1, 1, 1], "style": "plain"}],
+    "width": 0,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "pad": "plain",
+    "expect": []
+  },
+  {
+    "name": "short text is padded, not marked",
+    "kind": "ellipsis",
+    "law": "ellipsize_fits",
+    "text": [{"text": "ab", "widths": [1, 1], "style": "plain"}],
+    "width": 4,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "pad": "plain",
+    "expect": [["a", "plain"], ["b", "plain"], [" ", "plain"], [" ", "plain"]]
+  },
+  {
+    "name": "text that fits exactly is not marked",
+    "kind": "ellipsis",
+    "law": "ellipsize_fits",
+    "text": [{"text": "abcd", "widths": [1, 1, 1, 1], "style": "plain"}],
+    "width": 4,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "pad": "plain",
+    "expect": [["a", "plain"], ["b", "plain"], ["c", "plain"], ["d", "plain"]]
+  },
+  {
+    "name": "wide text that fits exactly is not marked",
+    "kind": "ellipsis",
+    "law": "ellipsize_fits",
+    "text": [{"text": "日本", "widths": [2, 2], "style": "plain"}],
+    "width": 4,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "pad": "plain",
+    "expect": [["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"]]
+  },
+  {
+    "name": "cut text ends in the marker",
+    "kind": "ellipsis",
+    "law": "ellipsize_cuts",
+    "text": [{"text": "abcdef", "widths": [1, 1, 1, 1, 1, 1], "style": "plain"}],
+    "width": 4,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "pad": "plain",
+    "expect": [["a", "plain"], ["b", "plain"], ["c", "plain"], ["…", "plain"]]
+  },
+  {
+    "name": "one column too long",
+    "kind": "ellipsis",
+    "law": "ellipsize_cuts",
+    "text": [{"text": "abcde", "widths": [1, 1, 1, 1, 1], "style": "plain"}],
+    "width": 4,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "pad": "plain",
+    "expect": [["a", "plain"], ["b", "plain"], ["c", "plain"], ["…", "plain"]]
+  },
+  {
+    "name": "room for one character and the marker",
+    "kind": "ellipsis",
+    "law": "ellipsize_cuts",
+    "text": [{"text": "abc", "widths": [1, 1, 1], "style": "plain"}],
+    "width": 2,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "pad": "plain",
+    "expect": [["a", "plain"], ["…", "plain"]]
+  },
+  {
+    "name": "a marker three columns wide",
+    "kind": "ellipsis",
+    "law": "ellipsize_cuts",
+    "text": [{"text": "abcdef", "widths": [1, 1, 1, 1, 1, 1], "style": "plain"}],
+    "width": 5,
+    "marker": {"text": "...", "widths": [1, 1, 1], "style": "plain"},
+    "pad": "plain",
+    "expect": [["a", "plain"], ["b", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+  },
+  {
+    "name": "wide text cut between characters",
+    "kind": "ellipsis",
+    "law": "ellipsize_cuts",
+    "text": [{"text": "日本語", "widths": [2, 2, 2], "style": "plain"}],
+    "width": 5,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "pad": "plain",
+    "expect": [["日", "plain"], ["", "plain"], ["本", "plain"], ["", "plain"], ["…", "plain"]]
+  },
+  {
+    "name": "a tab counts as one column",
+    "kind": "ellipsis",
+    "law": "ellipsize_cuts",
+    "text": [{"text": "a\u0009bcd", "widths": [1, 1, 1, 1, 1], "style": "plain"}],
+    "width": 4,
+    "marker": {"text": "…", "widths": [1], "style": "plain"},
+    "pad": "plain",
+    "expect": [["a", "plain"], [" ", "plain"], ["b", "plain"], ["…", "plain"]]
+  }
+]
