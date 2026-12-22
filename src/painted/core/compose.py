@@ -6,11 +6,12 @@ from collections.abc import Sequence
 from enum import Enum
 from typing import NamedTuple
 
-from ._text_width import char_width, compose_marks, display_width, truncate_ellipsis
-from .block import Block, _ALIAS_UNSET, _cells_from_text, _resolve_ref_alias
+from ._row_ops import blank_cell, cell_of, cells_from_text, row_prefix
+from ._text_width import display_width, truncate_ellipsis
+from .block import Block, _ALIAS_UNSET, _resolve_ref_alias
 from .borders import ROUNDED, BorderChars
 from .cell import Cell, Style
-from ._row_ops import blank_cell, take_row_prefix
+from .errors import ContractError
 from ..icon_set import current_icons
 
 
@@ -22,19 +23,6 @@ class Align(Enum):
 
 # Cached default-style space cell for gap/pad operations.
 _SPACE_CELL = Cell(" ", Style())
-
-# Cache for border cells keyed by (char, style).
-_border_cell_cache: dict[tuple[str, Style], Cell] = {}
-
-
-def _border_cell(char: str, style: Style) -> Cell:
-    key = (char, style)
-    cell = _border_cell_cache.get(key)
-    if cell is not None:
-        return cell
-    cell = Cell(char, style)
-    _border_cell_cache[key] = cell
-    return cell
 
 
 def join_horizontal(*blocks: Block, gap: int = 0, align: Align = Align.START) -> Block:
@@ -192,7 +180,7 @@ def pad(
 ) -> Block:
     """Add empty cell padding around a block."""
     new_width = block.width + left + right
-    space = _border_cell(" ", style)
+    space = cell_of(" ", style)
 
     rows: list[list[Cell] | tuple[Cell, ...]] = []
     refs_rows: list[list[str | None]] | None = [] if block._refs is not None else None
@@ -243,19 +231,9 @@ def _paint_title_run(top_row: list[Cell], text: str, style: Style, pos: int, lim
     Returns the position just past the last painted cell, so the caller can
     place a trailing space when room remains.
     """
-    for ch in compose_marks(text):
-        w = char_width(ch)
-        if w == 0:
-            continue
-        if pos > limit:
-            break
-        if w == 2 and pos + 1 > limit:
-            break
-        top_row[pos] = _border_cell(ch, style)
-        if w == 2:
-            top_row[pos + 1] = _border_cell(" ", style)
-        pos += w
-    return pos
+    cells = cells_from_text(text, style, max_width=limit - pos + 1)
+    top_row[pos : pos + len(cells)] = cells
+    return pos + len(cells)
 
 
 def border(
@@ -269,6 +247,9 @@ def border(
 ) -> Block:
     """Wrap a block with a 1-cell border, optionally with a title in the top row."""
     ref = _resolve_ref_alias(ref, id, spelling="border(id=)")
+    for char in vars(chars).values():
+        if display_width(char) != 1:
+            raise ContractError(f"a border is one column wide, and {char!r} is not")
     new_width = block.width + 2
     rows: list[list[Cell] | tuple[Cell, ...]] = []
     has_refs = (ref is not None) or (block._refs is not None)
@@ -278,19 +259,19 @@ def border(
         border_ref = block.ref
 
     # Top border
-    horizontal_cell = _border_cell(chars.horizontal, style)
+    horizontal_cell = cell_of(chars.horizontal, style)
     top_row: list[Cell] | tuple[Cell, ...]
     if refs_rows is None and title is None:
         top_row = (
-            (_border_cell(chars.top_left, style),)
+            (cell_of(chars.top_left, style),)
             + (horizontal_cell,) * block.width
-            + (_border_cell(chars.top_right, style),)
+            + (cell_of(chars.top_right, style),)
         )
     else:
         top_row = (
-            [_border_cell(chars.top_left, style)]
+            [cell_of(chars.top_left, style)]
             + [horizontal_cell] * block.width
-            + [_border_cell(chars.top_right, style)]
+            + [cell_of(chars.top_right, style)]
         )
 
     # Paint title into top row if provided
@@ -301,7 +282,7 @@ def border(
         ts = title_style if title_style is not None else style
         pos = 2  # start after top_left + 1 padding cell
         # Space before title
-        space_cell = _border_cell(" ", ts)
+        space_cell = cell_of(" ", ts)
         top_row[pos] = space_cell
         pos += 1
         pos = _paint_title_run(top_row, title, ts, pos, block.width)
@@ -322,7 +303,7 @@ def border(
             # The complete title fits with a leading space, just not a
             # trailing one.
             pos = 2
-            top_row[pos] = _border_cell(" ", ts)
+            top_row[pos] = cell_of(" ", ts)
             pos += 1
             _paint_title_run(top_row, title, ts, pos, block.width)
         elif capacity >= title_width:
@@ -360,7 +341,7 @@ def border(
         refs_rows.append([border_ref] * new_width)
 
     # Content rows with vertical borders
-    vertical_cell = _border_cell(chars.vertical, style)
+    vertical_cell = cell_of(chars.vertical, style)
     if refs_rows is None:
         for row_idx in range(block.height):
             rows.append((vertical_cell, *block.row(row_idx), vertical_cell))
@@ -379,15 +360,15 @@ def border(
     # Bottom border
     if refs_rows is None:
         bottom_row = (
-            (_border_cell(chars.bottom_left, style),)
+            (cell_of(chars.bottom_left, style),)
             + (horizontal_cell,) * block.width
-            + (_border_cell(chars.bottom_right, style),)
+            + (cell_of(chars.bottom_right, style),)
         )
     else:
         bottom_row = (
-            [_border_cell(chars.bottom_left, style)]
+            [cell_of(chars.bottom_left, style)]
             + [horizontal_cell] * block.width
-            + [_border_cell(chars.bottom_right, style)]
+            + [cell_of(chars.bottom_right, style)]
         )
     rows.append(bottom_row)
     if refs_rows is not None:
@@ -431,7 +412,9 @@ def truncate(block: Block, width: int, ellipsis: str | None = None) -> Block:
             else:
                 prefix_budget = width - ellipsis_width
 
-            prefix_cells, prefix_refs, used = take_row_prefix(src_row, prefix_budget, src_refs)
+            prefix_cells = list(row_prefix(src_row, prefix_budget))
+            used = len(prefix_cells)
+            prefix_refs = None if src_refs is None else list(src_refs[:used])
             style_idx = min(len(src_row) - 1, prefix_budget) if src_row else 0
             fill_style = src_row[style_idx].style if src_row else Style()
             while used < prefix_budget:
@@ -441,7 +424,7 @@ def truncate(block: Block, width: int, ellipsis: str | None = None) -> Block:
                 used += 1
 
             ell_style = src_row[style_idx].style if src_row else Style()
-            ell_cells = _cells_from_text(ellipsis, ell_style, max_width=width - used)
+            ell_cells = cells_from_text(ellipsis, ell_style, max_width=width - used)
             if not ell_cells and width > used:
                 ell_cells = [blank_cell(ell_style)] * (width - used)
 

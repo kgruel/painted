@@ -64,7 +64,7 @@ def fit (n : Nat) (pad : σ) (gs : List (Placed σ)) : Row σ :=
   padTo n pad (cells (take n gs))
 
 /-- Clip to `n` columns, with a marker where text was cut. -/
-def ellipsize (r : Rulings σ) (n : Nat) (pad : σ) (marker gs : List (Placed σ)) : Row σ :=
+def ellipsize (r : Rulings) (n : Nat) (pad : σ) (marker gs : List (Placed σ)) : Row σ :=
   let m := (cells marker).length
   if (cells gs).length ≤ n then fit n pad gs
   else if n ≤ m then fit n pad (if r.markerWins then marker else gs)

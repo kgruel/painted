@@ -106,7 +106,8 @@ surface — it has no registration moment.
 
 ## 5. Sites at adoption
 
-The 21 sites this design reclassified. §4 decides every later one, and
+The sites this design reclassified, and what the same rows refuse since. §4 decides every
+later one, and
 `test_raise_sites_use_painted_exception_classes` holds them to it.
 
 **`DeclarationError`**:
@@ -126,8 +127,10 @@ The 21 sites this design reclassified. §4 decides every later one, and
 
 | Where | Fault |
 |-------|-------|
-| `Cell` | `Cell.char` not a single character |
+| `Cell` | `Cell.char` not a single character, or `""` for a right half |
 | `Block` | row/ids geometry mismatch |
+| `Block` | half of a wide character |
+| `border` | a glyph not one column wide |
 | `Block` | unknown wrap mode |
 | `_sparkline_core` | unknown sampling strategy |
 | `callout` | unknown severity |

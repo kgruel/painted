@@ -74,7 +74,7 @@ class Line:
 
         A span's ``ref`` is stamped on every cell it writes (and cleared where
         a ref-less span overwrites). Single-row by contract: a ``\\n`` in a
-        span is not honored on this delivery path (``put_text`` drops it) —
+        span is a space on this delivery path —
         build multi-line content through ``to_block``/``wrap`` instead."""
         col = x
         for span in self.spans:

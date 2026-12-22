@@ -51,12 +51,12 @@ def source(line: Line) -> list[CellSeen]:
 
 
 def shown(row: list[CellSeen]) -> list[CellSeen]:
-    """The characters a row shows. The right half of a wide one is a blank just like it."""
+    """The characters a row shows. After a wide one comes its right half, just like it."""
     out, cells = [], iter(row)
     for char, style, ref in cells:
         out.append((unicodedata.normalize("NFD", char)[0], style, ref))
         if display_width(char) == 2:
-            assert next(cells, None) == (" ", style, ref)
+            assert next(cells, None) == ("", style, ref)
     return out
 
 
@@ -232,7 +232,7 @@ def test_measuring_finds_the_longest_start_that_fits(text: str, width: int, mark
 def test_a_character_with_no_mark_beside_it_is_never_replaced(text: str, marked: bool) -> None:
     """Unicode's composed form (NFC) would replace each of these three."""
     row = Block.text(text + "e\u0301" * marked).row(0)
-    assert [cell.char for cell in row if cell.char != " "] == [*text, *"\u00e9" * marked]
+    assert [cell.char for cell in row if cell.char.strip()] == [*text, *"\u00e9" * marked]
 
 
 def _put_text(text: str, width: int) -> Block:

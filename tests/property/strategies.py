@@ -9,7 +9,7 @@ default ``st.text()`` would silently skip the very code these properties guard.
 
 The alphabet deliberately spans every display-width regime painted handles:
 ASCII (width 1) · width-1 non-ASCII (em-dash, arrow) · wide CJK/emoji (width 2,
-stored as lead cell + space placeholder) · combining marks (width 0, composed
+two cells: its own, then its right half) · combining marks (width 0, composed
 into the character before them or dropped when building cells) · Hangul jamo (the
 vowel and final consonant are width 0 too).
 
@@ -39,7 +39,6 @@ from hypothesis import settings
 from hypothesis import strategies as st
 
 from painted import Block, Line, Span, Style, Wrap
-from painted.core._text_width import char_width
 from painted.core.cell import Cell
 
 # For a property whose every example runs a command, which takes about 2 ms.
@@ -97,22 +96,6 @@ def no_ref_blocks(
     block = join_vertical(*parts)
     assert block.ref is None and block._refs is None  # invariant of this strategy
     return block
-
-
-def has_orphan_wide(row: tuple[Cell, ...]) -> bool:
-    """True if any wide (2-column) cell lacks a following placeholder in the row.
-
-    The cell-buffer model stores a display-width-2 glyph as the lead cell plus a
-    trailing space placeholder. A truncation/composition bug that cuts between
-    them leaves an "orphan" wide lead — which `iter_row_spans` cannot pair, so
-    the glyph mis-renders. This is the wide-char-safety invariant the public
-    constructor does NOT check.
-    """
-    for i, cell in enumerate(row):
-        if char_width(cell.char) == 2:
-            if i + 1 >= len(row) or row[i + 1].char != " ":
-                return True
-    return False
 
 
 @dataclass

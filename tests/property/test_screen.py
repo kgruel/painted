@@ -1,10 +1,4 @@
-"""The bytes painted sends, played on the reference terminal, show what it was given.
-
-Screens are drawn so that a blank never takes the place of a wide character's right half in
-the same style. painted leaves that half to the terminal, which is known and has its
-vectors: "writes nothing to the other half" in ``tests/integration/test_vectors.py``. Here
-every wide character is italic and no blank is.
-"""
+"""The bytes painted sends, played on the reference terminal, show what it was given."""
 
 from __future__ import annotations
 
@@ -33,8 +27,6 @@ LOOKS = {
     Style(italic=True): Look(marks=frozenset({"italic"})),
     Style(bg=0, italic=True): Look(bg=0, marks=frozenset({"italic"})),
 }
-UPRIGHT = [style for style in LOOKS if not style.italic]
-ITALIC = [style for style in LOOKS if style.italic]
 
 LINKS = {"doc:a": "https://x/a", "doc:b": "https://x/b?q=a%20b&r=2"}
 REFS = [None, *LINKS, "doc:declined", "doc:empty", "undeclared:a", "sidebar"]
@@ -47,27 +39,16 @@ Run = tuple[str, Style, str | None]
 Rows = tuple[tuple[Run, ...], ...]
 
 refs = st.sampled_from(REFS)
-runs = st.one_of(
-    st.tuples(st.text("ab é─", min_size=1, max_size=4), st.sampled_from(UPRIGHT), refs),
-    st.tuples(st.text("漢語", min_size=1, max_size=3), st.sampled_from(ITALIC), refs),
-)
+runs = st.tuples(st.text("ab é─漢語", min_size=1, max_size=4), st.sampled_from([*LOOKS]), refs)
 rows = st.lists(runs, max_size=3).map(tuple)
 
 
-def shown(at: int, row: list[tuple[Cell, str | None]]) -> Shown:
-    (cell, ref), before = row[at], row[at - 1][0].char if at else ""
-    char = "" if display_width(before) == 2 else cell.char
-    if display_width(char) == 2:
-        assert row[at + 1] == (Cell(" ", cell.style), ref), "half a wide character"
-    return Shown(char, LOOKS[cell.style], LINKS.get(ref or ""))
-
-
 def meant(buffer: Buffer) -> list[Row]:
-    lines = [
-        [(buffer.get(x, y), buffer.hit(x, y)) for x in range(buffer.width)]
-        for y in range(buffer.height)
-    ]
-    return [[shown(at, line) for at in range(buffer.width)] for line in lines]
+    def shown(x: int, y: int) -> Shown:
+        cell = buffer.get(x, y)
+        return Shown(cell.char, LOOKS[cell.style], LINKS.get(buffer.hit(x, y) or ""))
+
+    return [[shown(x, y) for x in range(buffer.width)] for y in range(buffer.height)]
 
 
 def changed(new: Buffer, old: Buffer) -> set[tuple[int, int]]:

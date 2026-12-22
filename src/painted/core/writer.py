@@ -10,14 +10,14 @@ from enum import Enum
 from typing import TYPE_CHECKING, TextIO
 from urllib.parse import quote
 
-from wcwidth import wcwidth
 
 from ..palette import current_palette
 from ..refs import resolve_ref
 from .buffer import CellWrite
 from .cell import NAMED_COLORS, Style
 from ._color import _nearest_basic, _rgb_to_256, _rgb_to_basic
-from ._row_ops import iter_trimmed_row_spans, row_visible_text
+from ._row_ops import row_text
+from ._text_width import char_width
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -281,7 +281,6 @@ class Writer:
         # is the ref of the currently open link (None ⇒ no link open).
         last_ref: str | None = None
         resolved: dict[str, str | None] = {}  # memo: resolve each distinct ref once
-        covered: set[tuple[int, int]] = set()  # trailing cells of wide chars written this frame
         cursor_x: int = -1
         cursor_y: int = -1
 
@@ -310,14 +309,13 @@ class Writer:
                 parts.append(self.reset_scroll_region())
                 cursor_x = -1
                 cursor_y = -1
-                covered.clear()
                 continue
 
             # CellWrite
             w = op
 
-            if (w.x, w.y) in covered:
-                continue
+            if not w.cell.char:
+                continue  # a right half is drawn with its left
 
             if w.x != cursor_x or w.y != cursor_y:
                 # A cursor jump breaks link adjacency: an open link must not
@@ -344,13 +342,7 @@ class Writer:
 
             parts.append(w.cell.char)
 
-            char_width = wcwidth(w.cell.char)
-            if char_width and char_width > 1:
-                for dx in range(1, char_width):
-                    covered.add((w.x + dx, w.y))
-                cursor_x = w.x + char_width
-            else:
-                cursor_x = w.x + 1
+            cursor_x = w.x + char_width(w.cell.char)
             cursor_y = w.y
 
         if last_ref is not None:
@@ -443,7 +435,7 @@ def print_block(
         # rstrip trailing spaces — join_vertical pads to widest block,
         # which creates noise when piped to files/other tools.
         for row_idx in range(block.height):
-            line = row_visible_text(block.row(row_idx))
+            line = row_text(block.row(row_idx))
             stream.write(line.rstrip())
             stream.write("\n")
 
@@ -455,9 +447,8 @@ def _block_ref_row(block: Block, row_idx: int) -> Sequence[str | None] | None:
 
     Mirrors compose.py's ref-row idiom — a per-cell ``_refs`` override wins, else
     the uniform whole-block ``ref``, else no refs — so the ANSI reader threads
-    denotation through ``iter_trimmed_row_spans`` without reaching into Block for
-    a bespoke accessor. Returns None on the common (ref-less) path so the span
-    walk stays on its fast branch.
+    denotation without reaching into Block for a bespoke accessor. Returns None on
+    the common (ref-less) path.
     """
     refs = block._refs
     if refs is not None:
@@ -476,14 +467,18 @@ def render_row_ansi(block: Block, row_idx: int, writer: Writer, *, clear_eol: bo
     fills the terminal has nothing after it, and must not erase: the cursor is
     still on the last column, so that character would go.
     """
+    row, refs = block.row(row_idx), _block_ref_row(block, row_idx)
+    # Blanks at the end are padding. Written, they could reach the last column and wrap.
+    end = len(row)
+    while end and row[end - 1].char == " ":
+        end -= 1
+
     out: list[str] = []
-    end = 0
     last_style: Style | None = None
     last_ref: str | None = None  # ref of the open OSC 8 link (None ⇒ none open)
     resolved: dict[str, str | None] = {}  # memo: resolve each distinct ref once
 
-    for span in iter_trimmed_row_spans(block.row(row_idx), _block_ref_row(block, row_idx)):
-        cell = span.cells[0]
+    for x, cell in enumerate(row[:end]):
         if cell.style != last_style:
             out.append(writer.reset_style())
             sgr = writer.apply_style(current_palette().resolve_style(cell.style))
@@ -491,7 +486,7 @@ def render_row_ansi(block: Block, row_idx: int, writer: Writer, *, clear_eol: bo
                 out.append(sgr)
             last_style = cell.style
 
-        ref = span.refs[0] if span.refs is not None else None
+        ref = refs[x] if refs is not None else None
         target_ref, uri = writer._link_target(ref, resolved)
         if target_ref != last_ref:
             if last_ref is not None:
@@ -501,7 +496,6 @@ def render_row_ansi(block: Block, row_idx: int, writer: Writer, *, clear_eol: bo
             last_ref = target_ref
 
         out.append(cell.char)
-        end = span.start + span.width
 
     # Close any open link BEFORE reset_style — an OSC 8 must never leak across
     # the newline the caller appends after this row.

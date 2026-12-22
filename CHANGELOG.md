@@ -37,6 +37,16 @@ breaking changes.
   `complete_app`, `complete_line`, `Candidate`, `CompletionContext` and `Completer`.
   `Input(completer=)` now takes an argcomplete completer.
   ([4161e2d](https://github.com/kgruel/painted/commit/4161e2d))
+- **Breaking: the right half of a wide character is `Cell("", style)`.** It was a space,
+  which nothing could tell from a blank. Text and painting build it for you; code that makes
+  rows of cells by hand has to write it, because `Block` now refuses half of a wide
+  character with a `ContractError` that says so. `Block.row` and `Buffer.get` show it, so
+  the characters of a row, joined, are its text. Older pickles still load.
+- **Breaking: `border` refuses a glyph that is not one column wide**, and a `Cell` a
+  character that takes no column. Both drew boxes and rows that did not line up.
+- **Painting past an edge, filling and printing are faster.** A 100×40 block painted partly
+  out of view took 4 ms and takes 0.02 ms, filling a screen went from 1.4 ms to 0.02 ms,
+  and printing in color takes about a quarter of the time.
 - **Breaking: an `add_args` argument can't use one of painted's own names.** A positional
   called `live` or an option `--max-lines` was read as painted's flag and missing from
   `ctx.args`; it now raises `DeclarationError`, as adding `--json` again does (it raised
@@ -163,6 +173,12 @@ breaking changes.
 - **Half a wide character no longer lands in the last column when a region hangs off the
   buffer.** Terminals wrapped it onto the next row, or scrolled the whole screen when it
   was on the last one. It is a blank now, as at any other edge.
+- **Nothing leaves half a wide character on the screen.** A panel over Chinese or emoji,
+  a progress bar of wide glyphs, or `Buffer.put` and `fill` with one could: each terminal
+  then showed something else, and some scrolled. The half left over is a blank that keeps
+  its style and its link.
+- **A tab or another control character written into a buffer covers what was there.**
+  `put_text` and `Line.paint` skipped it, so the old character showed through.
 - **A click after a resize names the row under it.** When the frame grew while the host
   followed a selected row near the end, the window kept a position past the end.
 - **A `FIT` table with several `Fill` columns stays in its width.** One held at its

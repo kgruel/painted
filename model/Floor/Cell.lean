@@ -2,8 +2,8 @@
 # Cells
 
 A row is a list of columns. A wide character fills two of them, a left half
-and a right half. A style is whatever a column carries besides its character;
-the model only ever compares two of them.
+and a right half. A style is whatever a column carries besides its character, its link
+included; the model only ever compares two of them.
 -/
 
 namespace Floor
@@ -59,12 +59,9 @@ def Cell.unmarked : Cell σ → Cell σ
   | .right s => .right s
 
 /-- What nobody has ruled on. Every law holds whichever way these are answered. -/
-structure Rulings (σ : Type) where
+structure Rulings where
   /-- Does a mark stay on its character, or is it dropped? -/
   keepMarks : Bool
-  /-- The style of the blank left when half of a wide character is painted over,
-  from that character's style and the style painted beside it. -/
-  leftover : σ → σ → σ
   /-- Does the ellipsis sit at the edge, or against the text? They differ when a
   wide character leaves a spare column. -/
   markerAtEdge : Bool

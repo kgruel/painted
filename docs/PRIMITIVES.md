@@ -39,7 +39,8 @@ style = Style(fg="cyan", bold=True)
 merged = base_style.merge(overlay_style)  # overlay wins non-None
 ```
 
-**Cell** — Single character + style. Atomic unit.
+**Cell** — One column: a character + style. Atomic unit. A wide character takes two cells,
+its own and then its right half, `Cell("", style)`.
 
 ```python
 cell = Cell("x", style)
@@ -56,12 +57,15 @@ cell = Cell("x", style)
 
 | Method | Description |
 |--------|-------------|
-| `put(x, y, char, style)` | Set single cell |
-| `put_text(x, y, text, style)` | Write string (wide-char aware) |
+| `put(x, y, char, style)` | Set one character |
+| `put_text(x, y, text, style)` | Write string |
 | `fill(x, y, w, h, char, style)` | Fill rectangle |
 | `region(x, y, w, h)` | Get clipped BufferView |
 | `diff(other)` | List of changed CellWrites |
 | `clone()` | Deep copy for diffing |
+
+A buffer never holds half of a wide character. Where an edge cuts one, or something is
+written over one half, what is left is a blank with the same style and ref.
 
 ```python
 buf = Buffer(80, 24)

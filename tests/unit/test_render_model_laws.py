@@ -169,4 +169,4 @@ def test_law6_a_border_title_with_nothing_to_show_leaves_no_mark():
 
     title = "\u0301世界"
     assert row_text(border(Block.empty(3, 1), title=title), 0) == "╭───╮"
-    assert row_text(border(Block.empty(4, 1), title=title), 0) == "╭─世 …╮"
+    assert row_text(border(Block.empty(4, 1), title=title), 0) == "╭─世…╮"

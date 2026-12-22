@@ -4,15 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from ...core._text_width import (
-    char_width,
-    clusters,
-    compose_marks,
-    display_width,
-    index_for_col,
-    take_prefix,
-)
-from ...core.block import Block, _cells_from_text
+from ...core._row_ops import blank_cell, cells_from_text, pad_row
+from ...core._text_width import clusters, display_width, index_for_col, take_prefix
+from ...core.block import Block
 from ...core.cell import Cell, Style
 
 
@@ -101,10 +95,7 @@ def text_input(
     if not state.text and not focused and placeholder:
         # Show placeholder
         display, _ = take_prefix(placeholder, width)
-        cells = _cells_from_text(display, Style(dim=True))
-        while len(cells) < width:
-            cells.append(Cell(" ", style))
-        return Block([cells], width)
+        return Block([pad_row(cells_from_text(display, Style(dim=True)), width, style)], width)
 
     # Extract visible portion of text
     tail = state.text[state.scroll_offset :]
@@ -114,26 +105,12 @@ def text_input(
     cursor_col = display_width(state.text[state.scroll_offset : state.cursor])
 
     cells: list[Cell] = []
-    used_cols = 0
     for cluster in clusters(visible_text):
-        ch = compose_marks(cluster)[0]
-        w = char_width(ch)
-        if w == 0:
-            continue
-        if used_cols + w > width:
-            break
-        st = cursor_style if (focused and used_cols == cursor_col) else style
-        cells.append(Cell(ch, st))
-        if w == 2:
-            cells.append(Cell(" ", st))
-        used_cols += w
+        on_cursor = focused and len(cells) == cursor_col
+        cells += cells_from_text(cluster, cursor_style if on_cursor else style)
 
     # Cursor at end of visible text: render cursor as a space cell
-    if focused and cursor_col == used_cols and used_cols < width:
-        cells.append(Cell(" ", cursor_style))
+    if focused and len(cells) == cursor_col < width:
+        cells.append(blank_cell(cursor_style))
 
-    # Pad to width
-    while len(cells) < width:
-        cells.append(Cell(" ", style))
-
-    return Block([cells[:width]], width)
+    return Block([pad_row(cells, width, style)], width)

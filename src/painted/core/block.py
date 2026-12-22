@@ -8,39 +8,18 @@ from collections.abc import Sequence
 from enum import Enum
 from typing import cast
 
-from ._row_ops import iter_row_spans
-from ._text_width import char_width, compose_marks, display_width
+from ._row_ops import (
+    ascii_cells,
+    blank_cell,
+    cells_from_text,
+    check_row,
+    pad_row,
+    paired,
+)
+from ._text_width import char_width, display_width
 from .buffer import Buffer, BufferView
 from .cell import Cell, Style
 from .errors import ContractError
-
-
-# Internal cell cache: maps Style → dict of char → Cell for ASCII characters.
-_style_cell_maps: dict[Style, dict[str, Cell]] = {}
-
-
-def _ascii_row_tuple(chars: str, width: int, style: Style) -> tuple[Cell, ...]:
-    """Build a padded ASCII row as a frozen tuple, bypassing list intermediates."""
-    m = _style_cell_maps.get(style)
-    if m is None:
-        m = {}
-        _style_cell_maps[style] = m
-    src = chars[:width]
-    try:
-        row = tuple(map(m.__getitem__, src))
-    except KeyError:
-        for ch in src:
-            if ch not in m:
-                m[ch] = Cell(ch, style)
-        row = tuple(map(m.__getitem__, src))
-    n = len(row)
-    if n < width:
-        space = m.get(" ")
-        if space is None:
-            space = Cell(" ", style)
-            m[" "] = space
-        row = row + (space,) * (width - n)
-    return row
 
 
 def _split_lines(text: str) -> list[str]:
@@ -96,7 +75,11 @@ def _resolve_ref_alias(ref: str | None, id: object, *, spelling: str) -> str | N
 
 
 class Block:
-    """Immutable rectangle of styled cells with known dimensions."""
+    """Immutable rectangle of styled cells with known dimensions.
+
+    Each row holds one cell for each column. A wide character takes two: its own, then
+    ``Cell("", style)`` for its right half, which has the same ref.
+    """
 
     __slots__ = ("width", "height", "ref", "_rows", "_refs", "_frozen")
 
@@ -142,6 +125,8 @@ class Block:
                     raise ContractError(
                         f"Block refs row {row_idx} width {len(row)} != block width {width}"
                     )
+        for row, row_refs in zip(frozen_rows, frozen_refs or [None] * len(frozen_rows)):
+            check_row(row, row_refs)
         object.__setattr__(self, "width", width)
         object.__setattr__(self, "height", len(frozen_rows))
         object.__setattr__(self, "ref", ref)
@@ -205,14 +190,15 @@ class Block:
                 return _wrap_runs(
                     [(content, style, None)], None, wrap=Wrap.NONE, pad_style=style, ref=ref
                 )
-            cells = _cells_from_text(content, style)
+            cells = cells_from_text(content, style)
             return Block._create((tuple(cells),), len(cells), ref=ref)
 
         if wrap == Wrap.NONE and content.isascii() and "\n" not in content:
             # The hot path: single-line ASCII clip/pad through the cached
             # tuple map, no list intermediates (the engine's degenerate case,
             # kept inline — Block.text is the hottest constructor in the tree).
-            return Block._create((_ascii_row_tuple(content, width, style),), width, ref=ref)
+            cells = pad_row(ascii_cells(content[:width], style), width, style)
+            return Block._create((tuple(cells),), width, ref=ref)
 
         return _wrap_runs([(content, style, None)], width, wrap=wrap, pad_style=style, ref=ref)
 
@@ -243,11 +229,11 @@ class Block:
 
         cell_rows: list[list[Cell]] = []
         for text, style in rows:
-            cells = _cells_from_text(text, style, max_width=width)
-            cells = _pad_row(cells, width, style)
+            cells = cells_from_text(text, style, max_width=width)
+            cells = pad_row(cells, width, style)
             cell_rows.append(cells)
 
-        return Block(cell_rows, width, ref=ref)
+        return _built(cell_rows, width, ref)
 
     @staticmethod
     def empty(
@@ -267,65 +253,16 @@ class Block:
         ref = _resolve_ref_alias(ref, id, spelling="Block.empty(id=)")
         if width is None:
             width = 0
-        space = Cell(" ", style)
-        rows = [[space] * width for _ in range(height)]
-        return Block(rows, width, ref=ref)
+        return Block._create(((blank_cell(style),) * width,) * height, width, ref=ref)
 
     def paint(self, buffer: Buffer | BufferView, x: int = 0, y: int = 0) -> None:
         """Transfer cells into a buffer or a view of one. Clips to both."""
+        clip = buffer._bounds
         if isinstance(buffer, BufferView):
-            left, clip_top, right, clip_bottom = buffer._bounds
             x, y, buffer = x + buffer._ox, y + buffer._oy, buffer._buffer
-        else:
-            left, clip_top, right, clip_bottom = 0, 0, buffer.width, buffer.height
-        width = self.width
-        top = max(y, clip_top)
-        bottom = min(y + self.height, clip_bottom)
-        if top >= bottom or max(x, left) >= min(x + width, right):
-            return
-
-        if left <= x and x + width <= right:
-            dst_cells = buffer._cells
-            dst_refs = buffer._refs
-            stride = buffer.width
-            rows = self._rows
-            start = top * stride + x
-
-            if self._refs is None:
-                row_refs = [self.ref] * width
-                if self.ref is not None:
-                    dst_refs = buffer._ensure_refs()
-                for by in range(top, bottom):
-                    dst_cells[start : start + width] = rows[by - y][:width]
-                    if dst_refs is not None:
-                        dst_refs[start : start + width] = row_refs
-                    start += stride
-                return
-
-            dst_refs = buffer._ensure_refs()
-            for by in range(top, bottom):
-                dst_cells[start : start + width] = rows[by - y][:width]
-                dst_refs[start : start + width] = self._refs[by - y][:width]
-                start += stride
-            return
-
-        for by in range(top, bottom):
-            src_row = self._rows[by - y]
-            src_refs = self._refs[by - y] if self._refs is not None else None
-
-            for span in iter_row_spans(src_row, src_refs):
-                bx = x + span.start
-                whole = left <= bx and bx + span.width <= right
-                for offset, cell in enumerate(span.cells):
-                    px = bx + offset
-                    if not left <= px < right:
-                        continue
-                    cref = span.refs[offset] if span.refs is not None else self.ref
-                    char = cell.char if whole else " "
-                    if cref is None:
-                        buffer.put(px, by, char, cell.style)
-                    else:
-                        buffer.put_ref(px, by, char, cell.style, cref)
+        for by in range(max(y, clip[1]), min(y + self.height, clip[3])):
+            refs = None if self._refs is None else self._refs[by - y]
+            buffer._put_row(x, by, self._rows[by - y], self.ref, refs, clip)
 
     def row(self, y: int) -> tuple[Cell, ...]:
         """Access a row by index."""
@@ -368,87 +305,7 @@ class Block:
                 slots[new] = slots.pop(old)
         for name, value in slots.items():
             object.__setattr__(self, name, value)
-
-
-_space_cells: dict[Style, Cell] = {}
-
-
-def _pad_row(cells: list[Cell], width: int, style: Style) -> list[Cell]:
-    """Pad a row to the target width with space cells."""
-    if len(cells) < width:
-        space = _space_cells.get(style)
-        if space is None:
-            space = Cell(" ", style)
-            _space_cells[style] = space
-        cells = cells + [space] * (width - len(cells))
-    return cells
-
-
-def _cells_from_text(text: str, style: Style, *, max_width: int | None = None) -> list[Cell]:
-    """Convert text to cells, expanding wide chars into 2 columns.
-
-    Uses a space placeholder for the trailing cell of a wide character. A combining
-    mark is composed into its base; one with no composed form is dropped, as is
-    every other zero-width character.
-    """
-    if text.isascii():
-        m = _style_cell_maps.get(style)
-        if m is None:
-            m = {}
-            _style_cell_maps[style] = m
-        src = text if max_width is None else text[:max_width]
-        try:
-            return list(map(m.__getitem__, src))
-        except KeyError:
-            for ch in src:
-                if ch not in m:
-                    m[ch] = Cell(ch, style)
-            return list(map(m.__getitem__, src))
-
-    # Inline cell caching for the non-ASCII path to avoid per-char function calls
-    m = _style_cell_maps.get(style)
-    if m is None:
-        m = {}
-        _style_cell_maps[style] = m
-
-    cells: list[Cell] = []
-    used = 0
-    append = cells.append
-    m_get = m.get
-
-    for ch in compose_marks(text):
-        if ch.isascii():
-            if max_width is not None and used + 1 > max_width:
-                break
-            cell = m_get(ch)
-            if cell is None:
-                cell = Cell(ch, style)
-                m[ch] = cell
-            append(cell)
-            used += 1
-        else:
-            w = char_width(ch)
-            if w == 0:
-                continue
-            if max_width is not None and used + w > max_width:
-                break
-            cell = m_get(ch)
-            if cell is None:
-                cell = Cell(ch, style)
-                m[ch] = cell
-            append(cell)
-            if w == 2:
-                space = m_get(" ")
-                if space is None:
-                    space = Cell(" ", style)
-                    m[" "] = space
-                append(space)
-            used += w
-
-        if max_width is not None and used >= max_width:
-            break
-
-    return cells
+        object.__setattr__(self, "_rows", tuple(map(paired, self._rows)))
 
 
 # --- Styled wrap engine -----------------------------------------------------
@@ -459,7 +316,7 @@ def _cells_from_text(text: str, style: Style, *, max_width: int | None = None) -
 # so the `str` entry points build a one-run stream rather than adapting a
 # parallel implementation. This is the one wrap engine: wrap algorithms
 # operate on runs, and materialization batches per run through the cached
-# cell maps (`_cells_from_text` is the per-run core), so the degenerate case
+# cell maps (`cells_from_text` is the per-run core), so the degenerate case
 # pays the fast-path cost, not a per-char tax. The ref lane is what lets a
 # `Span`'s denotation survive reflow: a wrapped link keeps its ref on every
 # fragment, the same way its style rides its characters.
@@ -469,7 +326,7 @@ _StyledRuns = list[tuple[str, Style, str | None]]
 
 def _runs_width(runs: _StyledRuns) -> int:
     """Display width of a styled-run stream — `display_width` is cell-accurate
-    (it predicts exactly the cells `_cells_from_text` produces)."""
+    (it predicts exactly the cells `cells_from_text` produces)."""
     return sum(display_width(text) for text, _style, _ref in runs)
 
 
@@ -478,8 +335,8 @@ def _cells_from_runs(
 ) -> tuple[list[Cell], list[str | None] | None]:
     """Materialize a styled-run stream into cells plus a parallel ref lane.
 
-    Each run batches through `_cells_from_text`'s cached maps; a run's ref
-    stamps every cell it produces (wide-char placeholders included). The ref
+    Each run batches through `cells_from_text`'s cached maps; a run's ref
+    stamps every cell it produces. The ref
     lane is ``None`` (not a list of ``None``) when no run carries a ref — the
     common case allocates nothing. Truncation stops at the first character
     that does not fit (a wide char at the boundary ends the take; later runs
@@ -491,7 +348,7 @@ def _cells_from_runs(
     for text, style, ref in runs:
         if not text:
             continue
-        run_cells = _cells_from_text(text, style, max_width=remaining)
+        run_cells = cells_from_text(text, style, max_width=remaining)
         if ref is not None and refs is None:
             refs = cast("list[str | None]", [None] * len(cells))
         cells.extend(run_cells)
@@ -629,10 +486,10 @@ def _char_wrap_runs(
             # A combining-marks-only prefix materializes to nothing (zero-width
             # chars occupy no cell) — emitting it would be a phantom blank row.
             continue
-        rows.append(_pad_row(cells, width, pad_style))
+        rows.append(pad_row(cells, width, pad_style))
         lanes.append(_pad_refs(refs, width) if refs is not None else None)
     if not rows:
-        rows.append(_pad_row([], width, pad_style))
+        rows.append(pad_row([], width, pad_style))
         lanes.append(None)
     return rows, _ref_grid(lanes, width)
 
@@ -758,10 +615,21 @@ def _row_block(
     ref: str | None,
 ) -> Block:
     """Pad one materialized row to width and freeze it as a single-row Block."""
-    cells = _pad_row(cells, width, pad_style)
+    cells = pad_row(cells, width, pad_style)
     if refs is not None:
         return Block._create((tuple(cells),), width, ref=ref, refs=(tuple(_pad_refs(refs, width)),))
     return Block._create((tuple(cells),), width, ref=ref)
+
+
+def _built(
+    rows: list[list[Cell]],
+    width: int,
+    ref: str | None,
+    refs: list[list[str | None]] | None = None,
+) -> Block:
+    """A Block of rows made here out of whole characters, so there is nothing to check."""
+    lanes = None if refs is None else tuple(map(tuple, refs))
+    return Block._create(tuple(map(tuple, rows)), width, ref=ref, refs=lanes)
 
 
 def _wrap_runs(
@@ -814,7 +682,7 @@ def _wrap_runs(
 
     if wrap == Wrap.CHAR:
         char_rows, ref_rows = _char_wrap_runs(runs, width, pad_style)
-        return Block(char_rows, width, ref=ref, refs=ref_rows)
+        return _built(char_rows, width, ref, ref_rows)
 
     if wrap == Wrap.WORD:
         lines = _word_wrap_runs(runs, width)
@@ -823,9 +691,9 @@ def _wrap_runs(
         for line in lines:
             # Each wrapped line fits the width by construction — no budget.
             cells, refs = _cells_from_runs(line)
-            word_rows.append(_pad_row(cells, width, pad_style))
+            word_rows.append(pad_row(cells, width, pad_style))
             lanes.append(_pad_refs(refs, width) if refs is not None else None)
-        return Block(word_rows, width, ref=ref, refs=_ref_grid(lanes, width))
+        return _built(word_rows, width, ref, _ref_grid(lanes, width))
 
     if wrap == Wrap.NONE:
         cells, refs = _cells_from_runs(runs, max_width=width)

@@ -52,9 +52,10 @@ from dataclasses import InitVar, dataclass
 from typing import TypeVar
 
 from ._normalize import freeze_fields
+from ._row_ops import cells_from_text
 from ._text_width import display_width
 from .block import Block, Wrap
-from .cell import Cell, Style
+from .cell import Style
 from .compose import join_vertical, pad
 from .errors import ContractError
 from .fidelity import Fidelity
@@ -469,9 +470,8 @@ def _with_marker(block: Block, marker: str) -> Block:
 
     The ref channel rides through: the marker lands on left-pad cells (which
     denote nothing), and every content cell keeps its ref."""
-    cells = list(block.row(0))
-    for i, ch in enumerate(marker):
-        if i < len(cells):
-            cells[i] = Cell(ch, cells[i].style)
-    rows = [tuple(cells), *(block.row(r) for r in range(1, block.height))]
+    row = block.row(0)
+    style = row[0].style if row else Style()
+    cells = cells_from_text(marker, style, max_width=len(row))
+    rows = [(*cells, *row[len(cells) :]), *(block.row(r) for r in range(1, block.height))]
     return Block(rows, block.width, ref=block.ref, refs=block._refs)

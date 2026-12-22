@@ -30,8 +30,8 @@ A case in `questions.json` has `question` and `answers` in place of `law` and
 
 **A cell** is `[character, style]`, one for each column. A wide character takes two:
 its left half `["日", "plain"]`, then its right half, whose character is the empty
-string, `["", "plain"]`. A right half is not a blank, `[" ", "plain"]`. If your cells
-store the two alike, work out which is which from the cell to the left. A character
+string, `["", "plain"]`. A right half is not a blank, `[" ", "plain"]`: a diff that can't
+tell them apart leaves half of a character on the screen. A character
 that carries marks is one string, such as `"x\u0301"`. Where a letter and its mark have
 one composed character, as `e` and U+0301 have `é`, compose them before you start: no
 case here has such a pair.
@@ -102,8 +102,9 @@ with `expect`.
 
 If there is a `region`, `[row, column, height, width]`, paint through it. `at` then counts
 from the region's top left corner, and what falls outside the region is cut too. A region
-can hang off the buffer. Half of a wide character that is left by a cut, at the region's
-edge or the buffer's, is a blank in its own style.
+can hang off the buffer. Half of a wide character that is left, by a cut at the region's
+edge or the buffer's or because something was painted over the other half, is a blank in
+its own style, with its own link.
 
 ### `diff`
 

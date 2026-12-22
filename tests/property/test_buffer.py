@@ -39,27 +39,30 @@ class Op(NamedTuple):
         if self.name == "text":
             on.put_text(x, y, text, style, ref)
         elif self.name == "fill":
-            on.fill(x, y, *size, "#", style)
+            on.fill(x, y, *size, text[0], style)
         else:
-            put(on, x, y, Cell("#", style), ref)
+            put(on, x, y, Cell(text[0], style), ref)
 
     def leaves(self, width: int, height: int) -> dict[Place, Held]:
-        """What is new in an area of this size. A wide character that is cut is blank, and
-        stands for nothing."""
-        out: dict[Place, Held] = {}
-        if self.name == "text":
-            x = self.x
-            for char in self.text:
-                columns = range(x, x + display_width(char))
-                cut = len(columns) == 2 and not (0 <= x and x + 1 < width)
-                for column, half in zip(columns, "  " if cut else char + " "):
-                    out[column, self.y] = Cell(half, self.style), None if cut else self.ref
-                x = columns.stop
+        """What is new in an area of this size."""
+        text, (columns, rows), ref = self.text, self.size, self.ref
+        if self.name == "fill":
+            each = display_width(text[0])
+            text, ref = text[0] * (columns // each) + " " * (columns % each), None
         else:
-            columns, rows = self.size if self.name == "fill" else (1, 1)
-            held = Cell("#", self.style), None if self.name == "fill" else self.ref
-            out = {(self.x + x, self.y + y): held for x in range(columns) for y in range(rows)}
-        return {(x, y): held for (x, y), held in out.items() if 0 <= x < width and 0 <= y < height}
+            text, rows = text if self.name == "text" else text[0], 1
+        halves = [half for char in text for half in (char, "")[: display_width(char)]]
+        start, stop = max(0, -self.x), min(len(halves), width - self.x)
+        if start < stop and halves[start] == "":
+            halves[start] = " "
+        if start < stop < len(halves) and halves[stop] == "":
+            halves[stop - 1] = " "
+        return {
+            (self.x + at, y): (Cell(halves[at], self.style), ref)
+            for y in range(self.y, self.y + rows)
+            for at in range(start, stop)
+            if 0 <= y < height
+        }
 
 
 ops = st.builds(
@@ -98,21 +101,33 @@ def areas(draw: st.DrawFn) -> tuple[int, int, int, int]:
     return x, y, draw(st.integers(1, 4 - x)), draw(st.integers(1, 2 - y))
 
 
-@given(op=ops, area=areas())
+@given(before=st.lists(ops, max_size=3), op=ops, area=areas())
 def test_an_operation_leaves_what_fits_in_its_area_and_nothing_else(
-    op: Op, area: tuple[int, int, int, int]
+    before: list[Op], op: Op, area: tuple[int, int, int, int]
 ) -> None:
+    """Except that half of a wide character it wrote over the other half of is a blank, with
+    all else that the character had."""
+
+    def drawn() -> Buffer:
+        buffer = covered(4, 2)
+        for earlier in before:
+            earlier.do(buffer)
+        return buffer
+
+    was = holds(drawn())
     for x in range(-2, 4):
         op = op._replace(x=x)
-        on = covered(4, 2)
-        op.do(on)
-        assert holds(on) == holds(covered(4, 2)) | op.leaves(4, 2)
-
-        left, top, width, height = area
-        buffer = covered(4, 2)
-        op.do(buffer.region(*area))
-        new = {(left + x, top + y): held for (x, y), held in op.leaves(width, height).items()}
-        assert holds(buffer) == holds(covered(4, 2)) | new
+        for region in (None, area):
+            buffer = drawn()
+            op.do(buffer.region(*region) if region else buffer)
+            left, top, width, height = region or (0, 0, 4, 2)
+            new = {(left + x, top + y): h for (x, y), h in op.leaves(width, height).items()}
+            expected = was | new
+            for (column, y), (cell, ref) in was.items():
+                other = {0: column - 1, 2: column + 1}.get(display_width(cell.char), column)
+                if (column, y) not in new and (other, y) in new:
+                    expected[column, y] = Cell(" ", cell.style), ref
+            assert holds(buffer) == expected
 
 
 @given(area=areas())
@@ -150,7 +165,8 @@ def two_buffers(draw: st.DrawFn) -> tuple[Buffer, Buffer]:
     for op in draw(st.lists(ops, max_size=1)):
         op.do(other)
     for x, y, ref in draw(st.lists(st.tuples(st.integers(0, 3), st.integers(0, 1), refs))):
-        put(other, x, y, other.get(x, y), ref)
+        if (cell := other.get(x, y)).char:
+            put(other, x, y, cell, ref)
     return one, other
 
 

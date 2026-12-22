@@ -7,6 +7,7 @@ from math import isnan
 from typing import TYPE_CHECKING
 
 from ..._sparkline_core import GAP
+from ...core._row_ops import tiled
 from ...core.block import Block
 from ...core.cell import Cell, Style
 
@@ -77,7 +78,5 @@ def progress_bar(
     filled_count = round(state.value * width)
     empty_count = width - filled_count
 
-    cells = [Cell(filled_char, filled_style)] * filled_count + [
-        Cell(empty_char, empty_style)
-    ] * empty_count
-    return Block([cells], width)
+    filled = tiled(filled_char, filled_count, filled_style)
+    return Block([filled + tiled(empty_char, empty_count, empty_style)], width)

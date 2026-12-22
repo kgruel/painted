@@ -223,17 +223,3 @@ def test_columns_must_match_the_fields_and_the_refusal_is_safe_to_print(zoom, wi
         assert str(refused.value) == (
             "table_lens was given 1 columns but the data declares 0" + end
         )
-
-
-def test_a_header_reaches_table_with_its_refs_and_styles(monkeypatch) -> None:
-    """Only visible on the way in: `table` draws headers in its own style, with no refs."""
-    seen = []
-
-    def spy(state, columns, rows, **options):
-        seen.append(columns[0].header)
-        return table(state, columns, rows, **options)
-
-    monkeypatch.setattr("painted.views.lens.table.table", spy)
-    header = Line((Span("a\tb", Style(fg="red"), ref="x"), Span("c", ref="y")), Style(italic=True))
-    table_lens([{"v": 1}], 1, columns=[Column(header)])
-    assert seen == [replace(header, spans=(replace(header.spans[0], text="a b"), header.spans[1]))]

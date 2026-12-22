@@ -45,6 +45,18 @@ def test_progress_bar_tiles_width_exactly(value: float, width: int) -> None:
     assert filled == round(max(0.0, min(1.0, value)) * width)
 
 
+@given(value=_ratio, width=_width)
+def test_a_bar_of_wide_glyphs_is_as_wide_and_holds_only_whole_ones(value, width: int) -> None:
+    full = round(value * width)
+    row = progress_bar(ProgressState(value), width, filled_char="漢", empty_char="語").row(0)
+    bar = [
+        half
+        for char, columns in (("漢", full), ("語", width - full))
+        for half in [char, ""] * (columns // 2) + [" "] * (columns % 2)
+    ]
+    assert [cell.char for cell in row] == bar
+
+
 @given(width=_width, a=_any_value, b=_any_value)
 def test_progress_bar_fill_is_monotonic_in_value(width: int, a: float, b: float) -> None:
     lo, hi = (a, b) if a <= b else (b, a)

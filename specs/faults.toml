@@ -47,9 +47,9 @@ caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_o
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-            word_rows.append(_pad_row(cells, width, pad_style))'''
+            word_rows.append(pad_row(cells, width, pad_style))'''
 new = '''
-            word_rows.append(_pad_row(cells, width, Style()))'''
+            word_rows.append(pad_row(cells, width, Style()))'''
 
 [[fault]]
 id = "W5"
@@ -59,12 +59,9 @@ caught_by = ["tests/property/test_text.py::test_every_way_to_turn_text_into_a_bl
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-            space = Cell(" ", style)
-            m[" "] = space
-        row = row + (space,) * (width - n)'''
+            cells = pad_row(ascii_cells(content[:width], style), width, style)'''
 new = '''
-            space = Cell(" ", Style())
-        row = row + (space,) * (width - n)'''
+            cells = pad_row(ascii_cells(content[:width], style), width, Style())'''
 
 [[fault]]
 id = "W6"
@@ -119,14 +116,14 @@ width - gutter_cols'''
 [[fault]]
 id = "C1"
 promise = "wide chars"
-what = "Buffer.put_text writes half a wide glyph at the right edge"
+what = "a row cut at its right edge ends in half a wide character"
 caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
 [[fault.edits]]
-file = "core/buffer.py"
+file = "core/_row_ops.py"
 old = '''
-            fits = left <= col and col + w <= right'''
+    tail = start < stop < len(row) and row[stop].char == ""'''
 new = '''
-            fits = left <= col < right'''
+    tail = False'''
 
 [[fault]]
 id = "C2"
@@ -143,26 +140,28 @@ new = '''
 [[fault]]
 id = "C3"
 promise = "wide chars"
-what = "Block.paint clips a wide pair by keeping the visible half"
+what = "a row cut at its left edge starts with half a wide character"
 caught_by = ["tests/property/test_block.py::test_painting_changes_only_the_cells_the_block_covers"]
 [[fault.edits]]
-file = "core/block.py"
+file = "core/_row_ops.py"
 old = '''
-                    char = cell.char if whole else " "'''
+    head = start < stop and row[start].char == ""'''
 new = '''
-                    char = cell.char'''
+    head = False'''
 
 [[fault]]
 id = "C4"
 promise = "wide chars"
-what = "Writer re-writes the placeholder over the wide glyph (covered set dropped)"
+what = "Writer takes a right half for a character of its own"
 caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
-                    covered.add((w.x + dx, w.y))'''
+            if not w.cell.char:
+'''
 new = '''
-                    pass'''
+            if False:
+'''
 
 [[fault]]
 id = "C5"
@@ -172,35 +171,35 @@ caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_
 [[fault.edits]]
 file = "core/writer.py"
 old = '''
-                cursor_x = w.x + char_width
+            cursor_x = w.x + char_width(w.cell.char)
 '''
 new = '''
-                cursor_x = w.x + 1
+            cursor_x = w.x + 1
 '''
 
 [[fault]]
 id = "C6"
 promise = "wide chars"
-what = "wide pair detection ignores the placeholder's style"
-caught_by = ["tests/property/test_block.py::test_printing_drops_only_the_right_half_of_a_wide_character"]
+what = "a right half in another style than its left is accepted"
+caught_by = ["tests/property/test_block.py::test_a_row_holds_whole_characters_and_reads_as_them"]
 [[fault.edits]]
 file = "core/_row_ops.py"
 old = '''
-    return next_cell.char == " " and next_cell.style == cell.style'''
+            if left is None or cell.style != left.style:'''
 new = '''
-    return next_cell.char == " "'''
+            if left is None:'''
 
 [[fault]]
 id = "C7"
 promise = "wide chars"
-what = "row_visible_text keeps the placeholder space"
-caught_by = ["tests/property/test_block.py::test_printing_drops_only_the_right_half_of_a_wide_character"]
+what = "a row reads with a space for each right half"
+caught_by = ["tests/property/test_block.py::test_a_row_holds_whole_characters_and_reads_as_them"]
 [[fault.edits]]
 file = "core/_row_ops.py"
 old = '''
-    return "".join(span.cells[0].char for span in iter_row_spans(row))'''
+    return "".join([cell.char for cell in row])'''
 new = '''
-    return text'''
+    return "".join([cell.char or " " for cell in row])'''
 
 [[fault]]
 id = "C8"
@@ -651,14 +650,11 @@ promise = "writer"
 what = "ANSI rows keep trailing padding (last-column auto-wrap)"
 caught_by = ["tests/property/test_screen.py::test_a_printed_block_is_read_back_without_the_blanks_at_line_ends"]
 [[fault.edits]]
-file = "core/_row_ops.py"
+file = "core/writer.py"
 old = '''
-        if span.width == 1 and span.cells[0].char == " ":
-            end -= 1
-            continue
-        break'''
+    while end and row[end - 1].char == " ":'''
 new = '''
-        break'''
+    while False and row[end - 1].char == " ":'''
 
 [[fault]]
 id = "O1"
@@ -1941,18 +1937,14 @@ new = '''
 [[fault]]
 id = "X5"
 promise = "private-helper behaviour"
-what = "_cells_from_text stamps a wide pair's placeholder unstyled"
+what = "the right half of a wide character is unstyled"
 caught_by = ["tests/property/test_text.py::test_a_cut_line_is_its_longest_start_that_fits"]
 [[fault.edits]]
-file = "core/block.py"
+file = "core/_row_ops.py"
 old = '''
-                space = m_get(" ")
-                if space is None:
-                    space = Cell(" ", style)
-                    m[" "] = space
-                append(space)'''
+            cells.append(seen.get("") or cell_of("", style))'''
 new = '''
-                append(Cell(" ", Style()))'''
+            cells.append(Cell("", Style()))'''
 
 [[fault]]
 id = "X6"
@@ -2165,105 +2157,6 @@ new = '''
 budget_ms=self._periods[-1]'''
 
 [[fault]]
-id = "L1"
-promise = "table_lens contract"
-what = "control characters deleted instead of replaced"
-caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
-[[fault.edits]]
-file = "views/lens/table.py"
-old = '''
-    return scrub_control(text)'''
-new = '''
-    return "".join(c for c in text if scrub_control(c) == c)'''
-
-[[fault]]
-id = "L2"
-promise = "table_lens contract"
-what = "no scrub at the text boundary"
-caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
-[[fault.edits]]
-file = "views/lens/table.py"
-old = '''
-    return scrub_control(text)'''
-new = '''
-    return text'''
-
-[[fault]]
-id = "L3"
-promise = "table_lens contract"
-what = "scrub covers C0 only (DEL and C1 pass)"
-caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
-[[fault.edits]]
-file = "views/lens/table.py"
-old = '''
-    return scrub_control(text)'''
-new = '''
-    return "".join(" " if ord(c) < 32 else c for c in text)'''
-
-[[fault]]
-id = "L4"
-promise = "table_lens contract"
-what = "scrub misses the last C1 control (U+009F)"
-caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
-[[fault.edits]]
-file = "views/lens/table.py"
-old = '''
-    return scrub_control(text)'''
-new = '''
-    return "".join(" " if ord(c) < 32 or 127 <= ord(c) < 159 else c for c in text)'''
-
-[[fault]]
-id = "L5"
-promise = "table_lens contract"
-what = "scrub misses TAB"
-caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
-[[fault.edits]]
-file = "views/lens/table.py"
-old = '''
-    return scrub_control(text)'''
-new = '''
-    return "\t".join(scrub_control(p) for p in text.split("\t"))'''
-
-[[fault]]
-id = "L6"
-promise = "table_lens contract"
-what = "explicit headers not scrubbed"
-caught_by = ["tests/property/test_table_lens.py::test_given_columns_are_used_as_they_are"]
-[[fault.edits]]
-file = "views/lens/table.py"
-old = '''
-replace(span, text=scrub_control(span.text))'''
-new = '''
-replace(span, text=span.text)'''
-
-[[fault]]
-id = "L7"
-promise = "table_lens contract"
-what = "header clone drops span refs"
-caught_by = ["tests/property/test_table_lens.py::test_a_header_reaches_table_with_its_refs_and_styles"]
-[[fault.edits]]
-file = "views/lens/table.py"
-old = '''
-replace(span, text=scrub_control(span.text))'''
-new = '''
-replace(span, text=scrub_control(span.text), ref=None)'''
-
-[[fault]]
-id = "L8"
-promise = "table_lens contract"
-what = "header clone drops line style"
-caught_by = ["tests/property/test_table_lens.py::test_a_header_reaches_table_with_its_refs_and_styles"]
-[[fault.edits]]
-file = "views/lens/table.py"
-old = '''
-                    column.header,
-                    spans='''
-new = '''
-                    column.header,
-                    style=Style(),
-                    spans='''
-
-[[fault]]
 id = "L9"
 promise = "table_lens contract"
 what = "CR accepted"
@@ -2426,21 +2319,6 @@ new = '''
 or not hasattr(data, "__iter__"):'''
 
 [[fault]]
-id = "L22"
-promise = "table_lens contract"
-what = "explicit Column alignment overridden by derivation"
-caught_by = ["tests/property/test_table_lens.py::test_given_columns_are_used_as_they_are"]
-[[fault.edits]]
-file = "views/lens/table.py"
-old = '''
-                column,
-                header='''
-new = '''
-                column,
-                align=Align.START,
-                header='''
-
-[[fault]]
 id = "Q1"
 promise = "cost"
 what = "table reads every row though no column needs it"
@@ -2570,19 +2448,6 @@ new = '''
 '''
 
 [[fault]]
-id = "N20"
-promise = "writer"
-what = "after a scroll the right half of a wide character is still skipped"
-caught_by = ["tests/property/test_screen.py::test_after_a_scroll_a_frame_draws_where_it_did_before"]
-[[fault.edits]]
-file = "core/writer.py"
-old = '''
-                covered.clear()
-'''
-new = '''
-'''
-
-[[fault]]
 id = "N21"
 promise = "writer"
 what = "a scroll uncovers rows in the last colour"
@@ -2614,32 +2479,14 @@ new = '''
 [[fault]]
 id = "D14"
 promise = "Buffer diff"
-what = "text written over a link stays linked"
+what = "text or a block written over a link stays linked"
 caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
 [[fault.edits]]
 file = "core/buffer.py"
 old = '''
-        refs = self._ensure_refs() if ref is not None else self._refs
-'''
+            self._refs[first:end] = [None] * len(row)'''
 new = '''
-        refs = self._ensure_refs() if ref is not None else None
-'''
-
-[[fault]]
-id = "D15"
-promise = "Buffer diff"
-what = "a fill leaves the refs of what it covers"
-caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
-[[fault.edits]]
-file = "core/buffer.py"
-old = '''
-                    self._cells[idx] = cell
-                    if self._refs is not None:
-                        self._refs[idx] = None
-'''
-new = '''
-                    self._cells[idx] = cell
-'''
+            pass'''
 
 [[fault]]
 id = "D16"
@@ -2736,18 +2583,14 @@ new = '''
 [[fault]]
 id = "M6"
 promise = "html"
-what = "the right half of a wide character is written as a space"
+what = "the right half of a wide character is written as a space in HTML"
 caught_by = ["tests/property/test_html.py::test_html_shows_each_character_with_its_look_and_link"]
 [[fault.edits]]
 file = "core/html.py"
 old = '''
-        for row_span in iter_row_spans(block.row(row_idx), refs_row):
-            cell = row_span.cells[0]
-            ref = row_span.refs[0] if row_span.refs is not None else None'''
+        for x, cell in enumerate(block.row(row_idx)):'''
 new = '''
-        row = block.row(row_idx)
-        for x, cell in enumerate(row):
-            ref = refs_row[x] if refs_row is not None else None'''
+        for x, cell in enumerate(type(c)(c.char or ' ', c.style) for c in block.row(row_idx)):'''
 
 [[fault]]
 id = "M7"
@@ -2776,14 +2619,14 @@ resolve_ref(ref)'''
 [[fault]]
 id = "C12"
 promise = "wide chars"
-what = "text put in a buffer or a view loses an accent typed apart"
+what = "text loses an accent typed apart"
 caught_by = ["tests/property/test_buffer.py::test_an_accent_typed_apart_is_kept_and_takes_no_column"]
 [[fault.edits]]
-file = "core/buffer.py"
+file = "core/_row_ops.py"
 old = '''
-        for ch in compose_marks(text):'''
+    for ch in compose_marks(text):'''
 new = '''
-        for ch in text:'''
+    for ch in text:'''
 
 [[fault]]
 id = "N22"
@@ -2863,9 +2706,9 @@ caught_by = ["tests/property/test_text.py::test_a_column_pads_each_row_in_its_ow
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-cells = _pad_row(cells, width, style)'''
+cells = pad_row(cells, width, style)'''
 new = '''
-cells = _pad_row(cells, width, Style())'''
+cells = pad_row(cells, width, Style())'''
 
 [[fault]]
 id = "W12"
@@ -2904,34 +2747,16 @@ new = '''
 fg=other.fg or self.fg,'''
 
 [[fault]]
-id = "B1"
-promise = "composition"
-what = "a block with no ref leaves the refs it is painted over"
-caught_by = ["tests/property/test_block.py::test_painting_changes_only_the_cells_the_block_covers"]
-[[fault.edits]]
-file = "core/block.py"
-old = '''
-                    if dst_refs is not None:
-                        dst_refs[start : start + width] = row_refs
-'''
-new = '''
-                    if self.ref is not None:
-                        dst_refs[start : start + width] = row_refs
-'''
-
-[[fault]]
 id = "B2"
 promise = "composition"
-what = "a wide character painted into a view loses its ref"
+what = "a block painted with one ref for the whole loses it"
 caught_by = ["tests/property/test_block.py::test_painting_changes_only_the_cells_the_block_covers"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-                    cref = span.refs[offset] if span.refs is not None else self.ref
-'''
+self._rows[by - y], self.ref, refs, clip)'''
 new = '''
-                    cref = span.refs[offset] if span.refs is not None else None
-'''
+self._rows[by - y], None, refs, clip)'''
 
 [[fault]]
 id = "W10"
@@ -3095,18 +2920,6 @@ new = '''
                 parts.append(sgr or self.reset_style())'''
 
 [[fault]]
-id = "N25"
-promise = "writer"
-what = "columns a wide character covered are remembered without their row"
-caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
-[[fault.edits]]
-file = "core/writer.py"
-old = '''
-            if (w.x, w.y) in covered:'''
-new = '''
-            if any(w.x == x for x, _ in covered):'''
-
-[[fault]]
 id = "C13"
 promise = "wide chars"
 what = "a view does not cut what passes its right edge"
@@ -3178,9 +2991,11 @@ caught_by = ["tests/property/test_text_input.py::test_the_cursor_is_in_the_field
 [[fault.edits]]
 file = "views/components/_text_input.py"
 old = '''
-focused and used_cols == cursor_col) else'''
+focused and len(cells) == cursor_col
+'''
 new = '''
-focused and used_cols == cursor_col - 1) else'''
+focused and len(cells) == cursor_col - 1
+'''
 
 [[fault]]
 id = "V4"
@@ -3487,4 +3302,186 @@ old = '''
 '''
 new = '''
             n = j - i - 1
+'''
+
+[[fault]]
+id = "G1"
+promise = "whole characters"
+what = "writing over the right half of a wide character leaves the left"
+caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+            cells[first - 1] = blank_cell(cells[first - 1].style)'''
+new = '''
+            pass'''
+
+[[fault]]
+id = "G2"
+promise = "whole characters"
+what = "writing over the left half of a wide character leaves the right"
+caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+            cells[end] = blank_cell(cells[end].style)'''
+new = '''
+            pass'''
+
+[[fault]]
+id = "G3"
+promise = "whole characters"
+what = "the blank left of a wide character has no style"
+caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+            cells[end] = blank_cell(cells[end].style)'''
+new = '''
+            cells[end] = EMPTY_CELL'''
+
+[[fault]]
+id = "G4"
+promise = "whole characters"
+what = "text that ends in half a wide character at the edge leaves what was under it"
+caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+        room = clip[2] - x + 1'''
+new = '''
+        room = clip[2] - x'''
+
+[[fault]]
+id = "G5"
+promise = "whole characters"
+what = "filling with a wide character leaves an odd column as it was"
+caught_by = ["tests/property/test_buffer.py::test_an_operation_leaves_what_fits_in_its_area_and_nothing_else"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+    return cells * (columns // len(cells)) + [blank_cell(style)] * (columns % len(cells))'''
+new = '''
+    return cells * (columns // len(cells))'''
+
+[[fault]]
+id = "G6"
+promise = "whole characters"
+what = "a bar of wide glyphs is laid out by count, not by columns"
+caught_by = ["tests/property/test_component_width.py::test_a_bar_of_wide_glyphs_is_as_wide_and_holds_only_whole_ones"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+    return cells * (columns // len(cells)) + [blank_cell(style)] * (columns % len(cells))'''
+new = '''
+    return cells * columns'''
+
+[[fault]]
+id = "G7"
+promise = "whole characters"
+what = "Block() accepts half of a wide character"
+caught_by = ["tests/property/test_block.py::test_a_row_holds_whole_characters_and_reads_as_them"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+            check_row(row, row_refs)'''
+new = '''
+            pass'''
+
+[[fault]]
+id = "G8"
+promise = "whole characters"
+what = "the halves of a wide character may have different refs"
+caught_by = ["tests/property/test_block.py::test_a_row_holds_whole_characters_and_reads_as_them"]
+[[fault.edits]]
+file = "core/_row_ops.py"
+old = '''
+            if refs is not None and refs[x] != refs[x - 1]:'''
+new = '''
+            if False:'''
+
+[[fault]]
+id = "G9"
+promise = "whole characters"
+what = "a border takes a glyph two columns wide"
+caught_by = ["tests/property/test_compose.py::test_a_border_two_columns_wide_is_refused"]
+[[fault.edits]]
+file = "core/compose.py"
+old = '''
+        if display_width(char) != 1:'''
+new = '''
+        if False:'''
+
+[[fault]]
+id = "G10"
+promise = "whole characters"
+what = "a Block pickled with a space for a right half stays malformed"
+caught_by = ["tests/unit/test_ref_naming_aliases.py::test_a_right_half_pickled_as_a_space_loads_as_one"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+        object.__setattr__(self, "_rows", tuple(map(paired, self._rows)))'''
+new = '''
+        pass'''
+
+[[fault]]
+id = "G11"
+promise = "whole characters"
+what = "a cell may hold a character that takes no column"
+caught_by = ["tests/property/test_cell_invariants.py::test_a_cell_holds_one_character_that_takes_a_column_or_a_right_half"]
+[[fault.edits]]
+file = "core/cell.py"
+old = '''
+        if len(self.char) > 1 or (self.char and char_width(self.char) == 0):'''
+new = '''
+        if len(self.char) > 1:'''
+
+[[fault]]
+id = "G12"
+promise = "control characters"
+what = "DEL and the C1 controls get into a cell"
+caught_by = ["tests/property/test_cell_invariants.py::test_a_control_character_becomes_a_space_and_nothing_else_changes"]
+[[fault.edits]]
+file = "core/cell.py"
+old = '''
+< 0x20 or 0x7F <= o <= 0x9F else'''
+new = '''
+< 0x20 else'''
+
+[[fault]]
+id = "G13"
+promise = "control characters"
+what = "the last C1 control gets into a cell"
+caught_by = ["tests/property/test_cell_invariants.py::test_a_control_character_becomes_a_space_and_nothing_else_changes"]
+[[fault.edits]]
+file = "core/cell.py"
+old = '''
+0x7F <= o <= 0x9F else'''
+new = '''
+0x7F <= o < 0x9F else'''
+
+[[fault]]
+id = "G14"
+promise = "control characters"
+what = "a tab gets into a cell"
+caught_by = ["tests/property/test_cell_invariants.py::test_a_control_character_becomes_a_space_and_nothing_else_changes"]
+[[fault.edits]]
+file = "core/cell.py"
+old = '''
+(o := ord(c)) < 0x20 or'''
+new = '''
+(o := ord(c)) < 0x20 and o != 9 or'''
+
+[[fault]]
+id = "L22"
+promise = "table_lens contract"
+what = "an explicit Column's alignment is overridden"
+caught_by = ["tests/property/test_table_lens.py::test_given_columns_are_used_as_they_are"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+        derived = columns
+'''
+new = '''
+        derived = [Column(c.header, c.width, ellipsis=c.ellipsis) for c in columns]
 '''

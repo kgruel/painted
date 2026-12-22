@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ._text_width import char_width
 from .errors import ContractError
 
 # Color can be:
@@ -86,14 +87,21 @@ def scrub_control(text: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class Cell:
-    """Atomic display unit: a single character with style."""
+    """One column of the screen: a character and its style.
+
+    A wide character takes two columns. The second is a cell of its own, its right half,
+    with ``""`` for a character and the same style.
+    """
 
     char: str
     style: Style
 
     def __post_init__(self):
-        if len(self.char) != 1:
-            raise ContractError(f"Cell char must be a single character, got {self.char!r}")
+        if len(self.char) > 1 or (self.char and char_width(self.char) == 0):
+            raise ContractError(
+                "Cell char must be a single character that takes a column, or "
+                f'"" for the right half of a wide one, got {self.char!r}'
+            )
         scrubbed = scrub_control(self.char)
         if scrubbed != self.char:
             object.__setattr__(self, "char", scrubbed)

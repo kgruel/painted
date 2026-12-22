@@ -82,7 +82,7 @@ def test_painting_changes_only_the_cells_the_block_covers(
             continue
         char, style, ref = cells[row - y][column - x]
         if x + _other_half(cells[row - y], column - x) in (-1, W):
-            assert painted[by][bx][:2] == (" ", style)  # what its ref is, is not settled
+            assert painted[by][bx] == (" ", style, ref)  # cut by the edge
         else:
             assert painted[by][bx] == (char, style, ref)
 
@@ -116,15 +116,29 @@ def _other_half(row: list, x: int) -> int:
     return x - 1 if x and display_width(row[x - 1][0]) == 2 else x
 
 
-@given(st.lists(st.sampled_from(["a", "世", "世 "]), max_size=5))
-def test_printing_drops_only_the_right_half_of_a_wide_character(pieces: list[str]) -> None:
-    """The blank after a wide character is its right half only in the same style."""
-    plain, red = Style(), Style(fg="red")
-    row: list[Cell] = []
-    for piece in [*pieces, "."]:
-        row.append(Cell(piece[0], plain))
-        if piece[0] == "世":
-            row.append(Cell(" ", red if piece[1:] else plain))
-    out = io.StringIO()
-    print_block(Block([row], len(row)), out, use_ansi=False)
-    assert out.getvalue() == "".join(pieces) + ".\n"
+@given(
+    pieces=st.lists(
+        st.sampled_from([["a"], [" "], ["世", ""], ["世", ""], ["世"], [""]]), max_size=3
+    ),
+    red=st.sets(st.integers(0, 5), max_size=2),
+    apart=st.sets(st.integers(0, 5), max_size=2),
+)
+def test_a_row_holds_whole_characters_and_reads_as_them(
+    pieces: list[list[str]], red: set[int], apart: set[int]
+) -> None:
+    """A right half follows its left, in the same style and with the same ref."""
+    chars = [char for piece in pieces for char in piece]
+    row = [Cell(char, Style(fg="red") if x in red else Style()) for x, char in enumerate(chars)]
+    refs = ["r" if x in apart else None for x in range(len(row))]
+    halves = [
+        x + 1 < len(row) and row[x + 1] == Cell("", row[x].style) and refs[x + 1] == refs[x]
+        for x, char in enumerate(chars)
+        if char == "世"
+    ]
+    if all(halves) and len(halves) == chars.count(""):
+        out = io.StringIO()
+        print_block(Block([row], len(row), refs=[refs]), out, use_ansi=False)
+        assert out.getvalue() == "".join(chars).rstrip() + "\n"
+    else:
+        with pytest.raises(ContractError, match="half|halves"):
+            Block([row], len(row), refs=[refs])

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from ...core.fidelity import Fidelity
 
-from ...core._row_ops import take_row_prefix
+from ...core._row_ops import row_prefix
 from ...core._text_width import display_width, truncate_ellipsis, truncate
 from ...core.block import Block
 from ...core.cell import EMPTY_CELL, Cell, Style
@@ -266,7 +266,7 @@ def _fit_callback_row(content: Block, budget: int) -> tuple[list[Cell], list[str
     if content.width <= budget:
         return list(row), refs  # fits — nothing discarded
 
-    kept, _, _ = take_row_prefix(row, budget)
+    kept = list(row_prefix(row, budget))
     if all(cell == EMPTY_CELL for cell in row[len(kept) :]) and all(
         r is None for r in refs[len(kept) :]
     ):
@@ -278,7 +278,7 @@ def _fit_callback_row(content: Block, budget: int) -> tuple[list[Cell], list[str
     ell_w = display_width(ellipsis)
     if budget <= ell_w:
         return kept, refs[: len(kept)]  # no room for content + marker — the plain cut stands
-    marked, _, _ = take_row_prefix(row, budget - ell_w)
+    marked = list(row_prefix(row, budget - ell_w))
     marked_refs = list(refs[: len(marked)])
     ellipsis_cells = list(Block.text(ellipsis, Style()).row(0))
     marked.extend(ellipsis_cells)

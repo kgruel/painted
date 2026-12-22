@@ -243,6 +243,25 @@
     ]
   },
   {
+    "name": "a region: a linked wide character cut by both its edges",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ],
+    "block": [[{"text": "日本", "widths": [2, 2], "style": "link"}]],
+    "line": "plain",
+    "at": [0, -1],
+    "region": [1, 1, 1, 2],
+    "expect": [
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [" ", "link"], [" ", "link"], [".", "plain"], [".", "plain"], [".", "plain"]],
+      [[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]
+    ]
+  },
+  {
     "name": "a region: it starts inside a wide character",
     "kind": "paint",
     "law": "paintRow_outside",

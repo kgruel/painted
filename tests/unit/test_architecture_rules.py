@@ -176,6 +176,57 @@ def block_rows(tree: Tree) -> Report:
     )
 
 
+# --- One way into a buffer ----------------------------------------------------------
+#
+# A wide character is two cells, and writing over one has to blank the other. `_put_row` is
+# where that is done, so nothing else may put a cell in a buffer.
+_READS_CELLS = {
+    "painted.tui.surface::Surface._try_flush_scroll_optimized[._cells]": Exempt(
+        "reads rows to send"
+    ),
+    "painted.tui.testing::buffer_to_lines[._cells]": Exempt("reads rows to compare"),
+}
+_WRITES_CELLS = {
+    "painted.core.buffer::Buffer._put_row[cells[...] =]": Exempt("the one way in", count=3),
+    "painted.core.buffer::Buffer.scroll_region_in_place[cells[...] =]": Exempt(
+        "moves whole rows", count=5
+    ),
+}
+
+
+def buffer_cells(tree: Tree) -> Report:
+    return sites(
+        tree,
+        lambda node, _scope: (
+            "._cells" if isinstance(node, ast.Attribute) and node.attr == "_cells" else None
+        ),
+        rule="a buffer's cells are reached only in core/buffer.py",
+        exclude=["painted.core.buffer"],
+        allow=Allow(pin=2, entries=_READS_CELLS),
+        fix="use Buffer.get, or paint a Block",
+    )
+
+
+def _cell_write(node: ast.AST, _scope: Scope) -> str | None:
+    targets = node.targets if isinstance(node, ast.Assign | ast.Delete) else []
+    for target in targets:
+        held = target.value if isinstance(target, ast.Subscript) else None
+        if getattr(held, "id", getattr(held, "attr", None)) in {"cells", "_cells"}:
+            return "cells[...] ="
+    return None
+
+
+def one_write(tree: Tree) -> Report:
+    return sites(
+        tree,
+        _cell_write,
+        rule="cells go into a buffer through _put_row",
+        within=["painted.core.buffer"],
+        allow=Allow(pin=8, entries=_WRITES_CELLS),
+        fix="call _put_row, which keeps the two halves of a wide character together",
+    )
+
+
 # --- Dataclasses are frozen ---------------------------------------------------------
 def _mutable_dataclass(node: ast.AST, _scope: Scope) -> str | None:
     if not isinstance(node, ast.ClassDef):
@@ -374,6 +425,14 @@ def test_block_rows_private_not_accessed_outside_block(tree: Tree) -> None:
     block_rows(tree).check()
 
 
+def test_only_a_buffer_reaches_its_cells(tree: Tree) -> None:
+    buffer_cells(tree).check()
+
+
+def test_cells_go_into_a_buffer_one_way(tree: Tree) -> None:
+    one_write(tree).check()
+
+
 def test_dataclasses_frozen_unless_allowlisted(tree: Tree) -> None:
     frozen_dataclasses(tree).check()
 
@@ -405,6 +464,8 @@ _RULES: tuple[Callable[[Tree], Report], ...] = (
     runtime_deps,
     private_symbols,
     block_rows,
+    buffer_cells,
+    one_write,
     frozen_dataclasses,
     raise_sites,
     len_guardrail,
@@ -462,6 +523,18 @@ _PLANTS: tuple[tuple[Callable[[Tree], Report], str, str, str], ...] = (
         "painted/views/lens/shape.py",
         "def peek(block):\n    return block._rows",
         "painted.views.lens.shape::peek[._rows]",
+    ),
+    (
+        buffer_cells,
+        "painted/tui/region.py",
+        "def poke(buffer, cell):\n    buffer._cells[0] = cell",
+        "painted.tui.region::poke[._cells]",
+    ),
+    (
+        one_write,
+        "painted/core/buffer.py",
+        "def poke(buffer, cell):\n    buffer._cells[0] = cell",
+        "painted.core.buffer::poke[cells[...] =]",
     ),
     (
         frozen_dataclasses,

@@ -31,14 +31,10 @@ def chars (runs : List Run) : List (Ch Style) :=
 
 /-! ## Rulings -/
 
-def own (s _ : Style) : Style := s
-def besides (_ s : Style) : Style := s
-
-def rulings : List (Rulings Style) :=
+def rulings : List Rulings :=
   let bools := [false, true]
-  bools.flatMap fun keepMarks => [own, besides].flatMap fun leftover =>
-    bools.flatMap fun markerAtEdge => bools.map fun markerWins =>
-      { keepMarks, leftover, markerAtEdge, markerWins }
+  bools.flatMap fun keepMarks => bools.flatMap fun markerAtEdge => bools.map fun markerWins =>
+    { keepMarks, markerAtEdge, markerWins }
 
 /-! ## To JSON -/
 
@@ -63,21 +59,21 @@ def placeJ (y x : Nat) : J := .arr [.num y, .num x]
 abbrev Made := Except String J
 
 /-- A case whose answer no open question changes. -/
-def settled (kind name : String) (law : Lean.Name) (input : List (String × J)) (answer : Rulings Style → J) :
+def settled (kind name : String) (law : Lean.Name) (input : List (String × J)) (answer : Rulings → J) :
     Made :=
   match (rulings.map answer).map J.compact |>.eraseDups with
   | [_] => .ok (.obj ([("name", .str name), ("kind", .str kind), ("law", .str (law.replacePrefix `Floor .anonymous).toString)] ++ input ++
-      [("expect", answer (rulings.headD ⟨false, own, false, false⟩))]))
+      [("expect", answer (rulings.headD ⟨false, false, false⟩))]))
   | _ => .error s!"{name}: the answer turns on an open question"
 
 structure Question where
   name : String
   /-- The two answers, each with what it sets. -/
-  answers : List (String × (Rulings Style → Rulings Style))
+  answers : List (String × (Rulings → Rulings))
 
 /-- A case whose answer turns on one open question, and on no other. -/
 def unsettled (q : Question) (kind name : String) (input : List (String × J))
-    (answer : Rulings Style → J) : Made := do
+    (answer : Rulings → J) : Made := do
   let answers ← q.answers.mapM fun (label, set) =>
     match rulings.map (fun r => answer (set r)) with
     | first :: rest =>
@@ -92,7 +88,7 @@ def unsettled (q : Question) (kind name : String) (input : List (String × J))
 
 /-! ## Text -/
 
-abbrev Maker := String → List (String × J) → (Rulings Style → J) → Made
+abbrev Maker := String → List (String × J) → (Rulings → J) → Made
 
 /-- A line's runs as they are shown: one that is plain takes the line's own style. -/
 def worn (line : Style) (runs : List Run) : List Run :=
@@ -100,7 +96,7 @@ def worn (line : Style) (runs : List Run) : List Run :=
 
 def textCase (make : Maker) (name : String) (runs : List Run) (width : Option Nat)
     (line : Style := "plain") : Made :=
-  let placed (r : Rulings Style) := place r.keepMarks (chars (worn line runs))
+  let placed (r : Rulings) := place r.keepMarks (chars (worn line runs))
   make name
     [("text", runsJ runs), ("width", width.elim .null (.num ·)), ("line", .str line)]
     fun r => rowJ (width.elim (cells (placed r)) (fit · line (placed r)))
@@ -148,7 +144,7 @@ def textCases : List Made := [
 
 def ellipsisCase (make : Maker) (name : String) (s marker : String) (width : Nat)
     (style line : Style := "plain") : Made :=
-  let shown (r : Rulings Style) (runs : List Run) := place r.keepMarks (chars (worn line runs))
+  let shown (r : Rulings) (runs : List Run) := place r.keepMarks (chars (worn line runs))
   make name
     [("text", runsJ [(s, style)]), ("width", .num width), ("marker", runJ (marker, "plain")),
       ("line", .str line)]
@@ -234,7 +230,7 @@ def paintCase (make : Maker) (name : String) (before : List (List Run)) (block :
     ([("before", bufferJ old), ("block", .arr (block.map runsJ)), ("line", .str line),
       ("at", .arr [.num y, .num x])] ++ (region.map fun a =>
         ("region", J.arr [.num a.y, .num a.x, .num a.height, .num a.width])).toList)
-    fun r => bufferJ (paint r old area
+    fun r => bufferJ (paint old area
       (block.map fun runs => cells (place r.keepMarks (chars (worn line runs))))
       (area.x + x) (area.y + y))
 
@@ -273,6 +269,16 @@ def paintCases : List Made := [
   painted "a wide character cut by the left edge" ``paintRow_under [plain "...."] [plain "日"] 0 (-1),
   painted "a cut half keeps the style it was painted in" ``paintRow_under [plain "...."]
     [[("日", "reverse")]] 0 3,
+  painted "the left half of a wide character is left, a blank in its own style" ``paintRow_beside
+    [[("日", "reverse"), ("..", "plain")]] [plain "x"] 0 1,
+  painted "the right half of a wide character is left, a blank in its own style" ``paintRow_beside
+    [[("日", "reverse"), ("..", "plain")]] [plain "x"] 0 0,
+  painted "a linked wide character cut by the right edge" ``paintRow_under [plain "...."]
+    [[("日", "link")]] 0 3,
+  painted "a linked wide character cut by the left edge" ``paintRow_under [plain "...."]
+    [[("日", "link")]] 0 (-1),
+  painted "half of a linked wide character is left" ``paintRow_beside
+    [[("日", "link"), ("..", "plain")]] [plain "x"] 0 1,
   painted "a wide row cut at both edges" ``paintRow_under [plain "...."] [plain "日本語"] 0 (-1),
   painted "a tab covers what was under it" ``control_is_space [plain "....."] [plain "a\tb"] 0 0,
   painted "a tab between two styles" ``control_is_space [plain "......"]
@@ -308,6 +314,8 @@ def regionCases : List Made := [
     [[("日本", "reverse")]] 0 0,
   through "a region: a wide character cut by its left edge" ``paintRow_under three ⟨1, 1, 1, 3⟩
     [[("日本", "reverse")]] 0 (-1),
+  through "a region: a linked wide character cut by both its edges" ``paintRow_under three ⟨1, 1, 1, 2⟩
+    [[("日本", "link")]] 0 (-1),
   through "a region: it starts inside a wide character" ``paintRow_outside [plain "日本"] ⟨0, 1, 1, 1⟩
     [plain "x"] 0 0,
   through "a region: it ends inside a wide character, and cuts another there" ``paint_whole
@@ -403,10 +411,6 @@ def marks : Question := ⟨"marks", [
   ("dropped", fun r => { r with keepMarks := false }),
   ("kept", fun r => { r with keepMarks := true })]⟩
 
-def leftover : Question := ⟨"leftover", [
-  ("its own style", fun r => { r with leftover := own }),
-  ("the style beside it", fun r => { r with leftover := besides })]⟩
-
 def spare : Question := ⟨"spare column", [
   ("after the marker", fun r => { r with markerAtEdge := false }),
   ("before the marker", fun r => { r with markerAtEdge := true })]⟩
@@ -420,10 +424,6 @@ def questionCases : List Made := [
   textCase (unsettled marks "text") "a mark on the last character that fits" (plain "x\u0301a") (some 1),
   textCase (unsettled marks "text") "a mark on a wide character" (plain "日\u0301a") (some 4),
   textCase (unsettled marks "text") "a zero width space" (plain "a\u200bb") (some 3),
-  paintCase (unsettled leftover "paint") "left half of a styled wide character is left over"
-    [[("日", "reverse"), ("..", "plain")]] [plain "x"] 0 1,
-  paintCase (unsettled leftover "paint") "right half of a styled wide character is left over"
-    [[("日", "reverse"), ("..", "plain")]] [plain "x"] 0 0,
   ellipsisCase (unsettled spare "ellipsis") "a wide character leaves a spare column" "日本語" "…" 4,
   ellipsisCase (unsettled noRoom "ellipsis") "one column, and a marker one column wide" "abc" "…" 1,
   ellipsisCase (unsettled noRoom "ellipsis") "two columns, and a marker three columns wide" "abcd" "..." 2]

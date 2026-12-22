@@ -33,104 +33,6 @@ from tests.vt import Look, Row, Shown, Terminal
 
 VECTORS = Path(__file__).resolve().parents[2] / "vectors"
 
-# What today's code gets wrong: why, in which case, and which ways of doing it. Only
-# ever remove from this. A run that starts to pass fails until it is taken off.
-EXPECTED_FAILURES: dict[str, dict[str, list[str]]] = {
-    "writes nothing to the other half of a wide character, and counts on the terminal to blank it": {
-        "diff: a wide character moves left by one": ["Buffer.diff and Writer"],
-        "diff: a wide character over halves of two others": ["Buffer.diff and Writer"],
-        "diff: a wide character is cleared": ["Buffer.diff and Writer"],
-        "diff: a letter and a blank where a wide character was": ["Buffer.diff and Writer"],
-        "diff: a letter and a blank in the wide character's style": ["Buffer.diff and Writer"],
-        "diff: a panel opens over wide text": ["Buffer.diff and Writer"],
-        "paint: over the left half of a wide character": ["Block.paint, then the diff"],
-        "questions: right half of a styled wide character is left over": [
-            "Block.paint, then the diff"
-        ],
-        "regions: a region: it ends inside a wide character, and cuts another there": [
-            "Block.paint, then the diff"
-        ],
-    },
-    "leaves the left half of a wide character standing when its right half is painted over": {
-        "paint: over the right half of a wide character": [
-            "Block.paint",
-            "Block.paint on a view",
-            "Line.paint",
-            "Block.paint, then the diff",
-            "Block.paint, in a first frame",
-            "Buffer.put_text",
-            "Buffer.put",
-            "Buffer.fill",
-        ],
-        "paint: a wide character over halves of two others": [
-            "Block.paint",
-            "Block.paint on a view",
-            "Line.paint",
-            "Block.paint, then the diff",
-            "Block.paint, in a first frame",
-            "Buffer.put_text",
-        ],
-        "paint: a blank over the right half of a wide character": [
-            "Block.paint",
-            "Block.paint on a view",
-            "Line.paint",
-            "Block.paint, then the diff",
-            "Block.paint, in a first frame",
-            "Buffer.put_text",
-            "Buffer.put",
-            "Buffer.fill",
-        ],
-        "paint: a panel over wide text loses neither border": [
-            "Block.paint",
-            "Block.paint on a view",
-            "Line.paint",
-            "Block.paint, then the diff",
-            "Block.paint, in a first frame",
-            "Buffer.put_text",
-        ],
-        "paint: a panel of several rows over wide text": [
-            "Block.paint",
-            "Block.paint on a view",
-            "Line.paint",
-            "Block.paint, then the diff",
-            "Block.paint, in a first frame",
-            "Buffer.put_text",
-        ],
-        "questions: left half of a styled wide character is left over": [
-            "Block.paint",
-            "Block.paint on a view",
-            "Line.paint",
-            "Block.paint, then the diff",
-            "Block.paint, in a first frame",
-            "Buffer.put_text",
-            "Buffer.put",
-            "Buffer.fill",
-        ],
-        "regions: a region: it starts inside a wide character": [
-            "Block.paint on a view",
-            "Line.paint",
-            "Block.paint, then the diff",
-            "Block.paint, in a first frame",
-            "BufferView.put_text",
-            "BufferView.put",
-            "BufferView.fill",
-        ],
-    },
-    "puts down the left half of a wide character without the right": {
-        "paint: a wide character over halves of two others": ["Buffer.put"],
-        "paint: a wide character cut by the right edge": ["Buffer.put"],
-        "paint: a cut half keeps the style it was painted in": ["Buffer.put"],
-        "regions: a region: it ends inside a wide character, and cuts another there": [
-            "BufferView.put"
-        ],
-    },
-    "skips a control character, so what was under it shows through": {
-        "paint: a tab covers what was under it": ["Line.paint", "Buffer.put_text"],
-        "paint: a tab between two styles": ["Line.paint"],
-        "paint: a carriage return covers what was under it": ["Line.paint", "Buffer.put_text"],
-    },
-}
-
 LINK, URI = "doc:a", "https://x/a"
 STYLES = {
     "plain": Style(),
@@ -167,15 +69,7 @@ def line_of(runs: list[dict[str, Any]], style: str = "plain") -> Line:
 
 
 def cells(row: list[tuple[Cell, str | None]]) -> list[list[str]]:
-    """A row as vectors write it. painted stores a right half as a space in the
-    same style, so that is what one looks like; a half without it reads as alone."""
-    out: list[list[str]] = []
-    for cell, ref in row:
-        style = STYLE_NAMES[cell.style, ref]
-        after_left = bool(out) and out[-1][0] != "" and display_width(out[-1][0]) == 2
-        is_right = after_left and cell.char == " " and style == out[-1][1]
-        out.append(["" if is_right else cell.char, style])
-    return out
+    return [[cell.char, STYLE_NAMES[cell.style, ref]] for cell, ref in row]
 
 
 def rows_of(block: Block) -> list[list[list[str]]]:
@@ -197,8 +91,7 @@ def buffer_of(rows: list[list[list[str]]]) -> Buffer:
     for y, row in enumerate(rows):
         spans = [Span(char, STYLES[style], REFS.get(style)) for char, style in row]
         Line(tuple(spans)).to_block(None).paint(buffer, 0, y)
-    if read(buffer) != rows:  # Not an assertion: no expected failure may cover it.
-        raise RuntimeError(f"could not build the buffer {rows}")
+    assert read(buffer) == rows
     return buffer
 
 
@@ -361,14 +254,23 @@ def paint_paths(case: Case) -> Iterator[tuple[str, Check]]:
     yield "Block.paint, in a first frame", first_frame
     if all(len(line.spans) == 1 for line in lines):
         yield f"{on}.put_text", painted(put_text)
-    # `put` and `fill` place one cell, and say they ignore a place off the buffer.
-    if x >= 0 and len(lines) == 1 and len(lines[0].spans) == 1 and len(lines[0].spans[0].text) == 1:
-        char, style = lines[0].spans[0].text, lines[0].style.merge(lines[0].spans[0].style)
-        yield f"{on}.put", painted(lambda buffer: target(buffer).put(x, y, char, style))
-        if display_width(char) == 1:
+    # `put` and `fill` are given one character.
+    if len(lines) == 1 and len(lines[0].spans) == 1 and len(lines[0].spans[0].text) == 1:
+        (span,) = lines[0].spans
+        char, style, ref = span.text, lines[0].style.merge(span.style), span.ref
+
+        def put(buffer: Buffer) -> None:
+            if ref is None:
+                target(buffer).put(x, y, char, style)
+            else:
+                target(buffer).put_ref(x, y, char, style, ref)
+
+        yield f"{on}.put", painted(put)
+        if ref is None:
+            width = display_width(char)
             yield (
                 f"{on}.fill",
-                painted(lambda buffer: target(buffer).fill(x, y, 1, 1, char, style)),
+                painted(lambda buffer: target(buffer).fill(x, y, width, 1, char, style)),
             )
 
 
@@ -420,22 +322,8 @@ RUNS = {
     for way, check in KINDS[case["kind"]](case)
 }
 
-FAILING = {
-    f"{case}: {way}": why
-    for why, cases in EXPECTED_FAILURES.items()
-    for case, ways in cases.items()
-    for way in ways
-}
 
-
-def param(name: str) -> object:
-    marks = []
-    if name in FAILING:
-        marks = [pytest.mark.xfail(reason=FAILING[name], raises=AssertionError, strict=True)]
-    return pytest.param(*RUNS[name], id=name, marks=marks)
-
-
-@pytest.mark.parametrize(("case", "check"), [param(name) for name in RUNS])
+@pytest.mark.parametrize(("case", "check"), [pytest.param(*RUNS[name], id=name) for name in RUNS])
 def test_vector(case: Case, check: Check) -> None:
     check(case)
 
@@ -451,7 +339,3 @@ def test_every_vector_is_read() -> None:
     assert not unread
     assert all(FILES.values()), "a vector file holds no cases"
     assert {case["kind"] for case, _ in RUNS.values()} == set(KINDS)
-
-
-def test_expected_failures_name_runs_that_exist() -> None:
-    assert not FAILING.keys() - RUNS.keys()

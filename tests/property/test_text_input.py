@@ -40,7 +40,7 @@ def read(block: Block) -> tuple[str, str, str]:
         at = 1 if cell.style == CURSOR else 2 if parts[1] else 0
         parts[at] += cell.char
         if display_width(cell.char) == 2:
-            assert next(cells) == replace(cell, char=" ")
+            assert next(cells) == replace(cell, char="")
     return parts[0], parts[1], parts[2]
 
 

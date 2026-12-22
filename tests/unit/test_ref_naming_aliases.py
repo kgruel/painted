@@ -81,6 +81,18 @@ def test_both_names_at_once_are_refused(both) -> None:
         both()
 
 
+def test_a_right_half_pickled_as_a_space_loads_as_one() -> None:
+    wide = Block.text("日 a", S, ref="r")
+    buffer = Buffer(4, 1)
+    wide.paint(buffer)
+    for value, held in ((wide, "_rows"), (buffer, "_cells")):
+        _, slots = value.__reduce_ex__(2)[2]
+        row = [Cell("日", S), Cell(" ", S), Cell(" ", S), Cell("a", S)]
+        old = object.__new__(type(value))
+        old.__setstate__((None, {**slots, held: (tuple(row),) if held == "_rows" else row}))
+        assert getattr(old, held) == getattr(value, held)
+
+
 def test_pickles_load_with_the_old_names_and_the_new() -> None:
     buffer = Buffer(2, 1)
     buffer.put_ref(0, 0, "x", S, "r")

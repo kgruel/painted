@@ -66,7 +66,9 @@ Per delivery:
 every Block operation that moves cells — construction, join, pad, border,
 truncate, vslice, paint. Overwriting a cell without a ref clears the ref
 (`Buffer.put`/`put_text` null the slot): an annotation is only as fresh as
-the last paint.
+the last paint. When half of a wide character is cut off, or written over, the
+blank left in its place keeps its ref as it keeps its style. Padding that no
+character stood in has only a ref given to the whole block.
 
 ## 3. The naming pass — `id` becomes `ref`
 
@@ -243,7 +245,7 @@ can't skip a row whose only change is denotation.
 
 ## 6. HTML delivery — anchors
 
-`render_html` starts passing the ref grid into `iter_row_spans` and gains
+`render_html` reads the ref grid beside the cells and gains
 an anchor state machine alongside the existing `last_css`/`span_open`
 one. Rules:
 
@@ -277,13 +279,11 @@ concretely — three seams are shaped now so the mark channel
 
 1. **The movement contract is annotation-generic.** The complete set of
    sites that co-move "a row of cells" and "a row of annotations" is
-   enumerated (construction/freeze, the six compose ops, `Block.paint`
-   fast + span paths, `Buffer.put*`/`scroll_region_in_place`/`clone`, the
-   three `_row_ops` iterators). These helpers are already parameterized
-   over an annotation row (`iter_row_spans(row, ids)`) rather than
-   hardcoded to refs — that parameterization *is* the general channel's
-   mechanics, and this release keeps it that way. A future channel reuses
-   the same helpers; it does not add parallel branch logic per op.
+   enumerated (construction/freeze, the six compose ops, `Buffer._put_row`,
+   `scroll_region_in_place` and `clone`). A wide character is two cells, and
+   both halves carry the same annotation, so an annotation row is cut and
+   joined with the same slices as its cells. A future channel does the same;
+   it does not add parallel branch logic per op.
 2. **Emission loops follow a tracker-per-channel discipline.** Each
    run-coalescing loop (`write_ops`, `render_row_ansi`, `render_html`)
    holds one `last_<channel>` tracker per channel it reads, transitions

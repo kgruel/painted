@@ -45,9 +45,10 @@ invariant bites *where*, so you know what to read before you touch it.
 | **`Block()` vs `Block._create`** | `block.py` | `Block()` validates row widths + freezes rows. `Block._create` is the fast path that does **neither** — rows must already be frozen tuples of *exactly* `width`. Use it only when you built the rows and know they're correct; a wrong width is silent corruption, not an error. |
 | **The ref lane** | `block.py`, `span.py`, `buffer.py`, `compose.py` | Denotation (`ref`) rides a *parallel grid*: `_refs` is `None` in the common case (zero allocation) or a full same-dimensions grid. Every cell-building path must produce a parallel ref lane **or** `None` — never a ragged one. Refs survive wrap, compose, and paint (a reflowed link keeps its ref on every fragment). See `docs/REFS_DESIGN.md`. |
 | **One wrap engine** | `block.py` (`--- Styled wrap engine ---`) | Wrapping *and materialization* operate on a *styled-run stream* (`_StyledRuns` — one `(text, Style, ref)` run per uniformly styled stretch, the `Span` shape); `_cells_from_text` is the per-run core, batching through the cached cell maps. A single-style `str` is the degenerate one-run case — there is no parallel str/styled logic to keep in sync; don't add one. (`Block.text`'s single-line-ASCII `Wrap.NONE` branch inlines `_ascii_row_tuple` — the degenerate case kept branch-local for the hottest constructor, not a second engine.) |
-| **Cell/style caches** | `block.py`, `cell.py`, `_row_ops.py`, `compose.py` | `_style_cell_maps`, `_merge_cache`, `_space_cells`, `_border_cell_cache`, `_row_ops.blank_cell` cache Cells keyed by frozen `Style`. They're why `Style` must stay hashable/frozen. Reuse the cache accessors rather than constructing `Cell(" ", style)` inline on hot paths. |
+| **Cell/style caches** | `_row_ops.py`, `cell.py` | `cell_of` and `blank_cell` keep one Cell for each character in a Style, and `_merge_cache` one merged Style for each pair. They're why `Style` must stay hashable/frozen. On hot paths use them, not `Cell(" ", style)`. |
 | **Control-char scrubbing** | `cell.py` (`scrub_control`) | C0/C1 controls are neutralized to spaces at `Cell.__post_init__` — a single source of truth (the LINE prompt writer mirrors it for its string path). A raw ESC/TAB in a display cell corrupts the grid and breaks the width contract. Never assemble display text that bypasses `Cell`. |
 | **Width is display columns** | `_text_width.py` (wcwidth) | A block's width is its *display* width, never `len()`: wide chars count 2, combining marks 0 (a mark is composed into its base, or dropped if no composed character exists). A passed `width` is exact (clip/pad, or reflow with `Wrap`). See the width-contract fragment in `docs/PRIMITIVES.md`. |
+| **Whole characters** | `_row_ops.py`, `buffer.py` (`_put_row`) | A wide character is two cells: its own, then `Cell("", style)` with the same ref. No row holds one half alone. Build rows with `cells_from_text` and cut them with `cut_row` or `row_prefix`, never with a bare slice that could split one; put them in a buffer only through `_put_row`, which blanks the half that something else is written over. Proved in `model/Laws/Paint.lean`. |
 
 ---
 
@@ -77,7 +78,7 @@ structural pieces a contributor meets inside `core/`:
 
 | Module | Role |
 |--------|------|
-| `_row_ops.py` | Row traversal over wide-char encoding (`blank_cell`, span iteration) — shared by `block.py`/`writer.py` |
+| `_row_ops.py` | Rows of cells: built from text (`cells_from_text`, `tiled`), cut (`cut_row`, `row_prefix`), checked (`check_row`), read (`row_text`) |
 | `_text_width.py` | `display_width`, `char_width`, `truncate*` — the wcwidth boundary |
 | `_color.py` | RGB→256/16 down-conversion helpers for the Writer |
 | `doc.py` | The doc-IR node vocabulary + `doc_lens`; a *document* compositor, peer of `compose.py` (read its module docstring — the `eff` tier cascade is subtle) |

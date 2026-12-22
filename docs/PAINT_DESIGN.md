@@ -200,15 +200,11 @@ operational receipt.
   single-line text or use a multiline layout. Validation precedes disclosure;
   low zoom and clipping must not hide invalid input. No flattening occurs.
   After LF/CR refusal, other C0/C1 controls (U+0000–U+001F and
-  U+007F–U+009F, including DEL) become one space each via `core.cell.scrub_control`.
-  This matches Cell/transcription rather than deleting separators or introducing
-  a second control policy. It applies to formatted cells, derived headers and
-  every span of explicit headers; other Unicode characters are untouched by
-  this boundary. Explicit Columns/Lines/Spans are cloned without changing their
-  styles, refs or settings, or mutating caller values. This is input preservation
-  at the `table()` boundary, not a change to that component's rendering: it
-  currently replaces header Line base style and does not carry buffer refs into
-  its output Block. Suppressed fields are never formatted or scrubbed.
+  U+007F–U+009F, including DEL) become one space each, as they do wherever text
+  becomes cells, so the lens has no control policy of its own. Explicit Columns
+  reach `table()` as the caller made them; it draws headers in its own base
+  style and does not carry their refs into its output Block. Suppressed fields
+  are never formatted.
 - Zoom `<=0` is the count summary; positive zoom shows all declared columns
   unless there are none. Explicit `columns=` overrides are positional: their
   count must equal the derived count even at low zoom or for empty sequences;

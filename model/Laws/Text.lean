@@ -101,7 +101,7 @@ theorem fit_whole (n : Nat) (pad : σ) (gs : List (Placed σ)) : Whole ((fit n p
   rw [e]; exact whole_append (cells_whole _) (whole_blanks _ _)
 
 /-- Text that fits is never marked as cut. -/
-theorem ellipsize_fits (r : Rulings σ) (n : Nat) (pad : σ) (marker gs : List (Placed σ))
+theorem ellipsize_fits (r : Rulings) (n : Nat) (pad : σ) (marker gs : List (Placed σ))
     (h : (cells gs).length ≤ n) :
     ellipsize r n pad marker gs =
       cells gs ++ List.replicate (n - (cells gs).length) (blank pad) := by
@@ -119,7 +119,7 @@ theorem ellipsize_fits (r : Rulings σ) (n : Nat) (pad : σ) (marker gs : List (
 
 /-- Text that is cut keeps the longest start that leaves room for the whole
 marker, and the spare columns are blank. -/
-theorem ellipsize_cuts (r : Rulings σ) (n : Nat) (pad : σ) (marker gs : List (Placed σ))
+theorem ellipsize_cuts (r : Rulings) (n : Nat) (pad : σ) (marker gs : List (Placed σ))
     (cut : n < (cells gs).length) (room : (cells marker).length < n) :
     ∃ kept, Longest (n - (cells marker).length) kept gs ∧
       let spare := List.replicate (n - (cells kept).length - (cells marker).length) (blank pad)
@@ -135,14 +135,14 @@ theorem ellipsize_cuts (r : Rulings σ) (n : Nat) (pad : σ) (marker gs : List (
   rw [e1, e2]
 
 /-- A row with no room beside the marker shows the marker or the text, clipped. -/
-theorem ellipsize_no_room (r : Rulings σ) (n : Nat) (pad : σ) (marker gs : List (Placed σ))
+theorem ellipsize_no_room (r : Rulings) (n : Nat) (pad : σ) (marker gs : List (Placed σ))
     (cut : n < (cells gs).length) (room : n ≤ (cells marker).length) :
     ellipsize r n pad marker gs = fit n pad (if r.markerWins then marker else gs) := by
   have h1 : ¬ (cells gs).length ≤ n := by omega
   simp [ellipsize, h1, room]
 
 /-- Text cut with an ellipsis to `n` columns fills exactly `n`. -/
-theorem ellipsize_width (r : Rulings σ) (n : Nat) (pad : σ) (marker gs : List (Placed σ)) :
+theorem ellipsize_width (r : Rulings) (n : Nat) (pad : σ) (marker gs : List (Placed σ)) :
     (ellipsize r n pad marker gs).length = n := by
   by_cases fits : (cells gs).length ≤ n
   · rw [ellipsize_fits _ _ _ _ _ fits]; simp; omega
@@ -152,7 +152,7 @@ theorem ellipsize_width (r : Rulings σ) (n : Nat) (pad : σ) (marker gs : List 
   · rw [ellipsize_no_room _ _ _ _ _ (by omega) (by omega), fit_width]
 
 /-- Cutting with an ellipsis leaves no half of a wide character alone. -/
-theorem ellipsize_whole (r : Rulings σ) (n : Nat) (pad : σ) (marker gs : List (Placed σ)) :
+theorem ellipsize_whole (r : Rulings) (n : Nat) (pad : σ) (marker gs : List (Placed σ)) :
     Whole ((ellipsize r n pad marker gs)[·]?) := by
   by_cases fits : (cells gs).length ≤ n
   · rw [ellipsize_fits _ _ _ _ _ fits]; exact whole_append (cells_whole _) (whole_blanks _ _)

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -18,7 +21,7 @@ from painted import (
     use_icons,
     vslice,
 )
-from painted.core import DOUBLE, ROUNDED, display_width, fit_to_width, rule
+from painted.core import DOUBLE, ROUNDED, ContractError, display_width, fit_to_width, rule
 from painted.icon_set import ASCII_ICONS, IconSet
 from painted.palette import current_palette
 
@@ -116,6 +119,12 @@ def test_a_border_is_one_cell_all_round(block: Block, chars, style: Style, ref: 
     ]
     mark = (style, ref or block.ref)
     assert cells == [[ch and (ch, *mark) for ch in row] for row in frame]
+
+
+@pytest.mark.parametrize("field", ["top_left", "bottom_right", "horizontal", "vertical"])
+def test_a_border_two_columns_wide_is_refused(field: str) -> None:
+    with pytest.raises(ContractError, match="one column wide"):
+        border(Block.empty(2, 1), replace(ROUNDED, **{field: "世"}))
 
 
 @given(

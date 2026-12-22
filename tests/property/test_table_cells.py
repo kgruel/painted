@@ -26,12 +26,12 @@ columns = st.builds(
 
 
 def check_cell(shown: str, whole: str, column: Column, mark: str) -> None:
-    assert display_width(shown.replace("漢 ", "漢")) == column.width
-    kept = shown.replace("漢 ", "漢").strip()
+    assert display_width(shown) == column.width
+    kept = shown.strip()
     if display_width(whole) <= column.width:
         assert kept == whole
         left = len(shown) - len(shown.lstrip())
-        right = len(shown.replace("漢 ", "漢")) - len(shown.replace("漢 ", "漢").rstrip())
+        right = len(shown) - len(shown.rstrip())
         assert (
             whole == ""
             or {
@@ -126,5 +126,5 @@ def test_a_separator_may_be_two_columns_wide() -> None:
     row = [[Line.plain("a1"), Line.plain("b1")]]
     block = table(TableState(), shape, row, 1, borders=wide)
     assert block.width == 8
-    assert row_text(block, 2) == "a1 ｜ b1 "
+    assert row_text(block, 2) == "a1 ｜b1 "
     assert row_text(table(TableState(), shape, row, 1, borders=HEAVY), 1) == "━━━╋━━━"

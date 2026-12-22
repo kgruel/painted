@@ -236,6 +236,56 @@
     "expect": [[[".", "plain"], [".", "plain"], [".", "plain"], [" ", "reverse"]]]
   },
   {
+    "name": "the left half of a wide character is left, a blank in its own style",
+    "kind": "paint",
+    "law": "paintRow_beside",
+    "before": [[["日", "reverse"], ["", "reverse"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "x", "widths": [1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [[[" ", "reverse"], ["x", "plain"], [".", "plain"], [".", "plain"]]]
+  },
+  {
+    "name": "the right half of a wide character is left, a blank in its own style",
+    "kind": "paint",
+    "law": "paintRow_beside",
+    "before": [[["日", "reverse"], ["", "reverse"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "x", "widths": [1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 0],
+    "expect": [[["x", "plain"], [" ", "reverse"], [".", "plain"], [".", "plain"]]]
+  },
+  {
+    "name": "a linked wide character cut by the right edge",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "日", "widths": [2], "style": "link"}]],
+    "line": "plain",
+    "at": [0, 3],
+    "expect": [[[".", "plain"], [".", "plain"], [".", "plain"], [" ", "link"]]]
+  },
+  {
+    "name": "a linked wide character cut by the left edge",
+    "kind": "paint",
+    "law": "paintRow_under",
+    "before": [[[".", "plain"], [".", "plain"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "日", "widths": [2], "style": "link"}]],
+    "line": "plain",
+    "at": [0, -1],
+    "expect": [[[" ", "link"], [".", "plain"], [".", "plain"], [".", "plain"]]]
+  },
+  {
+    "name": "half of a linked wide character is left",
+    "kind": "paint",
+    "law": "paintRow_beside",
+    "before": [[["日", "link"], ["", "link"], [".", "plain"], [".", "plain"]]],
+    "block": [[{"text": "x", "widths": [1], "style": "plain"}]],
+    "line": "plain",
+    "at": [0, 1],
+    "expect": [[[" ", "link"], ["x", "plain"], [".", "plain"], [".", "plain"]]]
+  },
+  {
     "name": "a wide row cut at both edges",
     "kind": "paint",
     "law": "paintRow_under",
