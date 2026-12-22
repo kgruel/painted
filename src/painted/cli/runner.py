@@ -12,8 +12,8 @@ import shutil
 import sys
 import warnings
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass, field
-from typing import TYPE_CHECKING, Generic, TypeVar, overload
+from dataclasses import asdict, dataclass, field, fields, is_dataclass
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
 
 from contextlib import AbstractContextManager, ExitStack, nullcontext
 
@@ -52,6 +52,12 @@ if TYPE_CHECKING:
 
 T = TypeVar("T")  # State type
 R = TypeVar("R")  # Return type
+
+
+def _json_default(value: Any) -> Any:
+    if is_dataclass(value) and not isinstance(value, type):
+        return {f.name: getattr(value, f.name) for f in fields(value)}
+    return str(value)
 
 
 def _legacy_render_stacklevel() -> int:
@@ -772,16 +778,14 @@ class CliRunner(Generic[T]):
     def _export_json(self, ctx: CliContext) -> int:
         """Export data as JSON — bypasses render pipeline entirely.
 
-        Dataclass state is exported via ``asdict``; anything else is handed
-        to ``json.dumps`` directly. Values JSON can't encode are coerced with
-        ``str()`` (``default=str``) rather than erroring — export is
-        best-effort by contract, so a non-JSON-clean field yields its repr,
-        not a failure.
+        A dataclass is an object at any depth; any other value JSON has no form
+        for is its ``str()``. Data that still cannot be encoded (a tuple as a
+        dict key, a cycle) fails like the fetch that produced it.
         """
         from .prompts import PromptContractError
 
         try:
-            state = self._do_fetch(ctx)
+            text = json.dumps(self._do_fetch(ctx), default=_json_default)
         except PromptContractError:
             # A refusal is not export data — let the single seam route it to
             # stderr with nothing on stdout, so `tool --json | jq` stays clean.
@@ -794,11 +798,7 @@ class CliRunner(Generic[T]):
             message = self._exception_message(exc)
             print(json.dumps({"error": message}), file=sys.stderr)
             return 1
-        try:
-            data = asdict(state)  # type: ignore[arg-type]  # T may be dataclass
-        except TypeError:
-            data = state
-        print(json.dumps(data, default=str))
+        print(text)
         return 0
 
     def _host_scope(self, ctx: CliContext) -> ExitStack:

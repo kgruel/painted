@@ -76,6 +76,9 @@ breaking changes.
   stopped at 50 items with no way past; tuples, sets and dataclasses did not open; and
   after `replace(state, data=...)` it kept showing the old data. Two states with equal
   inputs now compare equal.
+- **`--json` writes dataclasses as objects wherever they sit.** A list of rows came out
+  as a list of repr strings, exit 0. Data JSON cannot encode, such as a tuple used as a
+  dict key, now gives the `{"error": …}` object on stderr and exit 1, not a traceback.
 
 ## [0.15.0] — 2026-09-28
 
