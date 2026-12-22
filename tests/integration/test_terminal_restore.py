@@ -158,6 +158,22 @@ while True:
         assert _given_back(job.left_now()), job.left_now()
 
 
+def test_a_frame_that_ctrl_c_cut_short_is_ended() -> None:
+    """The terminal drops what it hasn't shown yet, here the end of a frame."""
+    source = """
+from painted import InPlaceRenderer
+
+with InPlaceRenderer():
+    print("\\x1b[?2026h\\x1b[31mCUT", flush=True)
+    raise KeyboardInterrupt
+"""
+    with Job(source) as job:
+        end = job.notice()
+        output = job.output
+    assert _given_back(end), end
+    assert "\x1b[0m" in output[output.index("CUT") :]
+
+
 def test_failing_teardown_does_not_skip_the_restore() -> None:
     source = f"""{_SURFACE}
 async def broken():

@@ -71,6 +71,8 @@ class Hold:
             return
         self._leaving = True
         if self._made:
+            with contextlib.suppress(Exception):
+                _end_cut_frame(self._writer)
             self._undo(self._writer)
             self._made = False
         _held.remove(self)
@@ -94,6 +96,12 @@ class Hold:
                 self._resumed(writer)
 
 
+def _end_cut_frame(writer: Writer | None) -> None:
+    """Ctrl-C makes the terminal drop what it hasn't shown yet, so a frame may never end."""
+    if writer is not None and os.isatty(writer.stream.fileno()):
+        writer.stream.write("\x1b[?2026l" + writer.reset_style())
+
+
 @contextlib.contextmanager
 def _direct(writer: Writer | None) -> Iterator[Writer | None]:
     """The same terminal through a buffer of its own.
@@ -112,7 +120,8 @@ def _direct(writer: Writer | None) -> Iterator[Writer | None]:
     encoding, errors = writer.stream.encoding, writer.stream.errors
     with open(fd, "w", encoding=encoding, errors=errors, closefd=False) as stream:
         direct = Writer(stream)
-        stream.write("\x1b[?2026l" + direct.close_hyperlink() + direct.reset_style())
+        stream.write(direct.close_hyperlink())
+        _end_cut_frame(direct)
         yield direct
 
 

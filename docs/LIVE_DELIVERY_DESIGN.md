@@ -285,6 +285,8 @@ implementation, and `Surface`, `InPlaceRenderer` and `KeyboardInput` all use it.
 
 - **The way back is noted before the change is made**, so no stop falls between them. What
   an interrupted restore leaves is given back as the interpreter exits.
+- **A frame that was cut short is ended first**: synchronized output off, style reset. On
+  Ctrl-C the terminal itself drops output it hasn't shown yet.
 - **SIGTERM, SIGHUP and SIGQUIT restore, then kill.** The process still dies by the
   signal, at once: no `finally` runs, as before. painted handles a signal only while it
   holds the terminal and only if the disposition is the default. A handler the app
