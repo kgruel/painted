@@ -110,7 +110,7 @@ new = '''
 id = "W9"
 promise = "exact width"
 what = "record_line_composed reserves no marker columns"
-caught_by = ["tests/unit/test_record.py::TestRecordLineComposed::test_attention_marker_reserves_its_own_columns"]
+caught_by = ["tests/property/test_records.py::test_a_gutter_and_a_marker_stand_beside_the_record"]
 [[fault.edits]]
 file = "views/record.py"
 old = '''
@@ -800,7 +800,7 @@ new = '''
 id = "O12"
 promise = "omission evidence"
 what = "record MINIMAL summary clipped silently"
-caught_by = ["tests/unit/test_record.py::TestRecordLineMinimalMark::test_marks_the_cut"]
+caught_by = ["tests/property/test_records.py::test_a_record_is_as_wide_as_asked_and_marks_each_cut"]
 [[fault.edits]]
 file = "views/record.py"
 old = '''
@@ -814,7 +814,7 @@ new = '''
 id = "O13"
 promise = "omission evidence"
 what = "record rows with no room for content vanish instead of leaving a marker"
-caught_by = ["tests/unit/test_record.py::TestFitIndentedRow::test_content_width_zero_degrades_to_bare_marker"]
+caught_by = ["tests/property/test_records.py::test_a_record_with_no_room_beside_its_indent_leaves_one_mark"]
 [[fault.edits]]
 file = "views/record.py"
 old = '''
@@ -1854,7 +1854,7 @@ new = '''
 id = "X9"
 promise = "private-helper behaviour"
 what = "indented record row keeps its content one column short"
-caught_by = ["tests/unit/test_record.py::TestFitIndentedRow::test_normal_path_pads_the_render_at_content_width"]
+caught_by = ["tests/property/test_records.py::test_a_timeline_is_each_record_once_under_its_day"]
 [[fault.edits]]
 file = "views/record.py"
 old = '''
@@ -2771,6 +2771,30 @@ new = '''
     truncated = len(lst) - max_items - 1 if len(lst) > max_items else 0'''
 
 [[fault]]
+id = "V11"
+promise = "omission evidence"
+what = "the counts of a timeline are cut silently"
+caught_by = ["tests/property/test_records.py::test_the_first_zoom_counts_the_records_or_marks_the_cut"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+Block.text(", ".join(parts), Style(), width=width, wrap=Wrap.ELLIPSIS)'''
+new = '''
+Block.text(", ".join(parts), Style(), width=width)'''
+
+[[fault]]
+id = "V12"
+promise = "omission evidence"
+what = "a map shows the oldest record of a group, not the latest"
+caught_by = ["tests/property/test_records.py::test_a_map_counts_each_group_and_shows_its_latest_or_all"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+sub_records[-1]'''
+new = '''
+sub_records[0]'''
+
+[[fault]]
 id = "V13"
 promise = "omission evidence"
 what = "a long series is sampled by position, so a spike is lost"
@@ -2819,6 +2843,32 @@ new = '''
 node[leaf]["[self]"] = count'''
 
 [[fault]]
+id = "V21"
+promise = "values as given"
+what = "a rail keeps its full weight below the first row"
+caught_by = ["tests/property/test_records.py::test_a_rail_is_lighter_below_its_first_row"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+cont_ch = _GUTTER_STEP.get(ch, ch)'''
+new = '''
+cont_ch = ch'''
+
+[[fault]]
+id = "V22"
+promise = "hostile values"
+what = "a value whose __str__ raises stops the render"
+caught_by = ["tests/property/test_hostile_values.py::test_any_value_renders_the_same_twice_at_the_width_asked"]
+[[fault.edits]]
+file = "views/lens/_records.py"
+old = '''
+    except Exception:
+        return "<unrepresentable>"'''
+new = '''
+    except OSError:
+        return "<unrepresentable>"'''
+
+[[fault]]
 id = "V23"
 promise = "hostile values"
 what = "a list that holds itself is followed to the depth limit"
@@ -2829,3 +2879,15 @@ old = '''
         return _muted_marker(_CYCLE_MARKER, width)'''
 new = '''
         pass'''
+
+[[fault]]
+id = "V24"
+promise = "hostile values"
+what = "a huge integer stops a chart"
+caught_by = ["tests/property/test_hostile_values.py::test_any_value_renders_the_same_twice_at_the_width_asked"]
+[[fault.edits]]
+file = "views/lens/chart.py"
+old = '''
+except OverflowError:'''
+new = '''
+except ValueError:'''
