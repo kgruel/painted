@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import sys
+from sys import maxsize
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -87,7 +87,7 @@ class DataExplorerState:
     def nodes(self) -> tuple[DataNode, ...]:
         """Current visible nodes, flattened once and kept across cursor moves."""
         if self._nodes is None:
-            nodes = tuple(flatten(self.data, self.expanded, max_children=sys.maxsize))
+            nodes = tuple(flatten(self.data, self.expanded, max_children=maxsize))
             object.__setattr__(self, "_nodes", nodes)
         nodes = self._nodes
         assert nodes is not None

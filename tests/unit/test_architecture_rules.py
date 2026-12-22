@@ -82,14 +82,17 @@ _MAY_IMPORT = {
     "app": ["core", "library", "tui", "cli"],
 }
 _FACADE = Exempt("lazy facade: resolves names from its own table of painted modules")
+_RENDERER_FACADES = {
+    "painted.core::<module>[import_module]": _FACADE,
+    "painted.views::__getattr__[import_module]": _FACADE,
+    "painted.views.lens::__getattr__[import_module]": _FACADE,
+}
 _COMPUTED_IMPORTS = Allow(
     pin=7,
     entries={
         "painted::<module>[import_module]": _FACADE,
         "painted.cli::<module>[import_module]": _FACADE,
-        "painted.core::<module>[import_module]": _FACADE,
-        "painted.views::__getattr__[import_module]": _FACADE,
-        "painted.views.lens::__getattr__[import_module]": _FACADE,
+        **_RENDERER_FACADES,
         "painted.__main__::_tour_dispatch[spec_from_file_location]": Exempt(
             "loads the demo tour by path"
         ),
@@ -282,6 +285,70 @@ def len_guardrail(tree: Tree) -> Report:
     )
 
 
+# --- Rendering is a function of what it is given ------------------------------------
+_RENDERS = [
+    "painted.core.*",
+    "painted.views.*",
+    "painted._sparkline_core",
+    "painted.cursor",
+    "painted.host",
+    "painted.icon_set",
+    "painted.palette",
+    "painted.publish",
+    "painted.refs",
+    "painted.theme",
+    "painted.viewport",
+    "painted.vocabulary",
+]
+_WRITER = "painted.core.writer"  # the one module of the renderer that meets the terminal
+_PURE = """
+    __future__ collections contextlib contextvars dataclasses enum hashlib html importlib math
+    os.path.basename re sys.maxsize types typing unicodedata urllib.parse warnings wcwidth
+    painted.mouse
+""".split()
+_LOOKS_INTO_PYTHON = Allow(
+    pin=4,
+    entries={
+        "painted.views._traceback -> linecache": Exempt("shows the source of a frame"),
+        "painted.views._traceback -> traceback": Exempt("reads the exception it is given"),
+        "painted.views._profile -> cProfile": Exempt("runs the profile it then draws"),
+        "painted.views._profile -> pstats": Exempt("reads the profile it is given"),
+    },
+)
+
+
+def pure_render(tree: Tree) -> Report:
+    return imports(
+        tree,
+        rule="rendering reaches no environment, clock, file or terminal",
+        within=_RENDERS,
+        exclude=[_WRITER],
+        only=[name.removesuffix(".*") for name in _RENDERS] + _PURE,
+        forbid=[_WRITER],
+        stdlib=False,
+        allow=_LOOKS_INTO_PYTHON,
+        allow_computed=Allow(pin=3, entries=_RENDERER_FACADES),
+        fix="take the value as an argument, and read it in the writer or the host",
+    )
+
+
+def silent_render(tree: Tree) -> Report:
+    return sites(
+        tree,
+        lambda node, _scope: (
+            node.func.id
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in {"print", "input", "open", "breakpoint"}
+            else None
+        ),
+        rule="rendering returns a Block and prints nothing",
+        within=_RENDERS,
+        exclude=[_WRITER],
+        fix="return a Block",
+    )
+
+
 # --- The rules, held against the real tree ------------------------------------------
 #
 # One named test per rule: the design docs cite these names.
@@ -319,6 +386,14 @@ def test_no_len_on_text_in_display_modules(tree: Tree) -> None:
     len_guardrail(tree).check()
 
 
+def test_rendering_reaches_nothing_outside_its_arguments(tree: Tree) -> None:
+    pure_render(tree).check()
+
+
+def test_rendering_prints_nothing(tree: Tree) -> None:
+    silent_render(tree).check()
+
+
 # --- The rules, tested --------------------------------------------------------------
 #
 # Plant violations in one copy of the real source. Each rule must report exactly the keys
@@ -333,6 +408,8 @@ _RULES: tuple[Callable[[Tree], Report], ...] = (
     frozen_dataclasses,
     raise_sites,
     len_guardrail,
+    pure_render,
+    silent_render,
 )
 
 # (rule, file, code appended to it, key the rule must report)
@@ -403,6 +480,33 @@ _PLANTS: tuple[tuple[Callable[[Tree], Report], str, str, str], ...] = (
         "painted/core/compose.py",
         "def width(title):\n    return len(title)",
         "painted.core.compose::width[len(title)]",
+    ),
+    (
+        pure_render,
+        "painted/views/big_text.py",
+        "def now():\n    import time",
+        "painted.views.big_text -> time",
+    ),
+    (
+        pure_render,
+        "painted/core/borders.py",
+        "from os import environ",
+        "painted.core.borders -> os.environ",
+    ),
+    (
+        pure_render,
+        "painted/theme.py",
+        "from .core.writer import Writer",
+        "painted.theme -> painted.core.writer",
+    ),
+    # Two plants above break this rule too.
+    (pure_render, "painted/refs.py", "", "painted.refs -> argparse"),
+    (pure_render, "painted/host.py", "", "painted.host -> painted.tui"),
+    (
+        silent_render,
+        "painted/core/span.py",
+        "def debug(line):\n    print(line)",
+        "painted.core.span::debug[print]",
     ),
 )
 

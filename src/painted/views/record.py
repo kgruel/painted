@@ -18,8 +18,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Mapping
-from datetime import datetime
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from ..core.block import Block, Wrap
 from ..core.cell import Style
@@ -30,6 +29,9 @@ from ..icon_set import current_icons
 from ..palette import CORE_ROLE_NAMES, current_palette
 from ..core._text_width import display_width, truncate_ellipsis
 from ..vocabulary import Thresholds, Vocabulary, vocab_style
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 
 # ---------------------------------------------------------------------------
