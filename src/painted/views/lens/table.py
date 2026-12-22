@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
+from ...core._text_width import truncate_count
 from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import Align, fit_to_width
@@ -167,7 +168,7 @@ def table_lens(
         text = f"{count} row{'s' if count != 1 else ''}"
         if count:
             text += f" x {len(names)} column{'s' if len(names) != 1 else ''}"
-        return Block.text(text, Style(), width=width)
+        return Block.text(truncate_count(text, width), Style(), width=width)
 
     if columns is None:
         derived = []

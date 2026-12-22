@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import replace
 from enum import Enum
 
-from ...core._text_width import clusters, display_width, fits_to, truncate
+from ...core._text_width import clusters, display_width, fits, fits_to, truncate
 from ...core.span import Line
 from ...icon_set import current_icons
 
@@ -38,17 +38,21 @@ class EllipsisSide(Enum):
     START = "start"
 
 
-def ellipsize_line(line: Line, max_width: int, side: EllipsisSide) -> Line:
-    """Cut a line to ``max_width`` columns, with a ``…`` where it was cut, if it is wider.
+def ellipsize_line(
+    line: Line, max_width: int, side: EllipsisSide, marker: str | None = None
+) -> Line:
+    """Cut a line to exactly ``max_width`` columns, with a ``…`` where it was cut, if it is
+    wider.
 
     ``EllipsisSide.END`` keeps the start of the line, and ``START`` its end. The marker is
-    the ambient ``IconSet.ellipsis``, in the style and with the ref of the hidden character
-    beside it. With no room for both, the marker is what shows.
+    the ambient ``IconSet.ellipsis`` unless one is given, in the style and with the ref of
+    the hidden character beside it, and so is the column that a wide character leaves, on
+    the marker's other side. With no room for both, the marker is what shows.
     """
     text = "".join([span.text for span in line.spans])
-    if display_width(text) <= max_width:
+    if fits(text, max_width):
         return line
-    marker = truncate(current_icons().ellipsis, max_width)
+    marker = truncate(current_icons().ellipsis if marker is None else marker, max_width)
     room = max_width - display_width(marker)
     if side is EllipsisSide.END:
         hidden = cut = fits_to(text, room)
@@ -56,12 +60,14 @@ def ellipsize_line(line: Line, max_width: int, side: EllipsisSide) -> Line:
     else:
         hidden, cut = 0, len(text)
         for _, columns, start in reversed(clusters(text)):
-            room -= columns
-            if room < 0:
+            if columns > room:
                 hidden = start
                 break
+            room -= columns
             cut = start
         kept = line._between(cut, len(text))
-    mark = tuple([replace(span, text=marker) for span in line._between(hidden, hidden + 1).spans])
-    spans = (*kept.spans, *mark) if side is EllipsisSide.END else (*mark, *kept.spans)
-    return Line(spans, line.style)
+    spare = " " * (max_width - display_width(marker) - kept.width)
+    mark = marker + spare if side is EllipsisSide.END else spare + marker
+    marked = [replace(span, text=mark) for span in line._between(hidden, hidden + 1).spans if mark]
+    both = (*kept.spans, *marked) if side is EllipsisSide.END else (*marked, *kept.spans)
+    return Line(both, line.style)

@@ -52,7 +52,7 @@ def series_index(key: str, count: int) -> int:
     """
     if count <= 0:
         return 0
-    digest = hashlib.md5(key.encode("utf-8"), usedforsecurity=False).digest()
+    digest = hashlib.md5(key.encode("utf-8", "surrogatepass"), usedforsecurity=False).digest()
     return int.from_bytes(digest[:8], "big") % count
 
 

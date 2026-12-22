@@ -385,4 +385,40 @@ theorem wrapWords_unbroken (n : Nat) (gs : List (Placed σ)) :
       · obtain ⟨r, hr, h⟩ := ih ((fill n n w.2).getLastD []) p hp fits
         exact ⟨r, List.mem_append.2 (.inr hr), h⟩
 
+/-- A word wider than a row starts a row of its own, and is alone on every row it fills. -/
+theorem wrapWords_too_wide (n : Nat) (gs : List (Placed σ)) :
+    ∀ p ∈ words (fitting n gs), n < (cells p.2).length →
+      (fill n n p.2).dropLast ≠ [] ∧ (fill n n p.2).dropLast <:+: wrapWords n gs := by
+  suffices ∀ ws (row : List (Placed σ)), ∀ p ∈ ws, n < (cells p.2).length →
+      (fill n n p.2).dropLast <:+: layWords n row ws by
+    intro p hp wide
+    refine ⟨fun none => ?_, this _ _ p hp wide⟩
+    have hw : ∀ g ∈ p.2, g.cells.length ≤ n := by
+      obtain ⟨⟨tail, _, e⟩, _⟩ := words_spec (fitting n gs)
+      refine fun g hg => fitting_le (gs := gs) g ?_
+      rw [e]
+      simp only [List.mem_append, List.mem_flatMap]
+      exact .inl ⟨p, hp, .inr hg⟩
+    obtain ⟨row, rows, e, first, _, _⟩ := fill_spec n n p.2 hw
+    have flat := fill_flatten n n p.2
+    rw [e] at flat none
+    cases rows with
+    | nil => simp at flat; subst flat; omega
+    | cons => simp at none
+  intro ws
+  induction ws with
+  | nil => simp
+  | cons w more ih =>
+    intro row p hp wide
+    unfold layWords
+    split
+    · rename_i fits
+      rcases List.mem_cons.1 hp with rfl | hp
+      · simp only [cells_append, List.length_append] at fits
+        omega
+      · exact ih _ p hp wide
+    · rcases List.mem_cons.1 hp with rfl | hp
+      · exact ⟨_, _, rfl⟩
+      · exact (ih _ p hp wide).trans (List.suffix_append _ _).isInfix
+
 end Floor

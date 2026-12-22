@@ -221,7 +221,7 @@ def wrapCases : List Made := [
     (plain "ab  cd ef") 5,
   wrapped "word" "words: a word that would fit is not broken" ``wrapWords_unbroken (plain "ab cde") 5,
   wrapped "word" "words: a word that fills the row" ``wrapWords_fits (plain "abc de") 3,
-  wrapped "word" "words: a word too long starts a row and is broken" ``wrapWords_broken
+  wrapped "word" "words: a word too long starts a row and is broken" ``wrapWords_too_wide
     (plain "ab cdefgh ij") 4,
   wrapped "word" "words: wide words" ``wrapWords_fits (plain "日本 語a 日") 5,
   wrapped "word" "words: a wide character too wide for any row is left out" ``wrapWords_broken

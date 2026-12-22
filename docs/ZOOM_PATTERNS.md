@@ -191,12 +191,11 @@ doesn't have space. Options:
 `views/lens/` functions truncate with ellipsis via `core/_text_width.py`:
 
 ```python
-def truncate_ellipsis(text: str, width: int) -> str:
-    if display_width(text) <= width:
+def truncate_ellipsis(text: str, max_width: int, ellipsis: str = "…") -> str:
+    if fits(text, max_width):
         return text
-    if width <= 1:
-        return text[:width]
-    return take_prefix(text, width - 1) + "…"
+    marker = truncate(ellipsis, max_width)
+    return truncate(text, max_width - display_width(marker)) + marker
 ```
 
 **This is the right default.** Truncation preserves user intent (they asked for

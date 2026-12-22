@@ -272,6 +272,11 @@ class Writer:
 
         parts: list[str] = []
         parts.append("\x1b[?2026h")  # synchronized output begin
+        # A character of several code points that a terminal draws too wide would wrap at the
+        # edge, and in the last row scroll the screen. Without wrapping it stays in its place.
+        clip = any([isinstance(op, CellWrite) and len(op.cell.char) > 1 for op in ops])
+        if clip:
+            parts.append("\x1b[?7l")
         if clear_first:
             parts.append("\x1b[2J")  # erase display
 
@@ -352,6 +357,8 @@ class Writer:
         if last_ref is not None:
             parts.append(self.close_hyperlink())
         parts.append(self.reset_style())
+        if clip:
+            parts.append("\x1b[?7h")
         parts.append("\x1b[?2026l")  # synchronized output end
 
         self._stream.write("".join(parts))

@@ -32,7 +32,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from traceback import TracebackException
 
-from ..core._text_width import display_width, truncate_ellipsis
+from ..core._text_width import display_width, truncate_count, truncate_ellipsis
 from ..core.block import Block
 from ..core.cell import Style
 from ..core.compose import fit_to_width, join_horizontal, join_vertical
@@ -405,6 +405,8 @@ def _frames_block(node: _Node, zoom: Zoom, width: int | None, suppress, redact) 
                 j += 1
             n = j - i
             label = f"… {n} frame{'s' if n > 1 else ''} in {sub} …"
+            if inner is not None:
+                label = truncate_count(label, inner)
             rows.append(_rail(_text(label, muted, inner), muted))
             i = j
             continue

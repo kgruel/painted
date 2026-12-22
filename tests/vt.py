@@ -1,7 +1,8 @@
 """The reference terminal: what is on the screen once it has read painted's bytes.
 
 It knows only the escapes painted sends and refuses any other, so it can't show something
-a real terminal wouldn't. These rules are stricter than any one real terminal:
+a real terminal wouldn't. It gives each character the columns wcwidth does; ``PerCodePoint``
+does not. These rules are stricter than any one real terminal:
 
 - Writing over one half of a wide character leaves the other half unknown (``None``).
   Some terminals blank it and some don't.
@@ -21,8 +22,9 @@ from __future__ import annotations
 import io
 import re
 from typing import NamedTuple
+from unicodedata import category
 
-from wcwidth import iter_graphemes, wcswidth
+from wcwidth import iter_graphemes, wcswidth, wcwidth
 
 Color = int | tuple[int, int, int] | None
 
@@ -84,7 +86,7 @@ class Terminal(io.StringIO):
         self.columns, self.rows = columns, rows
         self.grid: list[Row] = [[BLANK] * columns for _ in range(rows)]
         self.scrollback: list[str] = []
-        self.modes = {"25"}  # the cursor is visible
+        self.modes = {"25", "7"}  # the cursor is visible, and a full row wraps
         self.touched: set[tuple[int, int]] = set()
         self.rewritten: set[tuple[int, int]] = set()  # touched when it already had been
         self.scrolls = 0
@@ -145,8 +147,11 @@ class Terminal(io.StringIO):
             elif char == "\n":
                 self._newline()
             else:
-                for cluster in iter_graphemes(char):
-                    self._char(cluster)
+                self._print(char)
+
+    def _print(self, text: str) -> None:
+        for cluster in iter_graphemes(text):
+            self._char(cluster)
 
     def _char(self, char: str) -> None:
         width = wcswidth(char)
@@ -229,3 +234,20 @@ class Terminal(io.StringIO):
             self.put(y, x - full, [None] if full else [BLANK] * (self.columns - x))
         else:
             raise ValueError(f"no such escape: {argument}{final}")
+
+
+class PerCodePoint(Terminal):
+    """A terminal that gives each code point columns of its own, two for half of a flag, as
+    Vim's does. What it shows of a character of several code points is its own affair."""
+
+    def _print(self, text: str) -> None:
+        for ch in text:
+            if category(ch) in ("Mn", "Me"):
+                continue
+            assert self._at is not None
+            y, x = self._at
+            columns = 2 if "\U0001f1e6" <= ch <= "\U0001f1ff" else max(wcwidth(ch), 1)
+            if x + columns > self.columns and "7" not in self.modes:
+                x = self.columns - columns
+            self.put(y, x, [Shown(half, self._look, self._link) for half in [ch, ""][:columns]])
+            self._at = (y, min(x + columns, self.columns))

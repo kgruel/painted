@@ -23,7 +23,8 @@ def test_a_control_character_becomes_a_space_and_nothing_else_changes(
     char: str, style: Style
 ) -> None:
     for ch in LOW + char:
-        expected = " " if unicodedata.category(ch) == "Cc" else ch
+        # Half of a surrogate pair can't be printed.
+        expected = {"Cc": " ", "Cs": "\ufffd"}.get(unicodedata.category(ch), ch)
         if expected == " " or display_width(ch):
             assert (Cell(ch, style).char, Cell(ch, style).style) == (expected, style)
 

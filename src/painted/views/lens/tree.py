@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     from ...core.fidelity import Fidelity
 
 from ...core._row_ops import ellipsized, row_prefix
-from ...core._text_width import display_width, truncate_ellipsis
+from ...core._text_width import display_width, truncate_count, truncate_ellipsis
 from ...core.block import Block
 from ...core.cell import EMPTY_CELL, Cell, Style
 from ...core.compose import join_vertical
@@ -80,8 +80,9 @@ def tree_lens(
     if zoom <= 0:
         # Root label + count only
         count = len(children) if children else 0
-        text = f"{label} [{count}]" if count else label
-        return _tree_truncate(text, width)
+        if count:
+            return Block.text(truncate_count(f"{label} [{count}]", width), Style(), width=width)
+        return _tree_truncate(label, width)
 
     # Build tree rows
     rows: list[Block] = []
@@ -191,7 +192,7 @@ def _tree_render_children_themed(
             else:
                 # Default formatting
                 if grandchildren:
-                    text = f"{text} [{len(grandchildren)}]"
+                    text = truncate_count(f"{text} [{len(grandchildren)}]", content_width)
                 row_text = branch_prefix + truncate_ellipsis(text, content_width)
                 rows.append(Block.text(row_text, Style(), width=width))
         else:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import itertools
 import os
 import re
 from unittest.mock import patch
@@ -18,7 +19,7 @@ from painted.core.writer import ScrollOp, render_block_ansi
 from painted.inplace import InPlaceRenderer
 from painted.refs import RefScheme, use_refs
 from painted.tui import Surface, TestSurface
-from tests.vt import Look, Row, Shown, Terminal
+from tests.vt import Look, PerCodePoint, Row, Shown, Terminal
 
 LOOKS = {
     Style(): Look(),
@@ -41,7 +42,8 @@ Rows = tuple[tuple[Run, ...], ...]
 
 refs = st.sampled_from(REFS)
 CHARS = [*"ab é─漢語", "x\u0315", "हि", "🇺🇸"]
-JOINERS = ["\u0e33", "\uff9e", "🇺", "🇸"]  # a terminal may join them to what is before them
+# A terminal may join these to what is before them, or the last to what is after it.
+JOINERS = ["\u0e33", "\uff9e", "🇺", "🇸", "\u0600"]
 
 
 def rows_of(chars: list[str]) -> st.SearchStrategy[tuple[Run, ...]]:
@@ -64,14 +66,16 @@ def meant(buffer: Buffer) -> list[Row]:
 
 
 def changed(new: Buffer, old: Buffer) -> set[tuple[int, int]]:
-    """The columns that differ, and the right half of a wide character that does."""
-    places = [(y, x) for y in range(new.height) for x in range(new.width)]
-    differ = {
-        (y, x)
-        for y, x in places
-        if (new.get(x, y), new.hit(x, y)) != (old.get(x, y), old.hit(x, y))
-    }
-    return differ | {(y, x + 1) for y, x in differ if display_width(new.get(x, y).char) == 2}
+    """The columns that differ, and those that go with them: the right half of a wide
+    character, and what a terminal could draw a character of several code points over."""
+    out = set()
+    for y in range(new.height):
+        for x in range(new.width):
+            char = new.get(x, y).char
+            if (new.get(x, y), new.hit(x, y)) != (old.get(x, y), old.hit(x, y)) or (y, x) in out:
+                columns = 2 * len(char) if len(char) > 1 else display_width(char)
+                out |= {(y, x + n) for n in range(max(columns, 1))}
+    return out
 
 
 class Screen(Surface):
@@ -89,9 +93,16 @@ class Screen(Surface):
 class Shows:
     """A Surface and the terminal it draws on."""
 
-    def __init__(self, columns: int, lines: int, *, scroll_optimization: bool = False) -> None:
+    def __init__(
+        self,
+        columns: int,
+        lines: int,
+        *,
+        scroll_optimization: bool = False,
+        kind: type[Terminal] = Terminal,
+    ) -> None:
         self.app = Screen(scroll_optimization=scroll_optimization)
-        self.terminal = Terminal(columns, lines)
+        self.terminal = kind(columns, lines)
         self.harness = TestSurface(
             self.app,
             width=columns,
@@ -111,8 +122,16 @@ class Shows:
         sent = len(self.terminal.getvalue())
         with use_refs(SCHEME):
             (frame,) = self.harness.run_to_completion()
-        assert self.terminal.grid == meant(frame.buffer)
-        assert self.terminal.idle_moves == self.terminal.guesses == 0
+        wanted, buffer = meant(frame.buffer), frame.buffer
+        if isinstance(self.terminal, PerCodePoint):
+            for y, x in itertools.product(range(buffer.height), range(buffer.width)):
+                if len(char := buffer.get(x, y).char) > 1:  # it may look like anything
+                    own = slice(x, x + display_width(char))
+                    wanted[y][own] = self.terminal.grid[y][own]
+        else:
+            assert self.terminal.idle_moves == self.terminal.guesses == 0
+        assert self.terminal.grid == wanted
+        assert "7" in self.terminal.modes
         bytes_ = self.terminal.getvalue()[sent:]
         assert not bytes_ or WHOLE_FRAME.fullmatch(bytes_)
         return frame.buffer, bytes_
@@ -147,6 +166,29 @@ def test_the_terminal_shows_each_frame_and_only_changes_are_sent(session) -> Non
             assert shows.terminal.touched <= changed(now, before)
             assert not sent or now.diff(before)
         before = now
+
+
+@given(session=sessions(), scroll_optimization=st.booleans())
+def test_a_terminal_with_other_widths_is_wrong_only_where_they_differ(
+    session, scroll_optimization: bool
+) -> None:
+    """A flag that it draws four columns wide neither scrolls the screen from the corner, nor
+    covers what comes after it."""
+    shows = Shows(*session[0][0], scroll_optimization=scroll_optimization, kind=PerCodePoint)
+    for size, resized, screen in session:
+        if resized:
+            shows.resize(*size)
+        shows.draw(screen)
+
+
+@pytest.mark.parametrize(
+    "texts", [("  yz", "🇺🇸yz", "🇫🇷yz"), ("abc", "हि", "न्दी c"), ("", "🇺🇸", "ab")]
+)
+def test_what_a_character_could_be_drawn_over_is_sent_again(texts: tuple[str, ...]) -> None:
+    for start in range(6):
+        shows = Shows(8, 2, kind=PerCodePoint)
+        for text in (*texts, *texts[::-1]):
+            shows.draw(((("." * start + text, Style(), None),),) * 2)
 
 
 def relinked(row: tuple[Run, ...]) -> tuple[Run, ...]:

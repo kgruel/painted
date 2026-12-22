@@ -348,9 +348,10 @@ caught_by = ["tests/property/test_buffer.py::test_a_diff_holds_each_changed_cell
 [[fault.edits]]
 file = "core/buffer.py"
 old = '''
-                if cell_same and self_ref == other_ref:'''
+                and (not has_refs or ref == (other_refs[i] if other_refs is not None else None))
+'''
 new = '''
-                if cell_same:'''
+'''
 
 [[fault]]
 id = "D3"
@@ -612,9 +613,9 @@ caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_
 file = "core/writer.py"
 old = '''
         parts.append(self.reset_style())
-        parts.append("\x1b[?2026l")'''
+        if clip:'''
 new = '''
-        parts.append("\x1b[?2026l")'''
+        if clip:'''
 
 [[fault]]
 id = "N11"
@@ -1903,9 +1904,9 @@ caught_by = ["tests/property/test_text.py::test_word_wrap_breaks_at_spaces_and_o
 [[fault.edits]]
 file = "core/block.py"
 old = '''
-for char, _, _ in _divided(text)[pos:]'''
+for char, _, _ in divided[text][pos:]'''
 new = '''
-for char, _, _ in _divided(text)'''
+for char, _, _ in divided[text]'''
 
 [[fault]]
 id = "X4"
@@ -2357,22 +2358,11 @@ caught_by = ["tests/property/test_cost.py::test_one_changed_cell_writes_one_cell
 [[fault.edits]]
 file = "core/buffer.py"
 old = '''
-            elif not cell_same:'''
+                i >= covered
+                and (cell is'''
 new = '''
-            else:'''
-
-
-id = "N15"
-promise = "writer"
-what = "a frame is not marked as one, so half of it can be seen"
-caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
-[[fault.edits]]
-file = "core/writer.py"
-old = '''
-        parts.append("\x1b[?2026h")  # synchronized output begin
-'''
-new = '''
-'''
+                False
+                and (cell is'''
 
 [[fault]]
 id = "N16"
@@ -2609,12 +2599,12 @@ caught_by = ["tests/property/test_clusters.py::test_what_text_is_divided_into"]
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-            columns = _columns(cluster)
-        for part'''
+            if columns := _columns(part):
+                found'''
 new = '''
-            columns = _columns(cluster)
-        cluster = cluster[0]
-        for part'''
+            part = part[0]
+            if columns := _columns(part):
+                found'''
 
 [[fault]]
 id = "N22"
@@ -3061,9 +3051,9 @@ caught_by = ["tests/property/test_records.py::test_the_first_zoom_counts_the_rec
 [[fault.edits]]
 file = "views/record.py"
 old = '''
-Block.text(", ".join(parts), Style(), width=width, wrap=Wrap.ELLIPSIS)'''
+truncate_count(", ".join(parts), width)'''
 new = '''
-Block.text(", ".join(parts), Style(), width=width)'''
+", ".join(parts)'''
 
 [[fault]]
 id = "V12"
@@ -3413,9 +3403,9 @@ caught_by = ["tests/property/test_cell_invariants.py::test_a_control_character_b
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-ch < " " or "\x7f" <= ch <= "\x9f"'''
+_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f]")'''
 new = '''
-ch < " "'''
+_CONTROLS = re.compile(r"[\x00-\x1f]")'''
 
 [[fault]]
 id = "G13"
@@ -3425,9 +3415,9 @@ caught_by = ["tests/property/test_cell_invariants.py::test_a_control_character_b
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-"\x7f" <= ch <= "\x9f"'''
+_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f]")'''
 new = '''
-"\x7f" <= ch < "\x9f"'''
+_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9e]")'''
 
 [[fault]]
 id = "G14"
@@ -3437,9 +3427,9 @@ caught_by = ["tests/property/test_cell_invariants.py::test_a_control_character_b
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-return ch < " " or'''
+_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f]")'''
 new = '''
-return ch < " " and ch != "\t" or'''
+_CONTROLS = re.compile(r"[\x00-\x08\x0a-\x1f\x7f-\x9f]")'''
 
 [[fault]]
 id = "L22"
@@ -3642,7 +3632,7 @@ caught_by = ["tests/property/test_clusters.py::test_characters_are_the_text_with
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-(cluster,) if columns <= 2 else _apart(cluster)'''
+(cluster,) if _columns(cluster) <= 2 else _apart(cluster)'''
 new = '''
 (cluster,)'''
 
@@ -3654,7 +3644,7 @@ caught_by = ["tests/property/test_clusters.py::test_characters_are_the_text_with
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-        if not columns and out:'''
+        if out and not _columns(grapheme):'''
 new = '''
         if False:'''
 
@@ -3690,9 +3680,9 @@ caught_by = ["tests/property/test_clusters.py::test_what_text_is_divided_into"]
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-category(ch) in ("Cf", "Zl", "Zp", "Cs")'''
+category(ch) in ("Cf", "Zl", "Zp")'''
 new = '''
-category(ch) in ("Zl", "Zp", "Cs")'''
+category(ch) in ("Zl", "Zp")'''
 
 [[fault]]
 id = "K8"
@@ -3702,9 +3692,9 @@ caught_by = ["tests/property/test_clusters.py::test_characters_are_the_text_with
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-"Cs") and wcwidth(ch) <= 0'''
+"Zp") and wcwidth(ch) <= 0'''
 new = '''
-"Cs")'''
+"Zp")'''
 
 [[fault]]
 id = "K9"
@@ -3741,9 +3731,9 @@ caught_by = ["tests/property/test_clusters.py::test_what_text_is_divided_into"]
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-len(composed := normalize("NFC", part)) < whole'''
+len(composed := normalize("NFC", part)) < len(part)'''
 new = '''
-len(composed := normalize("NFD", part)) < whole'''
+len(composed := normalize("NFD", part)) < len(part)'''
 
 [[fault]]
 id = "K12"
@@ -3814,11 +3804,11 @@ caught_by = ["tests/property/test_text.py::test_measuring_finds_the_longest_star
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
-    if display_width(text) <= max_width:
+    if fits(text, max_width):
         return text
     marker'''
 new = '''
-    if display_width(text) <= max_width or max_width == 1:
+    if fits(text, max_width) or max_width == 1:
         return truncate(text, max_width)
     marker'''
 
@@ -3896,9 +3886,9 @@ caught_by = ["tests/property/test_text.py::test_either_end_of_a_line_can_be_kept
 [[fault.edits]]
 file = "views/components/_line_ellipsis.py"
 old = '''
-if side is EllipsisSide.END else (*mark, *kept.spans)'''
+if side is EllipsisSide.END else (*marked, *kept.spans)'''
 new = '''
-if True else (*mark, *kept.spans)'''
+if True else (*marked, *kept.spans)'''
 
 [[fault]]
 id = "M10"
@@ -3920,9 +3910,9 @@ caught_by = ["tests/property/test_lenses.py::test_what_a_budget_leaves_out_leave
 [[fault.edits]]
 file = "views/lens/shape.py"
 old = '''
-truncate_ellipsis(f"set[{len(s)}]", width)'''
+counted_items(tags, " ", width) or truncate_count(f"set[{len(s)}]", width)'''
 new = '''
-f"set[{len(s)}]"'''
+counted_items(tags, " ", width) or f"set[{len(s)}]"'''
 
 [[fault]]
 id = "M12"
@@ -3932,7 +3922,7 @@ caught_by = ["tests/property/test_lenses.py::test_labels_that_do_not_fit_are_cou
 [[fault.edits]]
 file = "views/lens/chart.py"
 old = '''
-truncate_ellipsis(count, width)'''
+truncate_count(count, width)'''
 new = '''
 count'''
 
@@ -3956,10 +3946,12 @@ caught_by = ["tests/property/test_text.py::test_either_end_of_a_line_can_be_kept
 [[fault.edits]]
 file = "views/components/_line_ellipsis.py"
 old = '''
-    if display_width(text) <= max_width:
+    if fits(text, max_width):
         return line
 '''
 new = '''
+    if fits(text, max_width) and marker:
+        return line
 '''
 
 [[fault]]
@@ -3973,3 +3965,250 @@ old = '''
             if not owed:'''
 new = '''
             if False:'''
+
+[[fault]]
+id = "CL15"
+promise = "characters"
+what = "what a flag was drawn over is not sent again"
+caught_by = ["tests/property/test_screen.py::test_what_a_character_could_be_drawn_over_is_sent_again"]
+[[fault.edits]]
+file = "core/buffer.py"
+old = '''
+                covered = max(covered, min(i + reach(cell.char), i - i % width + width))'''
+new = '''
+                pass'''
+
+[[fault]]
+id = "CL16"
+promise = "characters"
+what = "a flag in the corner can scroll the screen"
+caught_by = ["tests/property/test_screen.py::test_a_terminal_with_other_widths_is_wrong_only_where_they_differ"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+            parts.append("\x1b[?7l")'''
+new = '''
+            pass'''
+
+[[fault]]
+id = "CL17"
+promise = "characters"
+what = "half of a flag is counted as one column"
+caught_by = ["tests/property/test_screen.py::test_what_a_character_could_be_drawn_over_is_sent_again"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+            columns += 2
+        elif'''
+new = '''
+            columns += 1
+        elif'''
+
+[[fault]]
+id = "CL18"
+promise = "terminal restore"
+what = "a full row no longer wraps after a frame with a flag"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+            parts.append("\x1b[?7h")'''
+new = '''
+            pass'''
+
+[[fault]]
+id = "CL8"
+promise = "characters"
+what = "the darkest skin tone is shown"
+caught_by = ["tests/property/test_clusters.py::test_nothing_that_is_never_shown_gets_a_cell"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+code <= 0x1F3FF'''
+new = '''
+code <= 0x1F3FE'''
+
+[[fault]]
+id = "CL9"
+promise = "characters"
+what = "a paragraph separator gets into a cell"
+caught_by = ["tests/property/test_clusters.py::test_nothing_that_is_never_shown_gets_a_cell"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+"Zl", "Zp")'''
+new = '''
+"Zl")'''
+
+[[fault]]
+id = "CL10"
+promise = "characters"
+what = "half of a surrogate pair gets into a cell"
+caught_by = ["tests/property/test_clusters.py::test_nothing_that_is_never_shown_gets_a_cell"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+                ch = "\ufffd"
+'''
+new = '''
+                pass
+'''
+
+[[fault]]
+id = "CL11"
+promise = "characters"
+what = "a piece of a wide cluster is two characters by itself"
+caught_by = ["tests/property/test_clusters.py::test_text_divided_again_is_the_same"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+ or len(_joined(piece + letter)) > 1'''
+new = '''
+'''
+
+[[fault]]
+id = "CL12"
+promise = "cost"
+what = "cutting a long line reads all of it"
+caught_by = ["tests/property/test_cost.py::test_a_cut_costs_what_is_shown"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+size = len(text) if max_width is None else 4 * max(max_width, 0) + 16'''
+new = '''
+size = len(text)'''
+
+[[fault]]
+id = "CL13"
+promise = "characters"
+what = "the last character before a cut loses its marks"
+caught_by = ["tests/property/test_clusters.py::test_a_part_of_the_list_is_its_start"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+            return found[:whole]
+'''
+new = '''
+            return found
+'''
+
+[[fault]]
+id = "CL14"
+promise = "characters"
+what = "the writer trusts the cursor after a character that joins the next"
+caught_by = ["tests/property/test_screen.py::test_what_joins_its_neighbors_is_placed_by_itself"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+plain = len(char) == 1 and stands_alone(char)'''
+new = '''
+plain = len(char) == 1'''
+
+[[fault]]
+id = "CU9"
+promise = "exact width"
+what = "the marker is measured in code points"
+caught_by = ["tests/property/test_text.py::test_measuring_finds_the_longest_start_that_fits"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+truncate(text, max_width - display_width(marker)) + marker'''
+new = '''
+truncate(text, max_width - len(marker)) + marker'''
+
+[[fault]]
+id = "CU10"
+promise = "exact width"
+what = "a cut line is a column short beside a wide character"
+caught_by = ["tests/property/test_text.py::test_either_end_of_a_line_can_be_kept"]
+[[fault.edits]]
+file = "views/components/_line_ellipsis.py"
+old = '''
+spare = " " * (max_width - display_width(marker) - kept.width)'''
+new = '''
+spare = ""'''
+
+[[fault]]
+id = "CU11"
+promise = "omission evidence"
+what = "the count of a set is cut to a smaller one with a mark after it"
+caught_by = ["tests/property/test_lenses.py::test_what_a_budget_leaves_out_leaves_a_mark_at_any_width"]
+[[fault.edits]]
+file = "core/_text_width.py"
+old = '''
+    if text[len(kept) : len(kept) + 1].isdigit():'''
+new = '''
+    if False:'''
+
+[[fault]]
+id = "CU12"
+promise = "omission evidence"
+what = "the mark after the items of a list gives way to them"
+caught_by = ["tests/property/test_lenses.py::test_the_items_of_a_list_are_whole_or_marked"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+    for n in range(len(items) - 1, 0, -1):'''
+new = '''
+    for n in range(len(items), 0, -1):
+        width += 1'''
+
+[[fault]]
+id = "CU13"
+promise = "omission evidence"
+what = "a group's count is cut to a smaller one"
+caught_by = ["tests/property/test_lenses.py::test_a_count_is_whole_or_left_out"]
+[[fault.edits]]
+file = "views/record.py"
+old = '''
+truncate_count(f"{name} ({count})", width)'''
+new = '''
+truncate_ellipsis(f"{name} ({count})", width)'''
+
+[[fault]]
+id = "CU14"
+promise = "omission evidence"
+what = "a tree node's count is cut to a smaller one"
+caught_by = ["tests/property/test_lenses.py::test_a_count_is_whole_or_left_out"]
+[[fault.edits]]
+file = "views/lens/tree.py"
+old = '''
+truncate_count(f"{text} [{len(grandchildren)}]", content_width)'''
+new = '''
+f"{text} [{len(grandchildren)}]"'''
+
+[[fault]]
+id = "CU15"
+promise = "omission evidence"
+what = "the count of folded frames is cut to a smaller one"
+caught_by = ["tests/property/test_lenses.py::test_a_count_is_whole_or_left_out"]
+[[fault.edits]]
+file = "views/_traceback.py"
+old = '''
+label = truncate_count(label, inner)'''
+new = '''
+pass'''
+
+[[fault]]
+id = "CU16"
+promise = "omission evidence"
+what = "a list says it has fewer items than it does"
+caught_by = ["tests/property/test_lenses.py::test_a_count_is_whole_or_left_out"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+truncate_count(f"{label}[{len(lst)}]", width)'''
+new = '''
+f"{label}[{len(lst)}]"'''
+
+[[fault]]
+id = "CU17"
+promise = "omission evidence"
+what = "a table says it has fewer rows than it does"
+caught_by = ["tests/property/test_lenses.py::test_a_count_is_whole_or_left_out"]
+[[fault.edits]]
+file = "views/lens/table.py"
+old = '''
+Block.text(truncate_count(text, width), Style(), width=width)'''
+new = '''
+Block.text(text, Style(), width=width)'''

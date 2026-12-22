@@ -7,7 +7,13 @@ from dataclasses import fields, is_dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
-from ...core._text_width import display_width, fit_marker, truncate, truncate_ellipsis
+from ...core._text_width import (
+    display_width,
+    fit_marker,
+    truncate,
+    truncate_count,
+    truncate_ellipsis,
+)
 from ._records import (
     child_count,
     child_items,
@@ -301,7 +307,7 @@ def _render_dict(
 
     if zoom <= 0:
         # Count only
-        text = f"dict[{len(d)}]"
+        text = truncate_count(f"dict[{len(d)}]", width)
         return Block.text(text, style, width=width)
 
     if zoom == 1:
@@ -400,7 +406,7 @@ def _render_list(
 
     if zoom <= 0:
         # Count only
-        text = f"{label}[{len(lst)}]"
+        text = truncate_count(f"{label}[{len(lst)}]", width)
         return Block.text(text, style, width=width)
 
     if zoom == 1:
@@ -408,24 +414,17 @@ def _render_list(
         if not lst:
             text = "[]"
         else:
-            items: list[str] = []
-            total_len = 0
             shown, more = _within_lines(lst, fidelity)
+            items: list[str] = []
+            columns = 0
             for item in shown:
-                item_str = _summarize_item(item, fidelity)
-                # Check if adding this item would exceed width. Natural sizing
-                # (width None) has no budget to exceed — every item is kept.
-                sep_len = 2 if items else 0  # ", "
-                item_w = display_width(item_str)
-                if width is not None and total_len + sep_len + item_w > width - 3:
-                    items.append("...")  # reserve for "..."
-                    more = ""
+                items.append(_summarize_item(item, fidelity))
+                columns += display_width(items[-1]) + 2 * (len(items) > 1)  # ", "
+                if width is not None and columns > width:
+                    text = _whole_items(items, width)
                     break
-                items.append(item_str)
-                total_len += sep_len + item_w
-            text = ", ".join(items)
-            if more:
-                text = _with_count(text, more, width)
+            else:
+                text = _with_count(", ".join(items), more, width)
         return Block.text(text, style, width=width)
 
     # zoom >= 2: vertical list
@@ -487,7 +486,7 @@ def _render_set(
 
     if zoom <= 0:
         # Count only
-        text = f"set[{len(s)}]"
+        text = truncate_count(f"set[{len(s)}]", width)
         return Block.text(text, style, width=width)
 
     # zoom >= 1: inline tags [a] [b] [c]
@@ -498,7 +497,7 @@ def _render_set(
     shown, more = _within_lines(tags, fidelity)
     text = " ".join(shown) + more
     if width is not None and display_width(text) > width:
-        text = counted_items(tags, " ", width) or truncate_ellipsis(f"set[{len(s)}]", width)
+        text = counted_items(tags, " ", width) or truncate_count(f"set[{len(s)}]", width)
     return Block.text(text, style, width=width)
 
 
@@ -507,6 +506,15 @@ def _cut(text: str, fidelity: Fidelity | None) -> str:
     if fidelity is None or not fidelity.has_char_limit:
         return text
     return truncate_ellipsis(text, fidelity.chars)
+
+
+def _whole_items(items: list[str], width: int) -> str:
+    """The items that fit whole with ``...`` after them, or the first, cut."""
+    for n in range(len(items) - 1, 0, -1):
+        text = ", ".join([*items[:n], "..."])
+        if display_width(text) <= width:
+            return text
+    return truncate_ellipsis(", ".join(items), width)
 
 
 def _with_count(text: str, more: str, width: int | None) -> str:

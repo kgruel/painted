@@ -7,7 +7,7 @@ from math import inf, isfinite, nan
 from typing import TYPE_CHECKING, Any
 
 from ..._sparkline_core import fraction, sparkline_text
-from ...core._text_width import display_width, truncate_ellipsis
+from ...core._text_width import display_width, truncate_count, truncate_ellipsis
 from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import join_vertical
@@ -90,7 +90,7 @@ def chart_lens(
         if labels is None:
             return join_vertical(stats, sparkline)
         count = f"{len(labels)} labels"
-        names = counted_items(labels, ", ", width) or truncate_ellipsis(count, width)
+        names = counted_items(labels, ", ", width) or truncate_count(count, width)
         return join_vertical(stats, sparkline, Block.text(names, Style(), width=width))
 
     # zoom >= 3: labeled bars
@@ -143,7 +143,7 @@ def _chart_stats(values: list[float], width: int) -> Block:
         rest = f", {n - len(finite)} not finite" if len(finite) < n else ""
         text = f"[{n} values, {spread}{rest}]"
 
-    return Block.text(truncate_ellipsis(text, width), Style(), width=width)
+    return Block.text(truncate_count(text, width), Style(), width=width)
 
 
 def _chart_sparkline_themed(values: list[float], width: int, spark_chars: Sequence[str]) -> Block:

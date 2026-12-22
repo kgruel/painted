@@ -46,8 +46,8 @@ does any run that is `plain`. A run with a style of its own keeps that.
 
 **A run** is `{"text", "widths", "style"}`. `widths` has one entry for each code point: 1
 or 2, the columns of the character it starts, 0 if it joins the one before, or null if it is
-never shown. Never shown are skin tones, variation selectors, and format characters without
-a column, such as the joiner in `👩‍💻` and the marks that reverse text; and a mark
+never shown. Never shown are skin tones, the variation selectors U+FE00 to U+FE0F, and format
+characters without a column, such as the joiner in `👩‍💻` and the marks that reverse text; and a mark
 with no character before it. Use these widths, or check that yours agree before you run the
 case, so that a different table of widths is not mistaken for a broken promise. A
 control character (U+0000 to U+001F, U+007F to U+009F) has width 1 here, because it
@@ -68,6 +68,13 @@ no later diff puts it right.
 The model proves that a diff never does this (`diff_fits`), on one condition: no buffer
 holds half of a wide character. So whatever writes into a buffer has to keep that
 condition, for a block that hangs off an edge as much as for one that fits.
+
+**Terminals differ on the width of a character of several code points.** The widths here are
+wcwidth's. Vim's terminal, for one, gives a flag four columns. So move the cursor after such
+a character, write again what it could have been drawn over, and turn wrapping off
+(`ESC[?7l`) while you write it, or a flag in the bottom right corner scrolls the screen.
+Then such a terminal is wrong only in the character's own columns. The model takes the
+widths as given, and says nothing about this.
 
 ## The kinds
 
@@ -119,7 +126,8 @@ Ask for the writes that take a terminal from the buffer `before` to the buffer
 
 1. The terminal shows exactly `after`, with nothing unknown.
 2. The writes touched no place that is not in `expect.touches`, and none twice. A wide
-   character touches two. Writing less is fine, if the first point still holds.
+   character touches two. Writing less is fine, if the first point still holds. You may
+   also write again the places right after a character of several code points: see below.
 3. If `expect.touches` is empty, nothing at all was written.
 
 If you send bytes, read them back from the bytes: a cell can be lost between the diff

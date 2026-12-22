@@ -126,9 +126,11 @@ def test_either_end_of_a_line_can_be_kept(line: Line, width: int, marker: str) -
             shown(grid(ellipsize_line(line, width, side).to_block(None))[0]) for side in Side
         )
     kept = start_that_fits(whole, room) if room > 0 else []
-    assert start == kept + [(ch, *whole[len(kept)][1:]) for ch in marker[:width]]
+    mark = f"{marker[:width]:<{width - width_of(kept)}}"
+    assert start == kept + [(ch, *whole[len(kept)][1:]) for ch in mark]
     kept = start_that_fits(whole[::-1], room)[::-1] if room > 0 else []
-    assert end == [(ch, *whole[-len(kept) - 1][1:]) for ch in marker[:width]] + kept
+    mark = f"{marker[:width]:>{width - width_of(kept)}}"
+    assert end == [(ch, *whole[-len(kept) - 1][1:]) for ch in mark] + kept
 
 
 @given(line=lines(), width=widths)
@@ -247,7 +249,11 @@ def test_a_column_pads_each_row_in_its_own_style(
     assert grid(Block.column(rows, width=width)) == [grid(block)[0] for block in each]
 
 
-@given(text=text_st(max_size=12), width=st.integers(-1, 12), marker=st.sampled_from(["…", "..."]))
+@given(
+    text=text_st(max_size=12),
+    width=st.integers(-1, 12),
+    marker=st.sampled_from(["…", "...", "日"]),
+)
 def test_measuring_finds_the_longest_start_that_fits(text: str, width: int, marker: str) -> None:
     starts = [text[:at] for at in [*(at for _, _, at in clusters(text)), len(text)]]
 
@@ -259,7 +265,8 @@ def test_measuring_finds_the_longest_start_that_fits(text: str, width: int, mark
     if display_width(text) <= width:
         assert short == text
     else:
-        assert short == longest(width - len(marker)) + marker[: max(width, 0)]
+        mark = truncate(marker, width)
+        assert short == longest(width - display_width(mark)) + mark
     assert truncate_ellipsis(text, width, ellipsis="") == longest(width)
 
 

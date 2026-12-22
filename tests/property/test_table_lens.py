@@ -14,6 +14,7 @@ from hypothesis import strategies as st
 
 from painted import Align, Block, Line, Span, Style
 from painted.core import ContractError, display_width, fit_to_width
+from painted.core._text_width import truncate_count
 from painted.views import AUTO, Column, EllipsisSide, Fill, TableState, table, table_lens
 
 from tests.helpers import row_text
@@ -101,7 +102,8 @@ def test_without_depth_or_fields_a_table_is_its_counts(
         assert block.height == 2 + len(rows)
         return
     counts = f"{len(rows)} row{'s' * (len(rows) != 1)} x {fields} column{'s' * (fields != 1)}"
-    assert grid(block) == grid(Block.text(counts if rows else "0 rows", width=width))
+    whole = counts if rows else "0 rows"
+    assert grid(block) == grid(Block.text(truncate_count(whole, width), width=width))
 
 
 @given(

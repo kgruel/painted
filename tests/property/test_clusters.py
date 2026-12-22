@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import unicodedata
 
 import pytest
@@ -9,8 +10,10 @@ from hypothesis import example, given
 from hypothesis import strategies as st
 from wcwidth import iter_graphemes, wcswidth, wcwidth
 
+from painted import Block, Line, Span, Style
 from painted.core import display_width
 from painted.core._text_width import clusters, shown, stands_alone
+from painted.views import flame_lens
 
 from tests.property.strategies import MIXED_ALPHABET
 
@@ -34,7 +37,7 @@ def never_shown(ch: str) -> bool:
     return (
         "\ufe00" <= ch <= "\ufe0f"
         or "\U0001f3fb" <= ch <= "\U0001f3ff"
-        or (unicodedata.category(ch) in ("Cf", "Zl", "Zp", "Cs") and wcwidth(ch) < 1)
+        or (unicodedata.category(ch) in ("Cf", "Zl", "Zp") and wcwidth(ch) < 1)
     )
 
 
@@ -51,14 +54,47 @@ def test_characters_are_the_text_without_what_is_never_shown(text: str) -> None:
     assert all(columns in (1, 2) and columns == wcswidth(char) for char, columns, _ in found)
     assert sum(columns for _, columns, _ in found) == display_width(text)
 
-    kept = "".join(
-        " " if unicodedata.category(ch) == "Cc" else ch for ch in text if not never_shown(ch)
-    )
+    instead = {"Cc": " ", "Cs": "\ufffd"}
+    kept = "".join(instead.get(unicodedata.category(ch), ch) for ch in text if not never_shown(ch))
     joined = "".join(char for char, _, _ in found)
     # A mark with nothing before it has nowhere to go.
-    lost = kept[: len(nfd(kept)) - len(nfd(joined))]
-    assert nfd(kept) == nfd(lost) + nfd(joined) and all(wcwidth(ch) == 0 for ch in lost)
-    assert [(char, columns) for char, columns, _ in clusters(joined)] == [c[:2] for c in found]
+    lost = nfd(kept)[: len(nfd(kept)) - len(nfd(joined))]
+    assert nfd(kept) == lost + nfd(joined) and all(wcwidth(ch) == 0 for ch in lost)
+
+
+@given(text=texts, at=st.integers(0, 8))
+@example("🇯🇵ﾞ", 2).via("measured 5 columns as a line, and 3 as a block")
+@example("\u0e01\u0e33\u0e33", 1).via("lost what the second span started with")
+@example("\u094d\u0e33\u0e33\u0e01", 0).via("was cut to 2 columns and measured 3")
+@example("\u094d\uff9e\uff9e\u0915", 0).via("a cell held two characters")
+def test_text_divided_again_is_the_same(text: str, at: int) -> None:
+    """Also when it is divided in two spans, each of which is then divided by itself."""
+    found = [char for char, _, _ in clusters(text)]
+    assert [char for char, _, _ in clusters("".join(found))] == found
+    assert all([char for char, _, _ in clusters(one)] == [one] for one in found)
+    apart = [char for part in shown([text[:at], text[at:]]) for char, _, _ in clusters(part)]
+    assert apart == found
+    line = Line((Span(text[:at]), Span(text[at:])))
+    assert line.width == line.to_block(None).width == display_width(text)
+
+
+@given(text=texts, more=texts, width=st.integers(-1, 6))
+def test_a_part_of_the_list_is_its_start(text: str, more: str, width: int) -> None:
+    text = text + "a" * (4 * max(width, 0) + 12) + more
+    for whole in (text, more * 20):
+        part = clusters(whole, width)
+        assert part == clusters(whole)[: len(part)]
+        assert part == clusters(whole) or sum(columns for _, columns, _ in part) > width
+
+
+def test_nothing_that_is_never_shown_gets_a_cell() -> None:
+    tones, selectors = map(chr, range(0x1F3FB, 0x1F400)), map(chr, range(0xFE00, 0xFE10))
+    for ch in [*tones, *selectors, "\u200b", "\u200d", "\u202e", "\u2028", "\u2029", "\ufeff"]:
+        assert [char for char, _, _ in clusters(f"a{ch}日{ch}")] == ["a", "日"], ascii(ch)
+    # A file name that is not UTF-8, as Python gives it.
+    name = os.fsdecode(b"caf\xe9")
+    assert Block.text(name, Style()).row(0)[-1].char == "\ufffd"
+    assert "\ufffd" in [cell.char for cell in flame_lens({name: 1, "b": 1}, 1, 20).row(0)]
 
 
 @given(text=texts)

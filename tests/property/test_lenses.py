@@ -6,18 +6,27 @@ import enum
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from typing import Any, NamedTuple
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from painted import ASCII_ICONS, Block, Cell, Fidelity, IconSet, Span, Style, use_icons
-from painted.core import Line
+from painted import ASCII_ICONS, Block, Cell, Fidelity, IconSet, Span, Style, Zoom, use_icons
+from painted.core import Line, display_width
 from painted.core.cell import EMPTY_CELL
 from painted.core.errors import ContractError
-from painted.views import chart_lens, flame_lens, shape_lens, tree_lens
+from painted.views import (
+    chart_lens,
+    flame_lens,
+    record_map,
+    record_timeline,
+    render_traceback,
+    shape_lens,
+    table_lens,
+    tree_lens,
+)
 from painted.views.lens.shape import transcribe
 from tests.helpers import assert_blocks_equal
 from tests.helpers import visible_lines as lines
@@ -154,10 +163,65 @@ def test_what_a_budget_leaves_out_leaves_a_mark_at_any_width(data, zoom: int, ic
     with use_icons(icons):
         for width in range(1, 30):
             shown = lines(shape_lens(data, zoom, width, fidelity=Fidelity(zoom, lines=1)))
-            marked = any(
-                mark in "\n".join(shown) for mark in (icons.ellipsis[:width], "..."[:width])
-            )
+            text = "\n".join(shown)
+            marked = any(mark in text for mark in (icons.ellipsis[:width], "..."[:width]))
             assert marked or shown == [f"set[{len(data)}]"], width
+            assert "set[" not in text or "set[32]" in text or not re.search(r"\d", text), width
+
+
+COUNTED = {
+    "tree root": lambda width: tree_lens(("root", MANY), 0, width),
+    "tree node": lambda width: tree_lens(("root", {"node": MANY}), 1, width),
+    "list": lambda width: transcribe([1] * 32, 0, width),
+    "dict": lambda width: transcribe(MANY, 0, width),
+    "set": lambda width: transcribe(set(MANY), 0, width),
+    "table": lambda width: table_lens([{"a": 1}] * 32, 0, width),
+    "chart": lambda width: chart_lens([1.5] * 32, 0, width),
+    "timeline": lambda width: record_timeline(RECORDS, Zoom.MINIMAL, width),
+    "groups": lambda width: record_map(RECORDS, Zoom.MINIMAL, width),
+    "group headers": lambda width: record_map(RECORDS, Zoom.SUMMARY, width),
+    "folded frames": lambda width: render_traceback(deep(32), Zoom.SUMMARY, width, suppress=("",)),
+}
+MANY = dict.fromkeys(map(str, range(32)))
+RECORDS = [(datetime(2026, 1, 1), "note/a", {"text": "x"})] * 32
+
+
+def deep(frames: int) -> Exception:
+    """An exception raised below so many frames, this one and the helper's among them."""
+
+    def fall(n: int) -> None:
+        if n:
+            fall(n - 1)
+        raise ValueError("x")
+
+    try:
+        fall(frames - 2)
+    except ValueError as error:
+        return error
+    raise AssertionError
+
+
+@pytest.mark.parametrize("name", COUNTED)
+def test_a_count_is_whole_or_left_out(name: str) -> None:
+    assert any("32" in row for row in lines(COUNTED[name](60)))
+    for width in range(1, 60):
+        rows = COUNTED[name](width)
+        assert not re.search(r"\b3(?!2)", text(rows)), width
+        assert "…" in text(rows) or lines(rows) == lines(COUNTED[name](60))
+
+
+@pytest.mark.parametrize("items", [["1", "2", "3"], ["ab"], ["abcdef", "x"], ["漢字", "b", "c"]])
+def test_the_items_of_a_list_are_whole_or_marked(items: list[str]) -> None:
+    whole = ", ".join(items)
+    for width in range(1, 16):
+        (row,) = lines(transcribe(items, 1, width))
+        if display_width(whole) <= width:
+            assert row == whole
+        elif row.endswith("..."):  # after whole items, and as many as leave room for it
+            kept = [n for n in range(1, len(items)) if row == ", ".join([*items[:n], "..."])]
+            assert kept and display_width(", ".join([*items[: kept[0] + 1], "..."])) > width
+        else:
+            assert row.endswith("…") and whole.startswith(row[:-1])
 
 
 def test_labels_that_do_not_fit_are_counted_and_the_count_is_whole_or_marked() -> None:
@@ -165,6 +229,7 @@ def test_labels_that_do_not_fit_are_counted_and_the_count_is_whole_or_marked() -
     for width in range(1, 12):
         names = lines(chart_lens(labelled, 2, width))[-1]
         assert names == "32 labels" if width >= 9 else names.endswith("…"), width
+        assert "3" not in names or "32" in names, width
 
 
 def test_a_text_budget_is_for_text() -> None:

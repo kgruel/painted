@@ -6,7 +6,6 @@ import re
 import warnings
 from collections.abc import Sequence
 from enum import Enum
-from functools import lru_cache
 from itertools import groupby
 from typing import cast
 
@@ -20,7 +19,7 @@ from ._row_ops import (
     pad_row,
     paired,
 )
-from ._text_width import clusters, display_width, is_plain, shown
+from ._text_width import clusters, display_width, fits, is_plain, shown
 from .buffer import Buffer, BufferView
 from .cell import Cell, Style
 from .errors import ContractError
@@ -372,8 +371,9 @@ def _cells_from_runs(
         if refs is not None:
             refs.extend([ref] * len(run_cells))
         if remaining is not None:
-            remaining -= len(run_cells)
-            if remaining <= 0 or len(run_cells) < display_width(text):
+            before, remaining = remaining, remaining - len(run_cells)
+            # With one column left, a wide character may be what did not fit.
+            if remaining <= 0 or (remaining == 1 and not fits(text, before)):
                 break
     return cells, refs
 
@@ -385,14 +385,16 @@ def _pad_refs(refs: list[str | None], width: int) -> list[str | None]:
     return refs
 
 
-@lru_cache(maxsize=64)
-def _divided(text: str) -> list[tuple[str, int, int]]:
-    """``clusters``, kept while one long run is taken row by row."""
-    return clusters(text)
+class _Divided(dict[str, list[tuple[str, int, int]]]):
+    """``clusters``, kept while a long run is taken row by row."""
+
+    def __missing__(self, text: str) -> list[tuple[str, int, int]]:
+        found = self[text] = clusters(text)
+        return found
 
 
 def _take_runs_prefix(
-    runs: _StyledRuns, width: int, start_run: int = 0, start_pos: int = 0
+    runs: _StyledRuns, width: int, start_run: int, start_pos: int, divided: _Divided
 ) -> tuple[_StyledRuns, int, int, int]:
     """Take a display-column prefix of ``runs`` from the cursor
     ``(start_run, start_pos)``.
@@ -430,9 +432,10 @@ def _take_runs_prefix(
                     return prefix, i, 0, consumed
                 continue
         # Boundary run: scan its characters from the cursor.
-        chars = _divided(text)
+        chars = divided[text]
+        size = len(chars)
         pieces: list[str] = []
-        while pos < len(chars):
+        while pos < size:
             char, cw, _ = chars[pos]
             if cw > remaining:
                 if cw > width and remaining == width:
@@ -448,7 +451,7 @@ def _take_runs_prefix(
             pos += 1
         if pieces:
             prefix.append(("".join(pieces), style, ref))
-        if pos < len(chars):
+        if pos < size:
             return prefix, i, pos, consumed
         i += 1
         pos = 0
@@ -457,14 +460,14 @@ def _take_runs_prefix(
     return prefix, i, pos, consumed
 
 
-def _rest_runs(runs: _StyledRuns, i: int, pos: int) -> _StyledRuns:
+def _rest_runs(runs: _StyledRuns, i: int, pos: int, divided: _Divided) -> _StyledRuns:
     """Materialize the remainder at a take cursor as a run list (one copy)."""
     if i >= len(runs):
         return []
     rest: _StyledRuns = []
     text, style, ref = runs[i]
     if text:
-        kept = text if pos == 0 else "".join([char for char, _, _ in _divided(text)[pos:]])
+        kept = text if pos == 0 else "".join([char for char, _, _ in divided[text][pos:]])
         rest.append((kept, style, ref))
     rest.extend(r for r in runs[i + 1 :] if r[0])
     return rest
@@ -488,9 +491,10 @@ def _char_wrap_runs(
     """
     rows: list[list[Cell]] = []
     lanes: list[list[str | None] | None] = []
+    divided = _Divided()
     i = pos = 0
     while True:
-        prefix, i, pos, _consumed = _take_runs_prefix(runs, width, i, pos)
+        prefix, i, pos, _consumed = _take_runs_prefix(runs, width, i, pos, divided)
         if not prefix:
             break  # stream exhausted (unrepresentable chars drop inside the take)
         cells, refs = _cells_from_runs(prefix)
@@ -568,14 +572,15 @@ def _word_wrap_runs(runs: _StyledRuns, width: int) -> list[_StyledRuns]:
             line_w = word_w
         else:
             rest_w = word_w
+            divided = _Divided()
             i = pos = 0
             while rest_w > width:
-                prefix, i, pos, consumed = _take_runs_prefix(seg, width, i, pos)
+                prefix, i, pos, consumed = _take_runs_prefix(seg, width, i, pos, divided)
                 rest_w -= consumed
                 if not prefix:
                     break  # stream exhausted (unrepresentable chars drop inside)
                 lines.append(prefix)
-            line = _rest_runs(seg, i, pos)
+            line = _rest_runs(seg, i, pos, divided)
             line_w = rest_w
 
     # Emit the trailing line only if it has a column or is the sole row. What is

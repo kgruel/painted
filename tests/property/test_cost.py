@@ -147,6 +147,17 @@ def test_nothing_grows_faster_than_its_input(make: Callable[[int], Operation]) -
     assert lines_run(make(10 * N)) <= 12 * lines_run(make(N))
 
 
+@pytest.mark.parametrize("text", ["हिन्दी में ", "é la carte ", "some words "])
+@pytest.mark.parametrize("wrap", [Wrap.NONE, Wrap.ELLIPSIS])
+def test_a_cut_costs_what_is_shown(text: str, wrap: Wrap) -> None:
+    """However long the line is that it cuts."""
+    cut = [
+        lines_run(lambda n=n: Block.text(text * n, Style(), width=40, wrap=wrap))
+        for n in (N, 10 * N)
+    ]
+    assert cut[1] <= cut[0]
+
+
 def bytes_written(new: Buffer, old: Buffer) -> int:
     out = io.StringIO()
     Writer(out).write_ops(new.diff(old))

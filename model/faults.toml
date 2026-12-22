@@ -278,6 +278,17 @@ new = "let broken := fill 1 1 word"
 claim = "∃ row ∈ wrapWords 2 [⟨['a'], false, 0⟩, ⟨['a'], false, 0⟩, ⟨[' '], false, 0⟩, ⟨['b'], false, 0⟩, ⟨['b'], false, 0⟩], [⟨['b'], false, 0⟩, ⟨['b'], false, 0⟩] <:+: row"
 by_law = "wrapWords_unbroken _ _ ([⟨[' '], false, 0⟩], [⟨['b'], false, 0⟩, ⟨['b'], false, 0⟩]) (by decide) (by decide)"
 
+[[fault]]
+law = "wrapWords_too_wide"
+what = "a word wider than a row starts on the row before it"
+file = "Floor/Wrap.lean"
+old = """
+      (if row.isEmpty then [] else [row]) ++ broken.dropLast ++"""
+new = """
+      (broken.dropLast.modifyHead (row ++ gap ++ ·)) ++"""
+claim = "[[⟨['b'], false, 0⟩], [⟨['c'], false, 0⟩]] <:+: wrapWords 1 [⟨['a'], false, 0⟩, ⟨[' '], false, 0⟩, ⟨['b'], false, 0⟩, ⟨['c'], false, 0⟩, ⟨['d'], false, 0⟩]"
+by_law = "(wrapWords_too_wide 1 [⟨['a'], false, 0⟩, ⟨[' '], false, 0⟩, ⟨['b'], false, 0⟩, ⟨['c'], false, 0⟩, ⟨['d'], false, 0⟩] ([⟨[' '], false, 0⟩], [⟨['b'], false, 0⟩, ⟨['c'], false, 0⟩, ⟨['d'], false, 0⟩]) (by decide) (by decide)).2"
+
 # --- Paint -------------------------------------------------------------------
 
 [[fault]]

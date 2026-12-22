@@ -61,7 +61,7 @@ def cells_from_text(text: str, style: Style, *, max_width: int | None = None) ->
     seen = _cells_in(style)
     room = len(text) * 2 if max_width is None else max_width
     cells: list[Cell] = []
-    for cluster, width, _ in clusters(text):
+    for cluster, width, _ in clusters(text, max_width):
         room -= width
         if room < 0:
             break

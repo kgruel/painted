@@ -48,7 +48,13 @@ def run(src: Path, tests: Sequence[str]) -> str:
     env = {**os.environ, "PYTHONPATH": str(src)}
     try:
         done = subprocess.run(
-            command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=TIMEOUT
+            command,
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=TIMEOUT,
         )
     except subprocess.TimeoutExpired:
         return "failed"

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import cast
 
 from ._row_ops import blank_cell, cells_from_text, char_cells, check_row, cut_row, paired, tiled
+from ._text_width import reach
 from .cell import EMPTY_CELL, Cell, Style
 
 
@@ -178,6 +179,9 @@ class Buffer:
         ref still emits a write — the stale-hyperlink blind spot (design §5).
         When neither side has a ref grid — the common case — the fast
         list-equality short-circuit stays.
+
+        A terminal may draw a character of several code points wider than it is,
+        over the cells after it. Those are written again even if they are unchanged.
         """
         width = self.width
         cells = self._cells
@@ -205,17 +209,19 @@ class Buffer:
 
         writes: list[CellWrite] = []
         append = writes.append
+        covered = 0
         for i, cell in enumerate(cells):
             other_cell = other_cells[i]
-            cell_same = cell is other_cell or cell == other_cell
-            if has_refs:
-                self_ref = self_refs[i] if self_refs is not None else None
-                other_ref = other_refs[i] if other_refs is not None else None
-                if cell_same and self_ref == other_ref:
-                    continue
-                append(CellWrite(i % width, i // width, cell, self_ref))
-            elif not cell_same:
-                append(CellWrite(i % width, i // width, cell))
+            ref = self_refs[i] if self_refs is not None else None
+            if (
+                i >= covered
+                and (cell is other_cell or cell == other_cell)
+                and (not has_refs or ref == (other_refs[i] if other_refs is not None else None))
+            ):
+                continue
+            append(CellWrite(i % width, i // width, cell, ref))
+            if len(cell.char) > 1:
+                covered = max(covered, min(i + reach(cell.char), i - i % width + width))
         return writes
 
     def line_hashes(self, *, include_style: bool = True) -> list[int]:

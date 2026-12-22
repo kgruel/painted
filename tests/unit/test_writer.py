@@ -44,13 +44,13 @@ def test_the_size_is_columns_then_rows(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize(
     ("on", "off", "modes"),
     [
-        (Writer.enter_alt_screen, Writer.exit_alt_screen, {"25", "1049"}),
-        (Writer.hide_cursor, Writer.show_cursor, set()),
-        (Writer.enable_mouse, Writer.disable_mouse, {"25", "1002", "1006"}),
+        (Writer.enter_alt_screen, Writer.exit_alt_screen, {"25", "7", "1049"}),
+        (Writer.hide_cursor, Writer.show_cursor, {"7"}),
+        (Writer.enable_mouse, Writer.disable_mouse, {"25", "7", "1002", "1006"}),
         (
             lambda writer: writer.enable_mouse(all_motion=True),
             Writer.disable_mouse,
-            {"25", "1003", "1006"},
+            {"25", "7", "1003", "1006"},
         ),
     ],
 )

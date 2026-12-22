@@ -186,7 +186,7 @@
   {
     "name": "words: a word too long starts a row and is broken",
     "kind": "wrap",
-    "law": "wrapWords_broken",
+    "law": "wrapWords_too_wide",
     "text": [{"text": "ab cdefgh ij", "widths": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "style": "plain"}],
     "break": "word",
     "width": 4,

@@ -186,9 +186,9 @@ def _pad_line(
     on ``ellipsis_side``; otherwise it is cut on the right with no marker.
     """
     if line.width > target_width:
-        cut = ellipsize_line(line, target_width, ellipsis_side) if ellipsis else None
-        line = cut or line.truncate(target_width)
-    # Also after a cut: a wide character that did not fit leaves a column.
+        if ellipsis:
+            return ellipsize_line(line, target_width, ellipsis_side)
+        return ellipsize_line(line, target_width, EllipsisSide.END, marker="")
     padding = target_width - line.width
     if padding == 0:
         return line

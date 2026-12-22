@@ -288,7 +288,14 @@ def diff_paths(case: Case) -> Iterator[tuple[str, Check]]:
         output = replay(terminal, buffer_of(case["before"]), buffer_of(case["after"]))
         assert terminal.grid == shown(case["after"])
         may_touch = {(y, x) for y, x in case["expect"]["touches"]}
-        assert terminal.touched <= may_touch
+        # What a character of several code points could be drawn over is written again.
+        again = {
+            (y, x + n)
+            for y, x in may_touch
+            if len(char := case["after"][y][x][0]) > 1
+            for n in range(2 * len(char))
+        }
+        assert terminal.touched <= may_touch | again
         assert not terminal.rewritten
         assert may_touch or output == ""
 

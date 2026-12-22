@@ -99,7 +99,8 @@ breaking changes.
 - **Accents, vowel signs and flags are shown.** Thai, Hindi and Hebrew lost their vowels and
   marks (`ที่นี่` printed `ทน`), a flag took four columns, and `é` as macOS writes it in file
   names came out as `e`. A cell now holds one whole character, measured by wcwidth, which has
-  to be 0.8.4 or later. Skin tones and variation selectors are never shown.
+  to be 0.8.4 or later. Skin tones and the variation selectors that pick an emoji's look
+  (U+FE00–U+FE0F) are never shown.
 - **One missing metric no longer takes down a live view.** NaN and infinity raised in
   `chart_lens`, `sparkline` and `cost_meter`; they now show as a gap and leave the scale
   to the other values, as does a dict entry that is not a number, which used to be left
@@ -176,12 +177,19 @@ breaking changes.
   broke it in the middle.
 - **Word wrap leaves no blank row for a zero-width character standing alone.** A
   zero-width space between two words as wide as the column took a row to itself.
-- **Every cut is marked, down to one column, and in one way.** `…` stands right after the
-  text, in the style and with the link of what it hides; it used to depend on which function
-  did the cutting. With one column a lens, a tree or a border title shows `…`, where it
-  showed a letter that looked like the whole value, or nothing.
+- **Where a cut is marked, it is marked in one way, down to one column.** `…` stands right
+  after the text, in the style and with the link of what it hides; it used to depend on which
+  function did the cutting. With one column a lens, a tree or a border title shows `…`, where
+  it showed a letter that looked like the whole value, or nothing. Long rows in help pages,
+  callouts and tracebacks are still clipped with no mark.
 - **A count is never cut to a smaller number.** `... +12 more` in six columns read
-  `... +1`. What does not fit is now left out by the word.
+  `... +1`, and a table of 32 rows in one column read `3`. A count that does not fit is now
+  left out whole.
+- **A flag no longer breaks the screen on a terminal that draws it wider.** Vim's terminal
+  gives one four columns, which wrapped at the edge, scrolled the whole screen from the
+  bottom corner, and left what followed the flag missing.
+- **A file name that is not UTF-8 can be printed.** It raised `UnicodeEncodeError`; the bytes
+  that are not text are now `�`.
 - **`truncate` takes a negative width as zero**, as `fit_to_width` and `Block.text` do,
   instead of raising.
 - **Half a wide character no longer lands in the last column when a region hangs off the

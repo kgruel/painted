@@ -23,11 +23,12 @@ from typing import TYPE_CHECKING, Protocol
 from ..core.block import Block, Wrap
 from ..core.cell import Style
 from ..core.errors import DeclarationError
+from ..core.span import Line, Span
 from ..core.compose import fit_to_width, join_horizontal, join_vertical, pad, truncate
 from ..core.zoom import Zoom
 from ..icon_set import current_icons
 from ..palette import CORE_ROLE_NAMES, current_palette
-from ..core._text_width import display_width, truncate_ellipsis
+from ..core._text_width import display_width, truncate_count, truncate_ellipsis
 from ..vocabulary import Thresholds, Vocabulary, vocab_style
 from .lens._records import text_of
 
@@ -207,6 +208,13 @@ def _fit(block: Block, width: int | None) -> Block:
     clipped — get full-fidelity records.
     """
     return block if width is None else fit_to_width(block, width)
+
+
+def _group_header(name: str, style: Style, count: int, count_style: Style, width: int) -> Block:
+    """``name (count)`` in one row, where a count that does not fit is left out whole."""
+    text = truncate_count(f"{name} ({count})", width)
+    at = len(name)
+    return Line((Span(text[:at], style), Span(text[at:], count_style))).to_block(width)
 
 
 def _fit_indented_row(width: int, indent: int, render: Callable[[int], Block]) -> Block | None:
@@ -422,7 +430,8 @@ def record_timeline(
     if zoom <= Zoom.MINIMAL:
         counts = Counter(kind for _, kind, _ in records)
         parts = [f"{n} {k}" for k, n in counts.most_common()]
-        return Block.text(", ".join(parts), Style(), width=width, wrap=Wrap.ELLIPSIS)
+        text = truncate_count(", ".join(parts), width)
+        return Block.text(text, Style(), width=width)
 
     # --- Group by date ---
     p = current_palette()
@@ -666,7 +675,8 @@ def record_map(
     # --- MINIMAL: group names + counts ---
     if zoom <= Zoom.MINIMAL:
         parts = [f"{k} ({len(v)})" for k, v in [(k, groups[k]) for k in sorted_keys]]
-        return Block.text("  ".join(parts), Style(), width=width, wrap=Wrap.ELLIPSIS)
+        text = truncate_count("  ".join(parts), width)
+        return Block.text(text, Style(), width=width)
 
     # --- Build tree structure ---
     # Parse hierarchy from '/' in keys
@@ -691,11 +701,8 @@ def record_map(
         # every already-exact row back out via join_vertical's padding, then
         # re-marked it on the way back down: a second, spurious ellipsis
         # stacked onto a row that had already marked its own cut honestly.
-        header_parts = [
-            Block.text(f"  {top_key}", Style(bold=True)),
-            Block.text(f" ({total_count})", p.muted),
-        ]
-        all_blocks.append(fit_to_width(join_horizontal(*header_parts), width))
+        name = f"  {top_key}"
+        all_blocks.append(_group_header(name, Style(bold=True), total_count, p.muted, width))
 
         for sub_key, sub_records in subtree.items():
             # Sort by timestamp within group
@@ -703,8 +710,8 @@ def record_map(
 
             if sub_key:
                 # Sub-group header
-                sub_header = Block.text(f"    {sub_key} ({len(sub_records)})", p.accent)
-                all_blocks.append(fit_to_width(sub_header, width))
+                name = f"    {sub_key}"
+                all_blocks.append(_group_header(name, p.accent, len(sub_records), p.accent, width))
                 indent = 6
             else:
                 indent = 4
