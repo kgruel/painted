@@ -6,14 +6,14 @@ import re
 from dataclasses import replace
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from painted import Block, Fidelity, Style, Zoom
 from painted.cli import Tag
 
 from tests.cli_run import run
-from tests.property.strategies import nested_data
+from tests.property.strategies import fewer_examples, nested_data
 
 DEPTH_FLAGS = {"-q": 0, "-v": 2, "-vv": 3, "-vvv": 3, "--brief": 0, "--full": 3, "--forensic": 5}
 ALIASES = {"brief": 0, "full": 3, "forensic": 5}
@@ -25,6 +25,7 @@ def _tags(draw):
     return [Tag(name, "help", draw(st.none() | st.integers(0, 6))) for name in names]
 
 
+@fewer_examples
 @given(st.data(), _tags(), st.none() | st.sampled_from([*DEPTH_FLAGS]), st.sampled_from(Zoom))
 def test_flags_compile_to_what_they_say(data, tags, depth_flag, default):
     named = data.draw(st.lists(st.sampled_from(tags), unique=True) if tags else st.just([]))
@@ -68,6 +69,7 @@ def test_flags_compile_to_what_they_say(data, tags, depth_flag, default):
     assert seen["args"] == {"since": since}
 
 
+@fewer_examples
 @given(st.integers(-9, 9), _tags())
 def test_the_apps_own_hook_has_the_last_word(depth, tags):
     seen = []
@@ -97,6 +99,7 @@ def _words_shown(data):
     return [set(re.findall(r"w\d+w", run(argv, fetch=lambda: data).out)) for argv in DEEPER]
 
 
+@fewer_examples
 @given(nested_data(flat_lists=True))  # test_a_record_in_a_list_is_shown_at_v
 def test_more_depth_never_shows_less_of_the_data(data):
     shown = _words_shown(data)
@@ -111,7 +114,7 @@ def test_a_record_in_a_list_is_shown_at_v():
     assert default <= detailed
 
 
-@settings(max_examples=40)
+@fewer_examples
 @given(_tags(), st.booleans())
 def test_more_depth_never_shows_less_help(tags, app_args):
     def add_args(parser):

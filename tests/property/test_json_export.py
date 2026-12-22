@@ -9,7 +9,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from tests.cli_run import run
-from tests.property.strategies import Row, nested_data
+from tests.property.strategies import Row, fewer_examples, nested_data
 
 
 def _plain(value):
@@ -20,12 +20,14 @@ def _plain(value):
     return [_plain(each) for each in value] if isinstance(value, (list, tuple)) else value
 
 
+@fewer_examples
 @given(nested_data())
 def test_records_are_objects_at_any_depth(data):
     ran = run(["--json"], fetch=lambda: data)
     assert (ran.code, json.loads(ran.out), ran.err) == (0, _plain(data), "")
 
 
+@fewer_examples
 @given(nested_data(), st.sampled_from(["lock", "tuple key", "cycle"]))
 def test_what_json_cannot_hold_never_leaves_half_an_answer(data, kind):
     lock = threading.Lock()

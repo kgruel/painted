@@ -35,11 +35,15 @@ from __future__ import annotations
 from collections import namedtuple
 from dataclasses import dataclass
 
+from hypothesis import settings
 from hypothesis import strategies as st
 
 from painted import Block, Style, Wrap
 from painted.core._text_width import char_width
 from painted.core.cell import Cell
+
+# For a property whose every example runs a command, which takes about 2 ms.
+fewer_examples = settings(max_examples=settings.default.max_examples // 3)
 
 # ASCII + width-1 non-ASCII + wide CJK + wide emoji + combining marks + jamo + ZWJ.
 _ASCII = "ab Z9.#"

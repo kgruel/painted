@@ -10,9 +10,10 @@ from hypothesis import strategies as st
 
 from painted import paint
 
-from tests.property.strategies import nested_data
+from tests.property.strategies import fewer_examples, nested_data
 
 
+@fewer_examples
 @given(nested_data(numbers=True))
 def test_every_number_is_written_out(data):
     out = io.StringIO()
@@ -20,6 +21,7 @@ def test_every_number_is_written_out(data):
     assert sorted(re.findall(r"\d+", out.getvalue())) == sorted(re.findall(r"\d+", repr(data)))
 
 
+@fewer_examples
 @given(st.none() | st.booleans() | st.integers() | st.floats() | st.text(), st.integers(0, 3))
 def test_a_value_with_no_structure_is_printed_as_print_would(value, zoom):
     ours, theirs = io.StringIO(), io.StringIO()

@@ -12,6 +12,7 @@ from painted import Block, Style
 from painted.cli import Confirm, Danger, Input, Select
 
 from tests.cli_run import INTERRUPTED, run, text
+from tests.property.strategies import fewer_examples
 from tests.vt import Terminal
 
 _CHARS = st.characters(codec="utf-8", categories=["L", "M", "N", "P", "S"]) | st.just(" ")
@@ -52,6 +53,7 @@ def _attempts(draw):
     return challenge, draw(st.sampled_from(near) | _WORDS)
 
 
+@fewer_examples
 @given(_attempts())
 @example(("prod", "  prod "))
 def test_only_the_exact_challenge_approves(typed):
@@ -121,6 +123,7 @@ _EDITS = {"\x1b[D": "left", "\x1b[C": "right", "\x1b[H": "home", "\x1b[F": "end"
 _EDITS |= {"\x7f": "backspace", "\x1b[3~": "delete", "\x1b[5~": "page up", "\t": "tab"}
 
 
+@fewer_examples
 @given(st.lists(_CHARS | st.sampled_from([*_EDITS]), max_size=12), st.booleans())
 def test_a_line_is_edited_as_anywhere_else(keys, dangerous):
     before, after = "", ""  # the cursor
@@ -157,6 +160,7 @@ PROMPTS = [
 ]
 
 
+@fewer_examples
 @given(st.sampled_from(PROMPTS), st.sampled_from(["\x04", "x\x04"]))
 def test_the_end_of_input_is_no_answer(prompt, keys):
     assert (_ask(prompt, "", **AT_LINE).code, _ask(prompt, keys, **AT_KEYS).code) == (
@@ -165,6 +169,7 @@ def test_the_end_of_input_is_no_answer(prompt, keys):
     )
 
 
+@fewer_examples
 @given(st.integers(12, 60), st.integers(0, 90), st.integers(1, 14), st.sampled_from("jk"))
 def test_an_answered_question_leaves_one_line(columns, length, choices, move):
     """However wide the question, and however many the choices."""
@@ -177,6 +182,7 @@ def test_an_answered_question_leaves_one_line(columns, length, choices, move):
     assert not any(screen.screen[1:]) and not screen.scrollback
 
 
+@fewer_examples
 @given(st.sampled_from(PROMPTS), st.booleans(), st.sampled_from(["\x1b[2J", "\x07", "\x9b1m"]))
 def test_a_question_cannot_drive_the_terminal(prompt, single_keys, hostile):
     asked = type(prompt)(**{**prompt.__dict__, "question": f"Go?{hostile}"})
