@@ -436,6 +436,12 @@ class CliRunner(Generic[T]):
         if mode == OutputMode.AUTO and (force_plain or fidelity.depth <= int(Zoom.MINIMAL)):
             mode = OutputMode.STATIC
 
+        if mode == OutputMode.INTERACTIVE and mode not in (self.handlers or {}):
+            from ..keyboard import cbreak_supported
+
+            if not cbreak_supported():  # no key could scroll it or quit
+                mode = OutputMode.LIVE
+
         ctx = detect_context(
             fidelity,
             mode,

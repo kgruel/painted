@@ -72,6 +72,8 @@ breaking changes.
   to wait for ever for a key.
 - **Your app's own SIGWINCH handler keeps working while a `Surface` runs**, and is still
   there afterwards. It used to be removed.
+- **`-i` without a keyboard prints instead of trapping you.** `echo x | tool -i` took the
+  screen and ignored every key.
 
 ## [0.15.0] — 2026-09-28
 

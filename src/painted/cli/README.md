@@ -141,7 +141,7 @@ level pinning of every row is `tests/integration/test_host_rung_dispatch.py`.
 
 **INTERACTIVE dispatch** (`_run_interactive`): a custom `handlers[INTERACTIVE]`
 still wins first (the escape). Otherwise the framework resolves it: **not a usable
-TTY** → fall back to LIVE (the pre-host-rung behavior); **a declared stream** →
+TTY, or no keyboard on stdin** → fall back to LIVE; **a declared stream** →
 stay on the live tier (`-i` keeps converging onto `StreamSurface`; the single-
 fetch host rung would drop the stream, and the inward seam that would bring
 `follow` home is §7's future work); **otherwise** → the host rung. Because the
