@@ -63,11 +63,6 @@ class TestTag:
         tag = Tag("thinking", "Show model reasoning")
         assert tag.implied_at is None
 
-    def test_top_level_export(self):
-        from painted import Tag as TopLevelTag
-
-        assert TopLevelTag is Tag
-
 
 # =============================================================================
 # Collision checks — declarations are promises, checked at construction

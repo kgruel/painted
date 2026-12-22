@@ -49,8 +49,8 @@ def test_law4_fidelity_compiles_identically_across_destinations(monkeypatch, cap
     differ (proof the environment change was real, and that geometry lives in
     CliContext); ctx.fidelity MUST NOT.
     """
-    from painted import Block, Style, Tag
-    from painted.cli import CliContext, run_cli
+    from painted import Block, Style
+    from painted.cli import CliContext, run_cli, Tag
 
     argv = ["-v", "--thinking", "--max-chars", "40"]
     declarations = dict(
@@ -129,8 +129,8 @@ def test_law4_fidelity_compilation_reads_no_destination_facts():
 # disclosure policy. The audit found this held by discipline, not
 # construction; this gate is the construction. core/doc.py is the ONE
 # sanctioned exception (the shared disclosure walk lives there for
-# import-order reasons — see its docstring and DOC_IR_DESIGN.md); like
-# _CLI_SEAMS, the exception is named, not a relaxation: it is asserted
+# import-order reasons — see its docstring and DOC_IR_DESIGN.md). The
+# exception is named, not a relaxation: it is asserted
 # *real* below, so a stale allowlist fails too.
 # =============================================================================
 

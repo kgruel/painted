@@ -1,26 +1,23 @@
 """A semantic renderer for the terminal, built on cell buffers.
 
-CLI core: styled output primitives for dressing up scripts.
+This package is the renderer: styled cells, blocks, layout, palettes, delivery.
 
-For interactive TUI apps, import from submodules:
+    from painted import Block, Style, border, print_block
+
+For lenses and components, and for full-screen apps:
+    from painted.views import table_lens, spinner, list_view
     from painted.tui import Surface, Layer
-    from painted.views import shape_lens
-    from painted.views import spinner, list_view
-    from painted.tui import MouseEvent
-    from painted.views import render_big
 
-For aesthetic customization:
-    from painted import current_palette, use_palette, MONO_PALETTE
-    from painted import current_icons, use_icons, ASCII_ICONS
+For a command line on top of it (flags, help, prompts, dispatch):
+    from painted.cli import run_cli, run_app
 
-For CLI harness and in-place rendering:
-    from painted.cli import run_cli, CliRunner
-    from painted.inplace import InPlaceRenderer
+Nothing above loads ``painted.cli``; a program that parses its own arguments never
+pays for it.
 """
 
 # Root package is fully lazy. This keeps `import painted.core` and
 # `from painted import ...` cold-start cost low by avoiding eager imports
-# of renderer/framework modules until symbols are actually accessed.
+# of renderer modules until symbols are actually accessed.
 
 __all__ = [
     # Errors
@@ -98,27 +95,10 @@ __all__ = [
     # Display
     "paint",
     "show",
-    # CLI framework
-    "OutputMode",
-    "Format",
+    # The renderer contract: (data, fidelity, width) -> Block
     "Fidelity",
-    "Tag",
-    "CliContext",
-    "CliRunner",
     "Renderer",
     "HeightRenderer",
-    "HelpArg",
-    "run_cli",
-    "AppCommand",
-    "AppRunner",
-    "run_app",
-    "add_cli_args",
-    "parse_zoom",
-    "parse_mode",
-    "parse_format",
-    "parse_fidelity",
-    "resolve_mode",
-    "detect_context",
     # In-place rendering
     "InPlaceRenderer",
     # Diagnostics
@@ -164,16 +144,9 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     # The root facade resolves names lazily through __getattr__, which types them
-    # as Any — erasing run_cli's published @overloads (so `fetch` would look
-    # optional) and the Renderer alias's shape. src/painted/CLAUDE.md Level 2
-    # teaches `from painted import run_cli`, so this taught path must carry the
-    # real types to checkers; re-import them here, runtime staying lazy.
-    from .cli import (
-        CliRunner as CliRunner,
-        HeightRenderer as HeightRenderer,
-        Renderer as Renderer,
-        run_cli as run_cli,
-    )
+    # as Any, erasing the Renderer aliases' shape. Re-import them here so checkers
+    # see the real types; runtime stays lazy.
+    from .core.renderer import HeightRenderer as HeightRenderer, Renderer as Renderer
 
 _LAZY_IMPORTS: dict[str, tuple[str, str]] = {
     # Errors
@@ -237,27 +210,10 @@ _LAZY_IMPORTS: dict[str, tuple[str, str]] = {
     "FollowChange": (".host", "FollowChange"),
     "CursorFollowChange": (".host", "CursorFollowChange"),
     "ResizeChange": (".host", "ResizeChange"),
-    # CLI
-    "CliContext": (".cli", "CliContext"),
-    "CliRunner": (".cli", "CliRunner"),
-    "Renderer": (".cli", "Renderer"),
-    "HeightRenderer": (".cli", "HeightRenderer"),
-    "Fidelity": (".cli", "Fidelity"),
-    "Format": (".cli", "Format"),
-    "Tag": (".cli", "Tag"),
-    "HelpArg": (".cli", "HelpArg"),
-    "OutputMode": (".cli", "OutputMode"),
-    "add_cli_args": (".cli", "add_cli_args"),
-    "detect_context": (".cli", "detect_context"),
-    "parse_fidelity": (".cli", "parse_fidelity"),
-    "parse_format": (".cli", "parse_format"),
-    "parse_mode": (".cli", "parse_mode"),
-    "parse_zoom": (".cli", "parse_zoom"),
-    "resolve_mode": (".cli", "resolve_mode"),
-    "run_cli": (".cli", "run_cli"),
-    "AppCommand": (".cli", "AppCommand"),
-    "AppRunner": (".cli", "AppRunner"),
-    "run_app": (".cli", "run_app"),
+    # The renderer contract
+    "Renderer": (".core.renderer", "Renderer"),
+    "HeightRenderer": (".core.renderer", "HeightRenderer"),
+    "Fidelity": (".core.fidelity", "Fidelity"),
     # Aesthetic + display
     "ASCII_ICONS": (".icon_set", "ASCII_ICONS"),
     "IconSet": (".icon_set", "IconSet"),

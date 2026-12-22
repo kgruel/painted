@@ -11,9 +11,8 @@ under the handler lock, and ``install`` routes ``sys.excepthook`` through
     logging.getLogger().addHandler(painted.PaintedHandler())
     painted.install()                       # uncaught tracebacks render too
 
-This lives at the package ROOT, not in ``cli/``: the ``_CLI_SEAMS`` tripwire is
-frozen at two, and nothing in ``cli/`` may import ``views``. Root modules may
-import ``views`` and ``core`` freely (precedent: ``inplace.py``).
+This is part of the library, not of ``cli/``: a log handler and an excepthook are not
+argv-driven, and a program that parses its own arguments still wants both.
 """
 
 from __future__ import annotations

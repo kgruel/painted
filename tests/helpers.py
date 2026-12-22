@@ -10,8 +10,14 @@ import ast
 import io
 from pathlib import Path
 
-from painted import Block, Cell, CliContext, Fidelity, Style, Zoom
-from painted.cli import OutputMode
+from painted import (
+    Block,
+    Cell,
+    Fidelity,
+    Style,
+    Zoom,
+)
+from painted.cli import CliContext, OutputMode
 from painted.core.writer import print_block
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

@@ -43,7 +43,7 @@ styled output). Same subject, three tiers, because three shapes.
 
 | # | Tier | Dir | Catches | Test shape |
 |---|------|-----|---------|-----------|
-| 0 | **Arch** | `tests/unit/test_architecture_invariants.py` | layering/import violations, unfrozen state dataclasses, boundary leaks, release-stamp/changelog drift | AST-parses source or reads a repo manifest; **never imports or executes** — pure structure |
+| 0 | **Arch** | `tests/unit/test_architecture_*.py` | layering/import violations, unfrozen state dataclasses, boundary leaks, release-stamp/changelog drift | an [archpin](https://github.com/kgruel/archpin) rule plus a planted violation (`_rules`), or an AST/manifest check (`_invariants`); structure only |
 | — | **Lint** | (`ty` + `ruff` over `src/`, `tests/typing/`) | type errors, format drift | static analysis; no tests |
 | 1 | **Smoke** | `tests/smoke/` | import cycles, broken lazy-facade entries, a demo/tour/slide that raises at all | cheapest thing that can *fail*; imports run, often in a **fresh subprocess** |
 | 2 | **Unit** | `tests/unit/` | a specific behavior or regression of one unit | `f(fixed input) → assert exact output` |
@@ -78,7 +78,8 @@ tier either: it's the curated tree `ty` type-checks (see below), executed by not
 | CLI flag surface, mode dispatch, `run_cli`/`run_app`, exit codes, JSON/live/plain delivery | `tests/integration/` | the assembled path, not a piece of it |
 | a TUI Surface/Layer (keys, navigation, modal layers, emissions) | `tests/unit/test_<name>_app.py` via **TestSurface** | app behavior graduated out of demos into unit tests driven by replay |
 | a new public export on `painted.core`/`views`/`display`/`publish` | `tests/unit/test_public_api.py` (add to the snapshot) | the semver-major tripwire is bidirectional — a new stable name must be a conscious entry |
-| an import/layering rule, a new frozen state type, or a repo-level consistency rule (the version stamp vs the changelog's newest released section) | `tests/unit/test_architecture_invariants.py` | structural law, decided without executing anything |
+| an import/layering rule, or any "X appears only in Y" rule | `tests/unit/test_architecture_rules.py`: a rule function, a named test, and a `_PLANTS` entry | archpin holds permitted sites to an exact, shrink-only ledger; the plant proves the rule can fail |
+| a new frozen state type, or a repo-level consistency rule (the version stamp vs the changelog's newest released section) | `tests/unit/test_architecture_invariants.py` | needs painted at runtime, or a manifest archpin does not read |
 | a render-model law (destination independence, omission evidence, no downstream policy) | `tests/unit/test_render_model_laws.py` (+ `tests/integration/test_cross_host_content.py` for law 1) | the laws the audit verified by reading are pinned by test |
 | a new demo | nothing per-demo — the liveness smoke (`tests/smoke/test_demo_liveness.py`) renders every demo at every zoom; styled/invariant contracts go to the appearance/property tiers | see `demos/CLAUDE.md` |
 | a new *published overload* / typed surface | `tests/typing/` (type-checked, never run) | pins guarantees `assert_type` can see but runtime can't |
@@ -118,8 +119,8 @@ frame-text snapshots (frame text is brittle; state and emissions are the contrac
 **The two semver tripwires.** `test_public_api.py` pins the stable library surface
 (`core`/`views`/`display`/`publish`) as a committed `frozenset`, checked *bidirectionally*
 against `__all__` — removing a name is a MAJOR break, and adding one silently is caught too
-(the diff is the review). `test_architecture_invariants.py` pins layering: framework may
-reach the renderer only through lazy imports, state dataclasses must be `frozen=True`, etc.
+(the diff is the review). `test_architecture_rules.py` pins layering, runtime
+dependencies, frozen dataclasses and private names.
 Both encode the precedent *state the contract → encode it as a law → guard it* — never let
 a guarantee live only in prose.
 

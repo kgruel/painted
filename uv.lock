@@ -1,6 +1,19 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
+resolution-markers = [
+    "python_full_version >= '3.12'",
+    "python_full_version < '3.12'",
+]
+
+[[package]]
+name = "archpin"
+version = "0.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/3d/53/2ea710594ac1418c672900e4a6ff6b712382e0a96e610b781b841b844446/archpin-0.2.0.tar.gz", hash = "sha256:7a843de7d14f1bf2f0c8663e111e3ca133c9e666d69dbca721445c91cd71c81c", size = 96311, upload-time = "2026-12-22T05:16:11.705Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ce/cc/643c3f80b62c4d5784e94b1c265d8bc21097621492b96d1c2cd107489833/archpin-0.2.0-py3-none-any.whl", hash = "sha256:d02280a8243ede0d2de7f64a9f3074016f87722d192a14b7e0314a4dcb23915a", size = 17708, upload-time = "2026-12-22T05:16:10.716Z" },
+]
 
 [[package]]
 name = "colorama"
@@ -155,6 +168,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "archpin", marker = "python_full_version >= '3.12'" },
     { name = "hypothesis" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -168,6 +182,7 @@ requires-dist = [{ name = "wcwidth", specifier = ">=0.2" }]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "archpin", marker = "python_full_version >= '3.12'", specifier = ">=0.2.0,<0.3" },
     { name = "hypothesis", specifier = ">=6.0" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-asyncio", specifier = ">=0.23" },

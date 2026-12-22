@@ -28,17 +28,15 @@ from painted import (
     ROUNDED,
     Align,
     Block,
-    CliContext,
     Fidelity,
     Line,
-    OutputMode,
     Style,
     border,
     join_horizontal,
     join_vertical,
     print_block,
-    run_cli,
 )
+from painted.cli import CliContext, OutputMode, run_cli
 from painted.tui import Surface
 from painted.views import AUTO, Column, Fill, TableState, current_palette, table
 

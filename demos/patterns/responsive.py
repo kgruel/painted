@@ -29,9 +29,7 @@ from dataclasses import dataclass
 from painted import (
     Align,
     Block,
-    CliContext,
     Fidelity,
-    OutputMode,
     Style,
     Wrap,
     Zoom,
@@ -42,9 +40,9 @@ from painted import (
     pad,
     print_block,
     truncate,
-    run_cli,
     ROUNDED,
 )
+from painted.cli import CliContext, OutputMode, run_cli
 from painted.palette import current_palette
 from painted.tui import Surface
 

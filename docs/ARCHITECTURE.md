@@ -194,7 +194,7 @@ Push(layer)         # add new layer on top
 
 ## Module Map
 
-The source is organized into four subsystems. Layer boundaries are enforced by architecture tests: `core/` is self-contained; `views/`, `cli/`, and `tui/` each import only from `core/` and root-level modules.
+The source is organized into four subsystems. Each imports only from the ones before it: `core/`, then `views/` and the library modules at the package root, then `tui/`, then `cli/`. Enforced by `test_layers_import_only_downward`.
 
 | Subsystem | Module | Responsibility |
 |-----------|--------|---------------|

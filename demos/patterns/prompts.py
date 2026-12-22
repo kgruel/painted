@@ -22,8 +22,8 @@ import io
 import sys
 from dataclasses import dataclass
 
-from painted import Block, Fidelity, Style, join_vertical, run_cli, truncate
-from painted.cli import Confirm, Select
+from painted import Block, Fidelity, Style, join_vertical, truncate
+from painted.cli import Confirm, run_cli, Select
 from painted.cli.prompts import PromptSession
 
 # --- Declarations the demo resolves — never rendered interactively, only

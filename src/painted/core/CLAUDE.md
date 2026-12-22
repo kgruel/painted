@@ -26,8 +26,8 @@ invariant bites *where*, so you know what to read before you touch it.
 
 - **Self-contained.** `core/` may import stdlib, `wcwidth`, and a few root
   modules it depends on (`palette`, `icon_set`, `refs`) — but never `views/`,
-  `cli/`, or `tui/`. Gated by `test_core_is_self_contained`
-  (`tests/unit/test_architecture_invariants.py`). A cross-layer need means the
+  `cli/`, or `tui/`. Gated by `test_layers_import_only_downward`
+  (`tests/unit/test_architecture_rules.py`). A cross-layer need means the
   code belongs one layer up, not a new import here.
 - **Frozen everything.** `Style`, `Cell`, `Span`, `Line` are frozen dataclasses;
   `Block` is hand-frozen (`__slots__` + a `_frozen` guard in `__setattr__`).

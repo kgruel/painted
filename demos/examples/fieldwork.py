@@ -33,17 +33,8 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
-from painted import (
-    Block,
-    Fidelity,
-    Style,
-    Wrap,
-    fit_to_width,
-    join_vertical,
-    print_block,
-    run_cli,
-)
-from painted.cli import OutputMode, Tag
+from painted import Block, Fidelity, Style, Wrap, fit_to_width, join_vertical, print_block
+from painted.cli import OutputMode, Tag, run_cli
 from painted.palette import current_palette
 from painted.tui import Region, Surface
 

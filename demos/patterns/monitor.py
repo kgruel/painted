@@ -16,15 +16,8 @@ from __future__ import annotations
 
 import sys
 
-from painted import (
-    Block,
-    Fidelity,
-    Style,
-    join_horizontal,
-    join_vertical,
-    run_cli,
-    truncate,
-)
+from painted import Block, Fidelity, Style, join_horizontal, join_vertical, truncate
+from painted.cli import run_cli
 from painted.views import current_palette
 
 

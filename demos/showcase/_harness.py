@@ -28,8 +28,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from painted import ROUNDED, Block, border, join_vertical, run_cli
-from painted.cli import HelpArg, Tag
+from painted import ROUNDED, Block, border, join_vertical
+from painted.cli import HelpArg, Tag, run_cli
 
 __all__ = ["ShowcaseArg", "plate", "showcase_main"]
 

@@ -28,10 +28,10 @@ from painted import (
     join_horizontal,
     join_vertical,
     pad,
-    run_cli,
     truncate,
     ROUNDED,
 )
+from painted.cli import run_cli
 from painted.core.doc import Def, Defs, Doc, Prose, Section, doc_lens
 from painted.core.fidelity import Fidelity
 

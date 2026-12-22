@@ -15,7 +15,7 @@ stderr-routed refusal — testable with a faked ``stdin.isatty()`` and no termin
 
 Interactive rungs: cooked-mode rendering lives in the private sibling
 ``cli/_prompt_line.py`` (LINE, the accessibility floor) and raw-mode repaint in
-``.._prompt_cell`` (CELL, the top rung), both imported lazily from
+``cli/_prompt_cell.py`` (CELL, the top rung), both imported lazily from
 :meth:`PromptSession._render_interactive` — the one point this module reaches
 past DECLARED. Every danger tier resolves at both rungs: a ``danger=HARD``
 ``Confirm`` renders its type-the-challenge ceremony (§9) — only the exact
@@ -730,7 +730,7 @@ class PromptSession:
             from ..keyboard import cbreak_supported
 
             if cbreak_supported(self._stdin):
-                from .._prompt_cell import resolve_cell
+                from ._prompt_cell import resolve_cell
 
                 return resolve_cell(p, stdin=self._stdin, stderr=sys.stderr)
 
@@ -762,7 +762,7 @@ class PromptSession:
         an answer the invocation doesn't show"). ``suffix`` is the only
         difference between the two: ``" (default)"`` marks an answer nobody
         chose; an interactively-asked answer gets none. Drawn with core
-        primitives only (never ``views`` — the cli→views boundary) and
+        primitives only, and
         imported lazily here, the single point this module touches the
         renderer. Fidelity follows :attr:`_use_ansi` (§8): piped stderr —
         or ``--plain`` at any TTY — renders plain, no ANSI.

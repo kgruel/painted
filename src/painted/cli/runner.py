@@ -321,11 +321,9 @@ class CliRunner(Generic[T]):
                     "(fidelity.visible), so each --{tag} flag would be dead "
                     "(docs/RENDERER_CONTRACT_DESIGN.md §4)"
                 )
-            # The default renderer lives at the root, not here: cli may not import
-            # views (the layer tripwire), so the bridge to the transcription lens
-            # is a root module the runner references (docs/…§4). Import is lazy —
-            # `import painted.cli` stays views-free until a bare tool actually runs.
-            from .._transcription import transcription_renderer
+            # Lazy, so `import painted.cli` stays views-free until a bare tool runs
+            # (docs/RENDERER_CONTRACT_DESIGN.md §4).
+            from ._transcription import transcription_renderer
 
             self.renderer = transcription_renderer
 

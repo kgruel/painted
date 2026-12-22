@@ -24,10 +24,10 @@ from painted import (
     join_horizontal,
     join_vertical,
     pad,
-    run_cli,
     truncate,
     ROUNDED,
 )
+from painted.cli import run_cli
 from painted.icon_set import current_icons
 from painted.palette import current_palette
 from painted.tui import Layer, Pop, Push, Quit, Stay, Surface, TestSurface, render_layers

@@ -18,17 +18,8 @@ import io
 import sys
 from dataclasses import dataclass
 
-from painted import (
-    Block,
-    Fidelity,
-    Style,
-    border,
-    join_vertical,
-    pad,
-    run_cli,
-    truncate,
-    ROUNDED,
-)
+from painted import Block, Fidelity, Style, border, join_vertical, pad, truncate, ROUNDED
+from painted.cli import run_cli
 from painted._timer import FrameTimer
 from painted.palette import current_palette
 from painted.tui import Buffer, Layer, Pop, Push, Quit, Stay, Surface, render_layers

@@ -138,13 +138,10 @@ NOT required for this change and should not ride along. *(Buried 2026-06-10
   already did. Nothing to add; the open question was answered before it was
   asked. (Corrected 2026-06-10 — the original resolution said "deferred"
   without checking.)
-- **Architecture seam** → `StreamSurface` subclasses `tui.Surface`, so it
-  crosses the `cli ↛ tui` invariant. This is the ONE sanctioned crossing: the
-  two-tier contract makes the CLI framework the orchestrator of *both* live
-  tiers, so it must reach the alt-screen delivery. Carved as a file-scoped
-  exception in `test_cli_does_not_import_tui` (`_CLI_SEAMS`); every other
-  `cli → tui` import still fails the guard. The import is lazy (inside
-  `_run_live_surface`), so `import painted` never pays for tui.
+- **Placement** → `StreamSurface` subclasses `tui.Surface` and lives in `cli/`.
+  The CLI framework orchestrates both live tiers, and it sits above `tui` (§8,
+  amended 2026-12-21). The import is lazy (inside `_run_live_surface`), so
+  `import painted` never pays for tui.
 - **`-i` / `--live` convergence (§6)** → realized. With `live_delivery=
   "surface"`, INTERACTIVE falls through to the alt-screen live path, so `-i`
   and `--live` deliver identically. The demos' hand-rolled `LifeSurface` /
@@ -178,18 +175,23 @@ times render+write around each frame; `StreamSurface` times
 - **Demos/apps carry no measurement code** — no `frame_ms` state, no
   `perf_counter` choreography. Any `fetch_stream` app gets the gauge for
   one keyword; the final deposit carries the run's last reading.
-- **Second architecture seam**: `live_meter.py → painted.views` (the gauge
-  renderer is views' public `cost_meter`; re-implementing it in cli would
-  undo the component graduation). File-scoped in `_CLI_SEAMS`, lazy
-  import. Pipes and static output are never dressed — there is no delivery
-  being measured.
+- **The gauge renderer is views' public `cost_meter`**, imported lazily by
+  `live_meter.py`. Pipes and static output are never dressed — there is no
+  delivery being measured.
 
-**Seam tripwire (ratified 2026-06-10)**: `_CLI_SEAMS` never grows past two.
-Both seams are delivery concerns — cli orchestrating how frames reach the
-terminal — so a third legitimate seam is evidence that a delivery layer
-exists and wants a name. The response is extraction (the seam files move
-below the `cli ↛ views/tui` boundary, shrinking the allowlist back toward
-zero), never a third entry. Re-layer, never relax.
+**Layering (amended 2026-12-21, ratified Kyle): `cli` is the top layer.** It may
+import anything in painted, and nothing in painted may import it:
+
+    core < library (views, delivery, diagnostics) < tui < cli < painted's own command
+
+This replaces the seam tripwire of 2026-06-10, which forbade `cli → views` and
+`cli → tui` with a two-entry allowlist (`_CLI_SEAMS`) and answered a third
+crossing with "re-layer, never relax". Three more crossings did arrive, `host`,
+`_transcription` and `_prompt_cell`, and each was placed at the package root,
+where the check did not look. The allowlist stayed at two while the crossings
+reached five. The order above has no exceptions and classifies every module,
+root ones included, so a crossing has nowhere to hide. Gated by
+`test_layers_import_only_downward`.
 
 ## 9. Deferred items closed (2026-06-10)
 
@@ -223,11 +225,9 @@ shared substance. It isn't:
 What survives of the idea: if consistency between deliveries ever feels at
 risk, the cheap unification is a shared *delivery-equivalence law* — same
 frame sequence, same final screen content on both paths. Unify the spec,
-not the implementation. Revisit triggers: the seam tripwire firing (a
-delivery layer extraction puts both translators in one package with a
-forcing function), or InPlace growing sustained-composition ambitions
+not the implementation. Revisit trigger: InPlace growing sustained-composition ambitions
 (multi-region dashboards on the normal screen), where per-cell damage
-starts paying. Neither is on the roadmap.
+starts paying. Not on the roadmap.
 
 ## 10. Oversized frames — the declared behavior (0.10, ratified)
 

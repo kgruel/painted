@@ -1,6 +1,6 @@
 """Import-smoke tier — the cheapest test that can fail.
 
-`test_architecture_invariants.py` only AST-*parses* source; it never executes an
+`test_architecture_rules.py` only AST-*parses* source; it never executes an
 import, so it cannot catch an import-time cycle or a broken lazy-import entry.
 This tier does.
 
@@ -106,6 +106,33 @@ def test_lazy_facade_resolves_every_public_export() -> None:
         + result.stdout.replace("||", "\n")
         + result.stderr
     )
+
+
+_RENDERER_ALONE_SCRIPT = """
+import importlib, sys
+
+for module in ("painted", "painted.core", "painted.views", "painted.tui",
+               "painted.display", "painted.publish", "painted.diagnostics"):
+    mod = importlib.import_module(module)
+    for name in mod.__all__ if hasattr(mod, "__all__") else dir(mod):
+        getattr(mod, name)
+        loaded = sorted(m for m in sys.modules if m.startswith("painted.cli"))
+        if loaded:
+            print(f"{module}.{name} loaded {loaded}")
+            sys.exit(1)
+print("OK")
+"""
+
+
+def test_renderer_names_never_load_the_cli() -> None:
+    """Everything outside ``painted.cli`` works without loading it.
+
+    The archpin layer rule reads import statements. The facades resolve names from
+    string tables it cannot follow, and that is where ``Fidelity`` once pulled in the
+    CLI. This touches every public name for real.
+    """
+    result = _run(_RENDERER_ALONE_SCRIPT)
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 _LAZY_FACADE_COLD_SCRIPT = """

@@ -224,14 +224,10 @@ move: the root form adds a public `cbreak_supported(stream)` probe
 (read-only, answering "can we?" *before* any terminal mutation), a blocking
 `read_key()` for prompt use, and an injectable stream (§10); the Surface's
 own non-blocking poll shares the same key classifier. `cli/prompts.py`
-never imports `tui/` — and the CELL render loop itself lives at root too,
-in `_prompt_cell.py`, for the identical reason: `cli` may not import
-`views`, and `_CLI_SEAMS` is frozen at two ("re-layer, never relax" — a
-third seam is evidence a delivery layer wants a name, not a third allowlist
-entry), so the `ListState`/`TextInputState` components CELL binds are
-reached from root, never from inside `cli/`. root→`views` and root→`cli`
-are the precedented edges — the same shape `inplace.py` and
-`diagnostics.py` already take.
+never imports `tui/`. The CELL render loop lives beside it in
+`cli/_prompt_cell.py`, imported lazily so that declaring a prompt does not load
+the view components it binds. (Amended 2026-12-21: it sat at the package root
+while `cli` was forbidden to import `views`; see LIVE_DELIVERY_DESIGN §8.)
 
 ## 6. The declaration — one primitive, three domain shapes (RATIFIED 2026-07-07)
 

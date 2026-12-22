@@ -71,7 +71,8 @@ All immutable. All return new Blocks. Still just printing — no state, no frame
 **Trigger**: I need `-v`/`-q`, `--json`, pipe detection, help text. This is where you cross from the rendering library into the CLI framework.
 
 ```python
-from painted import run_cli, Fidelity, Block
+from painted import Block, Fidelity
+from painted.cli import run_cli
 
 def renderer(data: dict, fidelity: Fidelity, width: int | None) -> Block:
     return status_view(data, zoom=fidelity.depth, width=width)

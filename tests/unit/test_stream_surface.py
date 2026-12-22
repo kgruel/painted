@@ -45,13 +45,13 @@ import pytest
 from painted import (
     Block,
     Capabilities,
-    CliContext,
     Fidelity,
     RefScheme,
     Style,
     Zoom,
     current_capabilities,
 )
+from painted.cli import CliContext
 from painted.cli.runner import CliRunner
 from painted.cli.stream_surface import StreamSurface
 from painted.cli.types import OutputMode
