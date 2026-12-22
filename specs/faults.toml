@@ -2469,3 +2469,39 @@ old = '''
 new = '''
         for i in fill_idx:
             w = max('''
+
+[[fault]]
+id = "B6"
+promise = "composition"
+what = "a callout's detail is not muted"
+caught_by = ["tests/property/test_callout.py::test_each_part_is_one_row"]
+[[fault.edits]]
+file = "views/components/_callout.py"
+old = '''
+Span(_one_line(detail), muted)'''
+new = '''
+Span(_one_line(detail))'''
+
+[[fault]]
+id = "B7"
+promise = "composition"
+what = "a callout's box is not in the color of its severity"
+caught_by = ["tests/property/test_callout.py::test_a_box_goes_round_the_callout_and_counts_toward_the_width"]
+[[fault.edits]]
+file = "views/components/_callout.py"
+old = '''
+LIGHT, role)'''
+new = '''
+LIGHT)'''
+
+[[fault]]
+id = "B8"
+promise = "composition"
+what = "big text is mirrored"
+caught_by = ["tests/property/test_big_text.py::test_filled_text_shows_the_pixels_of_the_font"]
+[[fault.edits]]
+file = "views/big_text.py"
+old = '''
+[(byte >> col) & 1 for col in range(8)]'''
+new = '''
+[(byte >> (7 - col)) & 1 for col in range(8)]'''
