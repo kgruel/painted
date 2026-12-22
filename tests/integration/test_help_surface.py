@@ -89,6 +89,19 @@ def test_an_app_commands_help_lists_exactly_what_app_parser_holds(capsys):
     assert {"-i", "--static", "--no-input"} <= listed
 
 
+def test_what_app_parser_leaves_out_is_what_an_app_command_cannot_say():
+    shared = {**_OPTIONS["tags"], **_OPTIONS["prompts"], **_OPTIONS["args"]}
+    subparsers = app_parser([AppCommand("log", "Log", lambda argv: 0, **shared)])._subparsers
+    assert subparsers is not None
+    held = _spellings(subparsers._group_actions[0].choices["log"])
+    everything = {key: value for option in _OPTIONS.values() for key, value in option.items()}
+    accepted = _spellings(
+        CliRunner(renderer=_renderer, fetch=lambda: "x", **everything)._get_parser()
+    )
+    assert accepted - held == {"--live", "--brief", "--max-chars", "--max-lines"}
+    assert held <= accepted
+
+
 def _help(argv, capsys, **options):
     code = run_cli(argv, renderer=_renderer, fetch=lambda: "x", prog="tool", **options)
     return code, capsys.readouterr().out

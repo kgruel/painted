@@ -408,13 +408,20 @@ def app_parser(
         argcomplete.autocomplete(app_parser(COMMANDS, prog="hlab"))
         sys.exit(run_app(sys.argv[1:], COMMANDS, prog="hlab"))
 
-    Every command is a subparser holding what the command declares (``add_args``,
-    ``tags``, ``prompts``) plus the framework's flags. Building it loads no renderer
-    and runs no handler.
+    Every command is a subparser holding what its ``AppCommand`` declares
+    (``add_args``, ``tags``, ``prompts``) plus the flags every ``run_cli`` command
+    takes. Building it loads no renderer and runs no handler.
 
-    Two things are left out rather than guessed. ``--live``, because an
-    ``AppCommand`` does not say whether its handler streams. And a ``default`` command's bare arguments, because argparse has no
-    way to spell "a command name or else that command's first argument".
+    A handler is opaque, so the parser can differ from what the handler accepts:
+
+    - ``--live``, depth aliases and ``--max-chars``/``--max-lines`` are left out: an
+      ``AppCommand`` has no field that says its handler declares them. ``help_args``
+      are left out too, since they describe arguments without declaring them.
+    - A handler that never calls ``run_cli`` still gets the framework's flags here.
+    - Nothing checks that ``add_args``, ``tags`` and ``prompts`` are the ones the
+      handler passes to ``run_cli``.
+    - A ``default`` command's bare arguments are left out: argparse can't spell "a
+      command name, or else that command's first argument".
     """
     root = argparse.ArgumentParser(prog=prog, add_help=False)
     root.add_argument("-h", "--help", action="help", help=argparse.SUPPRESS)
