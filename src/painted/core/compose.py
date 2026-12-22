@@ -25,6 +25,18 @@ class Align(Enum):
 _SPACE_CELL = Cell(" ", Style())
 
 
+def _made(
+    rows: Sequence[Sequence[Cell]],
+    width: int,
+    *,
+    ref: str | None = None,
+    refs: Sequence[Sequence[str | None]] | None = None,
+) -> Block:
+    """A Block of rows put together here out of whole characters, so there is nothing to check."""
+    lanes = None if refs is None else tuple(map(tuple, refs))
+    return Block._create(tuple(map(tuple, rows)), width, ref=ref, refs=lanes)
+
+
 def join_horizontal(*blocks: Block, gap: int = 0, align: Align = Align.START) -> Block:
     """Join blocks left-to-right with optional gap and vertical alignment."""
     if not blocks:
@@ -104,7 +116,7 @@ def join_horizontal(*blocks: Block, gap: int = 0, align: Align = Align.START) ->
                 rows[row_idx].extend([gap_cell] * gap)
                 refs_rows[row_idx].extend([None] * gap)
 
-    return Block(rows, total_width, refs=refs_rows)
+    return _made(rows, total_width, refs=refs_rows)
 
 
 def join_vertical(*blocks: Block, gap: int = 0, align: Align = Align.START) -> Block:
@@ -165,8 +177,8 @@ def join_vertical(*blocks: Block, gap: int = 0, align: Align = Align.START) -> B
                 refs_rows.append([None] * max_width)
 
     if refs_rows is None:
-        return Block(rows, max_width)
-    return Block(rows, max_width, refs=refs_rows)
+        return _made(rows, max_width)
+    return _made(rows, max_width, refs=refs_rows)
 
 
 def pad(
@@ -222,7 +234,7 @@ def pad(
         rows.append([space] * new_width)
         refs_rows.append([None] * new_width)
 
-    return Block(rows, new_width, refs=refs_rows)
+    return _made(rows, new_width, refs=refs_rows)
 
 
 def _paint_title_run(top_row: list[Cell], text: str, style: Style, pos: int, limit: int) -> int:
@@ -376,7 +388,7 @@ def border(
 
     if refs_rows is None:
         return Block._create(tuple(rows), new_width, ref=block.ref)
-    return Block(rows, new_width, refs=refs_rows)
+    return _made(rows, new_width, refs=refs_rows)
 
 
 def truncate(block: Block, width: int, ellipsis: str | None = None) -> Block:
@@ -442,8 +454,8 @@ def truncate(block: Block, width: int, ellipsis: str | None = None) -> Block:
                 refs_rows.append(new_refs)
 
     if refs_rows is None:
-        return Block(rows, width, ref=block.ref)
-    return Block(rows, width, refs=refs_rows)
+        return _made(rows, width, ref=block.ref)
+    return _made(rows, width, refs=refs_rows)
 
 
 def rule(width: int, *, char: str | None = None, style: Style | None = None) -> Block:
@@ -581,9 +593,9 @@ def vslice(block: Block, offset: int, height: int) -> Block:
 
     rows = [list(block.row(r)) for r in range(offset, end)]
     if block._refs is None:
-        return Block(rows, block.width, ref=block.ref)
+        return _made(rows, block.width, ref=block.ref)
     refs_rows = [list(block._refs[r]) for r in range(offset, end)]
-    return Block(rows, block.width, refs=refs_rows)
+    return _made(rows, block.width, refs=refs_rows)
 
 
 def _valign_offset(block_height: int, container_height: int, align: Align) -> int:

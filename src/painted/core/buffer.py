@@ -133,7 +133,8 @@ class Buffer:
         start, stop = max(left - x, 0), min(right - x, len(row))
         if start >= stop or not top <= y < bottom:
             return
-        row = cut_row(row, start, stop)
+        if start or stop < len(row):
+            row, refs = cut_row(row, start, stop), refs and refs[start:stop]
         first = y * self.width + x + start
         end = first + len(row)
 
@@ -145,7 +146,7 @@ class Buffer:
         cells[first:end] = row
 
         if refs is not None:
-            self._ensure_refs()[first:end] = refs[start:stop]
+            self._ensure_refs()[first:end] = refs
         elif ref is not None:
             self._ensure_refs()[first:end] = [ref] * len(row)
         elif self._refs is not None:
