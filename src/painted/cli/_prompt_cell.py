@@ -62,33 +62,16 @@ def resolve_cell(
     ``InPlaceRenderer`` bound explicitly to ``stderr`` (never the module's
     import-time stdout default — prompt UI draws on stderr, §8).
     """
-    renderer = InPlaceRenderer(stream=stderr)
-    keyboard = KeyboardInput(stream=stdin) if key_source is None else None
-    renderer.__enter__()
-    if keyboard is not None:
-        keyboard.__enter__()
-        read: Callable[[], str | None] = keyboard.read_key
-    else:
-        assert key_source is not None
-        read = key_source
-
-    try:
-        answer = _run(prompt, renderer, read)
-    finally:
-        # One cleanup for every exit — answer, abort, or a clear() that itself
-        # raises (§7). Ordering: restore the terminal (cbreak exit) FIRST, so a
-        # stderr that raises mid-clear can never leak raw mode; then settle the
-        # region (on answer it clears, so the caller's record line lands where
-        # the live region was — the region *becomes* the record). The inner
-        # try/finally makes ``renderer.__exit__`` (show cursor) unconditional
-        # even if ``clear()`` raises.
+    with InPlaceRenderer(stream=stderr) as renderer:
         try:
-            if keyboard is not None:
-                keyboard.__exit__()
-            renderer.clear()
+            if key_source is not None:
+                return _run(prompt, renderer, key_source)
+            with KeyboardInput(stream=stdin) as keyboard:
+                return _run(prompt, renderer, keyboard.read_key)
         finally:
-            renderer.__exit__()
-    return answer
+            # After the keyboard is given back, so a stderr that raises can't leak raw
+            # mode. The region clears for the record line that takes its place (§7).
+            renderer.clear()
 
 
 def _next_key(read: Callable[[], str | None]) -> str:

@@ -1,0 +1,14 @@
+{
+  "file": "src/painted/_terminal.py",
+  "covered": [
+    "Hold.take",
+    "Hold.give_back",
+    "Hold._suspend",
+    "Hold._resume",
+    "_suspend_all",
+    "_killed",
+    "_stopped",
+    "_watch"
+  ],
+  "sha256": "140696143c2a3aad777e2407ac502c69d84613645daf12ffed84e709f9836192"
+}

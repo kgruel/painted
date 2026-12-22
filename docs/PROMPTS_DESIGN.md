@@ -417,7 +417,9 @@ While a prompt is open, drawing included, Ctrl-C aborts it whatever handler
 was installed:
 asyncio's own only cancels the task, which left the read waiting and let
 the next Enter accept the default (fixed 2026-12-21). An ignored SIGINT
-stays ignored.
+stays ignored. A signal that kills restores the terminal first, and Ctrl-Z
+gives it to the shell; after `fg` the question is drawn again
+(LIVE_DELIVERY_DESIGN §11).
 
 HARD's decline on a mismatch carries the same information at both rungs,
 presented at each rung's own register: LINE prints an explicit inline note

@@ -77,6 +77,7 @@ tier either: it's the curated tree `ty` type-checks (see below), executed by not
 | an invariant that should hold for *any* input (width math, compose arithmetic, writer totality, frozen-state round-trips) | `tests/property/` | Hypothesis proves the law, not one case |
 | what a `Block` *looks like* (color, bold, borders, a palette role, a ref/link) | `tests/appearance/` | the char+style+ref grid is the contract object; plain-text asserts can't see Style |
 | CLI flag surface, mode dispatch, `run_cli`/`run_app`, exit codes, JSON/live/plain delivery | `tests/integration/` | the assembled path, not a piece of it |
+| when a terminal mode is taken or given back, or a signal is handled | `specs/terminal.spock` (a `bug_` model) and `tests/integration/test_terminal_restore.py` | only a real pseudo-terminal shows what the shell gets back; `tests/pty_job.py` runs the program as a shell's job |
 | a TUI Surface/Layer (keys, navigation, modal layers, emissions) | `tests/unit/test_<name>_app.py` via **TestSurface** | app behavior graduated out of demos into unit tests driven by replay |
 | a new public export on `painted.core`/`views`/`display`/`publish` | `tests/unit/test_public_api.py` (add to the snapshot) | the semver-major tripwire is bidirectional — a new stable name must be a conscious entry |
 | an import/layering rule, or any "X appears only in Y" rule | `tests/unit/test_architecture_rules.py`: a rule function, a named test, and a `_PLANTS` entry | archpin holds permitted sites to an exact, shrink-only ledger; the plant proves the rule can fail |

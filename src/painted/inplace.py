@@ -44,6 +44,7 @@ from __future__ import annotations
 import sys
 from typing import TYPE_CHECKING, TextIO
 
+from ._terminal import Hold
 from .core.errors import LifecycleError
 from .core.writer import Writer, render_block_ansi, render_row_ansi
 
@@ -105,18 +106,23 @@ class InPlaceRenderer:
         self._height = 0  # lines written by last frame
         self._prev: Block | None = None  # last rendered frame, for row diffing
         self._active = False
+        self._hold = Hold(
+            lambda writer: writer.hide_cursor(),
+            lambda writer: writer.show_cursor(),
+            writer=self._writer,
+            resumed=self._redraw,
+        )
 
     def __enter__(self) -> InPlaceRenderer:
         """Enter context: hide cursor."""
-        self._writer.hide_cursor()
+        self._hold.take()
         self._active = True
         return self
 
     def __exit__(self, *args) -> None:
         """Exit context: show cursor."""
-        if self._active:
-            self._writer.show_cursor()
-            self._active = False
+        self._hold.give_back()
+        self._active = False
 
     def render(self, block: Block) -> None:
         """Render block, replacing previous output.
@@ -151,8 +157,16 @@ class InPlaceRenderer:
         evidence = _Block.text(marker, Style(dim=True))
         return join_vertical(vslice(block, 0, kept), evidence, gap=0)
 
-    def _render_frame(self, block: Block) -> None:
+    def _redraw(self, writer: Writer) -> None:
+        """Draw the last frame again where the cursor is: after Ctrl-Z the shell has
+        written below the old one."""
+        block, self._prev, self._height = self._prev, None, 0
+        if block is not None:
+            self._render_frame(block, writer.stream)
+
+    def _render_frame(self, block: Block, stream: TextIO | None = None) -> None:
         """Write a frame as-is — the shared body behind render/finalize."""
+        stream = stream if stream is not None else self._stream
         parts: list[str] = [_SYNC_BEGIN]
         if self._prev is not None and self._prev.height == block.height:
             parts.append(f"\x1b[{self._height}A")
@@ -183,10 +197,11 @@ class InPlaceRenderer:
                 # covers, then park the cursor at the end of the new content.
                 parts.append("\x1b[2K\n" * leftover + f"\x1b[{leftover}A")
         parts.append(_SYNC_END)
-        self._stream.write("".join(parts))
-        self._stream.flush()
+        # Before the write: if Ctrl-Z lands inside it, this is the frame to draw again.
         self._height = block.height
         self._prev = block
+        stream.write("".join(parts))
+        stream.flush()
 
     def clear(self) -> None:
         """Clear the last rendered content."""
@@ -214,6 +229,5 @@ class InPlaceRenderer:
                 )
             self._render_frame(block)
 
-        if self._active:
-            self._writer.show_cursor()
-            self._active = False
+        self._hold.give_back()
+        self._active = False

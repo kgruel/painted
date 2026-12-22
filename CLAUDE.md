@@ -93,6 +93,7 @@ Surface + Layer             # alt-screen TUI with keyboard + diff rendering
 | Renderer | `inplace.py` | InPlaceRenderer |
 | Host rung | `host.py` | ViewportAdapter + RenderKey/Plan/Frame/FrameToken/Hit — the omitted arm's host adapter: ticketed cache generations, resize matrix, anchor policy, frame identity, hit testing (HOST_RUNG_DESIGN §6); plus the inward host-event seam (`HostEvent` union + `HostEventSink`, §7) and `HostViewport`, the shared stateful controller both interactive surfaces compose (tui-independent, so cli's `StreamSurface` reaches it without a private cross-package import) (root, imports `views.assemble_frame` like `diagnostics.py`) |
 | Diagnostics | `diagnostics.py` | PaintedHandler, install, DEFAULT_THRESHOLDS (logging + excepthook glue; root, imports views) |
+| Renderer | `_terminal.py` | Hold — one change to the terminal and its way back, through exceptions, kills and Ctrl-Z; every module that changes a terminal mode uses it (root; `specs/terminal.spock`) |
 | Renderer | `keyboard.py` | KeyboardInput, cbreak_supported, read_key — the delivery layer's key-reading primitive (root; `tui/` re-exports) |
 | Renderer | `mouse.py` | MouseEvent — mouse protocol primitives (root; `tui/` re-exports) |
 | Framework | `cli/_prompt_cell.py` | CELL rung: raw-mode prompt rendering via `ListState`/`TextInputState` (imported lazily) |
@@ -223,7 +224,7 @@ docs/
   ZOOM_PATTERNS.md    # Lens zoom propagation patterns
   MODE_RESOLUTION.md  # AUTO mode collapse rules, capability filtering
   DEMO_PATTERNS.md    # TUI app pattern, demo organization
-  LIVE_DELIVERY_DESIGN.md  # Two-tier live contract; alt-screen LIVE path (implemented)
+  LIVE_DELIVERY_DESIGN.md  # Two-tier live contract; alt-screen LIVE path; giving the terminal back (implemented)
   FIDELITY_DESIGN.md  # Disclosure grammar: Tag declarations, consumption ladder (ratified, implemented)
   COMPLETION_DESIGN.md  # Shell completion: argcomplete reads app_parser/build_parser; what the parser holds and leaves out (implemented)
   DIAGNOSTICS_DESIGN.md  # Logging + tracebacks as renders: declared severity, the record tree, root-seam resolution (implemented)

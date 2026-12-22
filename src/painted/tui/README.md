@@ -31,6 +31,8 @@ asyncio.run(MyApp().run())
 
 `run()` is async: it enters alt screen, starts the keyboard + render loop, and diff-flushes only changed cells. `render()` takes no arguments — paint into `self._buf`.
 
+The terminal is given back however the app ends: `quit()`, an exception (one in `layout` or `on_stop` included), Ctrl-C, SIGTERM, SIGHUP or SIGQUIT. After Ctrl-Z and `fg` the app is laid out and repainted as after a resize. painted handles a signal only while `run()` holds the terminal and only if your app doesn't.
+
 ## HostSurface — the host rung (a renderer's Block, interactively)
 
 A `Surface` subclass that mounts a **semantic renderer** into the interactive

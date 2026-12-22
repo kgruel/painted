@@ -1,4 +1,5 @@
-// The order in which painted changes a terminal and gives it back.
+// The order in which painted changes a terminal and gives it back: Hold and the signal
+// handlers in src/painted/_terminal.py, and the teardown at the end of Surface.run.
 //
 // It says what happens in what order, not how. Execution may stop between any two steps:
 // an exception, Ctrl-C, a signal that kills, Ctrl-Z, or an error in the app's own teardown.

@@ -48,6 +48,7 @@ _LAYERS = {
         "painted",  # the root facade: renderer names only
         "painted.views.*",
         "painted._sparkline_core",
+        "painted._terminal",
         "painted._timer",
         "painted.capabilities",
         "painted.cursor",

@@ -271,3 +271,36 @@ would be a separate `run_cli` behavior and would swap delivery worlds
 mid-run); *refuse* turns a terminal resize into a crash in exactly the
 progress/spinner domain this tier exists for; *frame-must-fit as documented
 contract* is the forbidden silence wearing prose.
+
+## 11. Giving the terminal back (2026-12-22)
+
+Both tiers borrow the terminal: `InPlaceRenderer` hides the cursor, `Surface` also takes
+the alt screen, mouse reporting and raw input, and a prompt takes the cursor and raw
+input. Whoever has the terminal next finds it as painted found it, wherever the program
+stops. `specs/terminal.spock` is the model of the order; `_terminal.py` is the one
+implementation, and `Surface`, `InPlaceRenderer` and `KeyboardInput` all use it.
+
+- **The way back is noted before the change is made**, so no stop falls between them. What
+  an interrupted restore leaves is given back as the interpreter exits.
+- **SIGTERM, SIGHUP and SIGQUIT restore, then kill.** The process still dies by the
+  signal, at once: no `finally` runs, as before. painted handles a signal only while it
+  holds the terminal and only if the disposition is the default. A handler the app
+  installed runs instead, and one it installs meanwhile is left in place.
+- **Ctrl-Z restores, then stops.** After `fg` the modes are taken again; a `Surface` lays
+  out and repaints as after a resize, and an in-place region draws its last frame again
+  below what the shell wrote. A full-screen job resumed by `bg` is stopped by the system
+  before it draws; an in-place one goes on without hiding the shell's cursor.
+- **The app's teardown runs before the restore and can't prevent it.** Its error is raised
+  afterwards, on the normal screen.
+- **A resize is applied inside the loop**, so an error in `layout` or a host-event sink
+  ends the delivery like any other. asyncio only logs one raised in a signal callback.
+- **A terminal that has closed ends the loop.** Without that, an app that ignores SIGHUP
+  waits for ever for a key.
+- **Off the main thread no signal is touched**, because Python allows it nowhere else. The
+  restore on exit and on exceptions still holds there.
+
+Out of reach: SIGKILL and SIGSTOP; a kill while the main thread is inside a long call into
+C, which waits for the call to return; one that lands in the instant before the app itself
+starts to wait, which Python handles when the wait ends (painted's own waits are short, and
+a second kill always works); and a terminal paused by Ctrl-S, whose screen can't
+be written to, so a kill gives up on it after a second.
