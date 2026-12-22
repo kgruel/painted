@@ -2642,3 +2642,31 @@ old = '''
     if clear_eol and end < writer.size()[0]:'''
 new = '''
     if clear_eol:'''
+
+[[fault]]
+id = "N24"
+promise = "writer"
+what = "a style is reset only before plain text, so styles side by side add up"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+                parts.append(self.reset_style())
+                sgr = self.apply_style(current_palette().resolve_style(w.cell.style))
+                if sgr:
+                    parts.append(sgr)'''
+new = '''
+                sgr = self.apply_style(current_palette().resolve_style(w.cell.style))
+                parts.append(sgr or self.reset_style())'''
+
+[[fault]]
+id = "N25"
+promise = "writer"
+what = "columns a wide character covered are remembered without their row"
+caught_by = ["tests/property/test_screen.py::test_the_terminal_shows_each_frame_and_only_changes_are_sent"]
+[[fault.edits]]
+file = "core/writer.py"
+old = '''
+            if (w.x, w.y) in covered:'''
+new = '''
+            if any(w.x == x for x, _ in covered):'''
