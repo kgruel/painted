@@ -292,8 +292,8 @@ def noRoom : Question := ⟨"no room", [
   ("marker", fun r => { r with markerWins := true })]⟩
 
 def questionCases : List Made := [
-  textCase (unsettled marks "text") "an accent written as its own character" (plain "cafe\u0301!") none,
-  textCase (unsettled marks "text") "a mark on the last character that fits" (plain "e\u0301a") (some 1),
+  textCase (unsettled marks "text") "a mark with no composed form" (plain "fax\u0301!") none,
+  textCase (unsettled marks "text") "a mark on the last character that fits" (plain "x\u0301a") (some 1),
   textCase (unsettled marks "text") "a mark on a wide character" (plain "日\u0301a") (some 4),
   textCase (unsettled marks "text") "a zero width space" (plain "a\u200bb") (some 3),
   paintCase (unsettled leftover "paint") "left half of a styled wide character is left over"

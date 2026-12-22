@@ -1,24 +1,24 @@
 [
   {
-    "name": "an accent written as its own character",
+    "name": "a mark with no composed form",
     "kind": "text",
     "question": "marks",
-    "text": [{"text": "cafe\u0301!", "widths": [1, 1, 1, 1, 0, 1], "style": "plain"}],
+    "text": [{"text": "fax\u0301!", "widths": [1, 1, 1, 0, 1], "style": "plain"}],
     "width": null,
     "pad": "plain",
     "answers": {
-      "dropped": [["c", "plain"], ["a", "plain"], ["f", "plain"], ["e", "plain"], ["!", "plain"]],
-      "kept": [["c", "plain"], ["a", "plain"], ["f", "plain"], ["e\u0301", "plain"], ["!", "plain"]]
+      "dropped": [["f", "plain"], ["a", "plain"], ["x", "plain"], ["!", "plain"]],
+      "kept": [["f", "plain"], ["a", "plain"], ["x\u0301", "plain"], ["!", "plain"]]
     }
   },
   {
     "name": "a mark on the last character that fits",
     "kind": "text",
     "question": "marks",
-    "text": [{"text": "e\u0301a", "widths": [1, 0, 1], "style": "plain"}],
+    "text": [{"text": "x\u0301a", "widths": [1, 0, 1], "style": "plain"}],
     "width": 1,
     "pad": "plain",
-    "answers": {"dropped": [["e", "plain"]], "kept": [["e\u0301", "plain"]]}
+    "answers": {"dropped": [["x", "plain"]], "kept": [["x\u0301", "plain"]]}
   },
   {
     "name": "a mark on a wide character",
