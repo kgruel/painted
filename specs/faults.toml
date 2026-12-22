@@ -70,7 +70,7 @@ new = '''
 id = "W6"
 promise = "exact width"
 what = "table_lens skips the final fit_to_width"
-caught_by = ["tests/unit/test_table_lens.py::test_width_is_exact"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -94,7 +94,7 @@ new = '''
 id = "W8"
 promise = "exact width"
 what = "Fill columns drop the largest-remainder columns (CLIP)"
-caught_by = ["tests/unit/test_column_widths.py::TestFill::test_largest_remainder_is_deterministic"]
+caught_by = ["tests/property/test_column_widths.py::test_fill_columns_share_what_the_others_leave"]
 [[fault.edits]]
 file = "views/components/_table.py"
 old = '''
@@ -726,7 +726,7 @@ evidence_row(start, n - end - 1, max_width)'''
 id = "O6"
 promise = "omission evidence"
 what = "table evidence ignores rows above the window"
-open = "no test notices"
+caught_by = ["tests/property/test_column_widths.py::test_a_scrolled_table_counts_every_row_it_hides"]
 [[fault.edits]]
 file = "views/components/_table.py"
 old = '''
@@ -2019,7 +2019,7 @@ new = '''
 id = "L1"
 promise = "table_lens contract"
 what = "control characters deleted instead of replaced"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_nonbreak_controls_keep_a_space_in_formatted_cells_and_headers"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2031,7 +2031,7 @@ new = '''
 id = "L2"
 promise = "table_lens contract"
 what = "no scrub at the text boundary"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_nonbreak_controls_keep_a_space_in_formatted_cells_and_headers"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2043,7 +2043,7 @@ new = '''
 id = "L3"
 promise = "table_lens contract"
 what = "scrub covers C0 only (DEL and C1 pass)"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_nonbreak_controls_keep_a_space_in_formatted_cells_and_headers"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2055,7 +2055,7 @@ new = '''
 id = "L4"
 promise = "table_lens contract"
 what = "scrub misses the last C1 control (U+009F)"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_nonbreak_controls_keep_a_space_in_formatted_cells_and_headers"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2067,7 +2067,7 @@ new = '''
 id = "L5"
 promise = "table_lens contract"
 what = "scrub misses TAB"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_nonbreak_controls_keep_a_space_in_formatted_cells_and_headers"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2079,7 +2079,7 @@ new = '''
 id = "L6"
 promise = "table_lens contract"
 what = "explicit headers not scrubbed"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_explicit_styled_headers_keep_spaces_styles_refs_settings_and_caller_values"]
+caught_by = ["tests/property/test_table_lens.py::test_given_columns_are_used_as_they_are"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2091,7 +2091,7 @@ replace(span, text=span.text)'''
 id = "L7"
 promise = "table_lens contract"
 what = "header clone drops span refs"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_styled_ref_header_is_preserved_at_the_table_projection_boundary"]
+caught_by = ["tests/property/test_table_lens.py::test_a_header_reaches_table_with_its_refs_and_styles"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2103,7 +2103,7 @@ replace(span, text=scrub_control(span.text), ref=None)'''
 id = "L8"
 promise = "table_lens contract"
 what = "header clone drops line style"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_styled_ref_header_is_preserved_at_the_table_projection_boundary"]
+caught_by = ["tests/property/test_table_lens.py::test_a_header_reaches_table_with_its_refs_and_styles"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2118,7 +2118,7 @@ new = '''
 id = "L9"
 promise = "table_lens contract"
 what = "CR accepted"
-caught_by = ["tests/unit/test_table_lens_contract.py::test_multiline_input_is_refused_before_disclosure_or_clipping"]
+caught_by = ["tests/property/test_table_lens.py::test_a_line_break_anywhere_is_refused_at_every_depth"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2130,7 +2130,7 @@ new = '''
 id = "L10"
 promise = "table_lens contract"
 what = "bool counts as numeric"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_declared_enums_align_left_ordinary_numbers_right_and_overrides_win"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2142,7 +2142,7 @@ not isinstance(value, Enum)'''
 id = "L11"
 promise = "table_lens contract"
 what = "IntEnum counts as numeric"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_declared_enums_align_left_ordinary_numbers_right_and_overrides_win"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2154,7 +2154,7 @@ not isinstance(value, bool)'''
 id = "L12"
 promise = "table_lens contract"
 what = "missing field renders 'None'"
-caught_by = ["tests/unit/test_table_lens_contract.py::test_zero_field_rows_mixed_with_populated_records_keep_their_rows"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2166,7 +2166,7 @@ new = '''
 id = "L13"
 promise = "table_lens contract"
 what = "negative zoom renders the table"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_other_controls_are_valid_at_count_zoom"]
+caught_by = ["tests/property/test_table_lens.py::test_without_depth_or_fields_a_table_is_its_counts"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2178,7 +2178,7 @@ new = '''
 id = "L14"
 promise = "table_lens contract"
 what = "zero width falls through to validation"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_nonpositive_width_does_not_format_or_validate"]
+caught_by = ["tests/property/test_table_lens.py::test_no_width_shows_nothing_and_checks_nothing"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2190,7 +2190,7 @@ new = '''
 id = "L15"
 promise = "table_lens contract"
 what = "column-count mismatch ignored on empty data"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_empty_column_mismatch_has_no_empty_parentheses"]
+caught_by = ["tests/property/test_table_lens.py::test_columns_must_match_the_fields_and_the_refusal_is_safe_to_print"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2202,7 +2202,7 @@ new = '''
 id = "L16"
 promise = "table_lens contract"
 what = "row index in the refusal is one-based"
-caught_by = ["tests/unit/test_table_lens_contract.py::test_unsupported_row_refusal_identifies_index_type_and_remedy"]
+caught_by = ["tests/property/test_table_lens.py::test_a_row_that_is_not_a_record_is_named"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2214,7 +2214,7 @@ new = '''
 id = "L17"
 promise = "table_lens contract"
 what = "static table shows a selected row"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_unicode_noncontrols_keep_the_existing_table_renderer_behavior"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2228,7 +2228,7 @@ width=width
 id = "L18"
 promise = "table_lens contract"
 what = "derived header break accepted when explicit columns given"
-caught_by = ["tests/unit/test_table_lens_contract.py::test_multiline_input_is_refused_before_disclosure_or_clipping"]
+caught_by = ["tests/property/test_table_lens.py::test_a_line_break_anywhere_is_refused_at_every_depth"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2242,7 +2242,7 @@ new = '''
 id = "L19"
 promise = "table_lens contract"
 what = "columns come from the first record only"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_column_mismatch_keeps_distinct_keys_and_first_seen_union_order"]
+caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2256,7 +2256,7 @@ new = '''
 id = "L20"
 promise = "table_lens contract"
 what = "singular/plural lost in the count line"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_other_controls_are_valid_at_count_zoom"]
+caught_by = ["tests/property/test_table_lens.py::test_without_depth_or_fields_a_table_is_its_counts"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2268,7 +2268,7 @@ rows'''
 id = "L21"
 promise = "table_lens contract"
 what = "generators materialized instead of refused"
-caught_by = ["tests/unit/test_table_lens_contract.py::test_non_record_collections_refuse_even_when_empty"]
+caught_by = ["tests/property/test_table_lens.py::test_only_a_sequence_is_a_table"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2280,7 +2280,7 @@ or not hasattr(data, "__iter__"):'''
 id = "L22"
 promise = "table_lens contract"
 what = "explicit Column alignment overridden by derivation"
-caught_by = ["tests/unit/test_table_lens_followups.py::test_declared_enums_align_left_ordinary_numbers_right_and_overrides_win"]
+caught_by = ["tests/property/test_table_lens.py::test_given_columns_are_used_as_they_are"]
 [[fault.edits]]
 file = "views/lens/table.py"
 old = '''
@@ -2427,3 +2427,45 @@ old = '''
 elif capacity >= title_width:'''
 new = '''
 elif capacity > title_width:'''
+
+[[fault]]
+id = "W14"
+promise = "exact width"
+what = "a Fill's min_width is left out of the share (CLIP)"
+caught_by = ["tests/property/test_column_widths.py::test_fill_columns_share_what_the_others_leave"]
+[[fault.edits]]
+file = "views/components/_table.py"
+old = '''
+floor = {i: (columns[i].min_width or 0) for i in fill_idx}'''
+new = '''
+floor = {i: 0 for i in fill_idx}'''
+
+[[fault]]
+id = "W15"
+promise = "exact width"
+what = "a Fill shrinks though the table fits (FIT)"
+caught_by = ["tests/property/test_column_widths.py::test_fit_shrinks_only_the_fills_and_never_drops_anything"]
+[[fault.edits]]
+file = "views/components/_table.py"
+old = '''
+        if natural_total <= available or not fill_idx:
+            return widths'''
+new = '''
+        if not fill_idx:
+            return widths'''
+
+[[fault]]
+id = "W16"
+promise = "exact width"
+what = "a shrunk table leaves columns nobody uses (FIT)"
+caught_by = ["tests/property/test_column_widths.py::test_fit_shrinks_only_the_fills_and_never_drops_anything"]
+[[fault.edits]]
+file = "views/components/_table.py"
+old = '''
+        for i in by_frac[:remainder]:
+            share[i] += 1
+        for i in fill_idx:
+            w = max('''
+new = '''
+        for i in fill_idx:
+            w = max('''
