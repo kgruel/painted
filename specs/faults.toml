@@ -82,7 +82,7 @@ new = '''
 id = "W7"
 promise = "exact width"
 what = "list_view ignores the width cap"
-caught_by = ["tests/unit/test_render_model_laws.py::TestLaw6EvidencePins::test_list_view_row_tail_ellipsis_marks_and_fits_clean"]
+caught_by = ["tests/property/test_windows.py::test_a_list_row_is_whole_or_marked_as_cut"]
 [[fault.edits]]
 file = "views/components/_list_view.py"
 old = '''
@@ -714,7 +714,7 @@ new = '''
 id = "O5"
 promise = "omission evidence"
 what = "list_view evidence counts one row too few"
-caught_by = ["tests/unit/test_render_model_laws.py::TestLaw6EvidencePins::test_list_view_overflow_marks_and_fit_is_clean"]
+caught_by = ["tests/property/test_windows.py::test_the_selection_is_on_screen_and_what_is_hidden_is_counted"]
 [[fault.edits]]
 file = "views/components/_list_view.py"
 old = '''
@@ -726,7 +726,7 @@ evidence_row(start, n - end - 1, max_width)'''
 id = "O6"
 promise = "omission evidence"
 what = "table evidence ignores rows above the window"
-open = "no test notices"
+caught_by = ["tests/property/test_windows.py::test_the_selection_is_on_screen_and_what_is_hidden_is_counted"]
 [[fault.edits]]
 file = "views/components/_table.py"
 old = '''
@@ -738,7 +738,7 @@ evidence_row(0, n - end, total_width)'''
 id = "O7"
 promise = "omission evidence"
 what = "table +Nc badge misses a column that starts exactly at the cut"
-caught_by = ["tests/unit/test_render_model_laws.py::TestLaw6EvidencePins::test_table_column_badge_renders_at_exact_marker_width"]
+caught_by = ["tests/property/test_table_cells.py::test_a_table_wider_than_asked_counts_the_columns_that_are_gone"]
 [[fault.edits]]
 file = "views/components/_table.py"
 old = '''
@@ -750,7 +750,7 @@ if start > cutoff)'''
 id = "O8"
 promise = "omission evidence"
 what = "list_view cuts a wide item silently"
-caught_by = ["tests/unit/test_render_model_laws.py::TestLaw6EvidencePins::test_list_view_row_tail_ellipsis_marks_and_fits_clean"]
+caught_by = ["tests/property/test_windows.py::test_a_list_row_is_whole_or_marked_as_cut"]
 [[fault.edits]]
 file = "views/components/_list_view.py"
 old = '''
@@ -1890,13 +1890,13 @@ new = '''
 id = "X12"
 promise = "private-helper behaviour"
 what = "text input lets the cursor sit one column past the field"
-open = "no test notices"
+caught_by = ["tests/property/test_text_input.py::test_the_cursor_is_in_the_field_between_what_is_before_and_after_it"]
 [[fault.edits]]
 file = "views/components/_text_input.py"
 old = '''
-        elif cursor_col >= offset_col + width:'''
+        while display_width(text[offset_idx:cursor_idx]) >= width:'''
 new = '''
-        elif cursor_col > offset_col + width:'''
+        while display_width(text[offset_idx:cursor_idx]) > width:'''
 
 [[fault]]
 id = "X13"
@@ -2642,3 +2642,94 @@ old = '''
     if clear_eol and end < writer.size()[0]:'''
 new = '''
     if clear_eol:'''
+
+[[fault]]
+id = "V1"
+promise = "selection in view"
+what = "data_explorer keeps the old window after new data"
+caught_by = ["tests/property/test_windows.py::test_the_selection_is_on_screen_and_what_is_hidden_is_counted"]
+[[fault.edits]]
+file = "views/components/_data_explorer.py"
+old = '''
+state.viewport.with_visible(height).with_content(n), cursor_index
+'''
+new = '''
+state.viewport.with_visible(height).with_content(n), 0
+'''
+
+[[fault]]
+id = "V2"
+promise = "selection in view"
+what = "text input does not scroll back to the cursor"
+caught_by = ["tests/property/test_text_input.py::test_the_cursor_is_in_the_field_between_what_is_before_and_after_it"]
+[[fault.edits]]
+file = "views/components/_text_input.py"
+old = '''
+        offset_idx = min(offset_idx, cursor_idx)
+'''
+new = '''
+        pass
+'''
+
+[[fault]]
+id = "V3"
+promise = "selection in view"
+what = "the cursor inside a combined character is not drawn"
+caught_by = ["tests/property/test_text_input.py::test_the_cursor_is_in_the_field_between_what_is_before_and_after_it"]
+[[fault.edits]]
+file = "views/components/_text_input.py"
+old = '''
+focused and used_cols == cursor_col) else'''
+new = '''
+focused and used_cols == cursor_col - 1) else'''
+
+[[fault]]
+id = "V4"
+promise = "selection in view"
+what = "content that shrinks leaves the viewport past its end"
+caught_by = ["tests/property/test_windows.py::test_a_viewport_never_leaves_its_content"]
+[[fault.edits]]
+file = "viewport.py"
+old = '''
+        new = replace(self, content=content)
+        return replace(new, offset=new._clamp(new.offset))'''
+new = '''
+        return replace(self, content=content)'''
+
+[[fault]]
+id = "V5"
+promise = "selection in view"
+what = "a wrapping cursor stops at the last item"
+caught_by = ["tests/property/test_windows.py::test_a_cursor_is_on_an_item_or_at_zero"]
+[[fault.edits]]
+file = "cursor.py"
+old = '''
+            index %= count'''
+new = '''
+            index = max(0, min(index, count - 1))'''
+
+[[fault]]
+id = "V6"
+promise = "omission evidence"
+what = "data_explorer cuts a wide row silently"
+caught_by = ["tests/property/test_windows.py::test_an_explorer_row_is_whole_or_marked_as_cut"]
+[[fault.edits]]
+file = "views/components/_data_explorer.py"
+old = '''
+truncate_ellipsis(" ".join(line_text.splitlines()), width)'''
+new = '''
+" ".join(line_text.splitlines())'''
+
+[[fault]]
+id = "V7"
+promise = "omission evidence"
+what = "the evidence arrows point the wrong way"
+caught_by = ["tests/property/test_windows.py::test_the_selection_is_on_screen_and_what_is_hidden_is_counted"]
+[[fault.edits]]
+file = "views/_frame.py"
+old = '''
+        direction = icons.scroll_down
+'''
+new = '''
+        direction = icons.scroll_up
+'''

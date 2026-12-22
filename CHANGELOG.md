@@ -138,6 +138,12 @@ breaking changes.
 - **A live view as wide as the terminal keeps its last column.** Each row erased to the
   end of the line after its last character. Some terminals, GNU screen among them, still
   have the cursor on that character, so a full-width border lost its right side.
+- **`text_input` always shows its cursor.** It vanished after a wide character at the end
+  of a full field, and inside a letter typed as letter plus accent.
+- **`data_explorer` shows the selected row after new data, and marks what it cuts.** A row
+  that grew past the frame could sit behind the evidence row; long keys and numbers were
+  cut without an ellipsis; a line break in a value added rows; an empty explorer ignored
+  its height.
 
 ## [0.15.0] — 2026-09-28
 

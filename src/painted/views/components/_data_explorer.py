@@ -7,14 +7,14 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ...core._normalize import freeze_fields
-from ...core._text_width import display_width, truncate, truncate_ellipsis
+from ...core._text_width import truncate_ellipsis
 from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import join_vertical
 from ...cursor import Cursor
 from ...viewport import Viewport, _scroll_into_capacity, frame_capacity
 from .._frame import evidence_row
-from ..lens._records import child_count, child_items
+from ..lens._records import child_count, child_items, format_value
 
 _MAX_CHILDREN = 50
 
@@ -195,28 +195,13 @@ class DataExplorerState:
         return self._moved(cursor, new_vp)
 
 
-def _format_leaf_value(value: Any, max_len: int) -> str:
+def _format_leaf_value(value: Any) -> str:
     """Format a leaf value for inline display."""
-    if max_len <= 0:
-        return ""
-    if value is None:
-        return "None"
-    if isinstance(value, bool):
-        return str(value)
-    if isinstance(value, str):
-        if display_width(value) > max_len:
-            return truncate(value, max_len - 3) + "..." if max_len > 3 else truncate(value, max_len)
-        return value
-    if isinstance(value, (int, float)):
-        return str(value)
     if isinstance(value, dict):
-        return f"dict[{len(value)}]"
+        return "dict[0]"
     if isinstance(value, list):
-        return f"list[{len(value)}]"
-    text = str(value)
-    if display_width(text) > max_len:
-        return truncate(text, max_len - 3) + "..." if max_len > 3 else truncate(text, max_len)
-    return text
+        return "list[0]"
+    return format_value(value)
 
 
 def data_explorer(
@@ -237,20 +222,22 @@ def data_explorer(
     if height <= 0:
         return Block.empty(width, 0)
     nodes = state.nodes
-    if not nodes:
-        return Block.text("(empty)", dim_style, width=width)
-
     # Reserve the last row for law-6 scroll evidence when nodes overflow: the
     # window clamps against the content *capacity* (one row fewer than the frame
     # under overflow), so a selected final node lands above the evidence row.
     cap = frame_capacity(height, n)
     overflow = n > height
-    vp = state.viewport.with_visible(cap).with_content(n)
+    # New data arrives by replace(), so the selection may be outside the state's window.
+    cursor_index = state.cursor.with_count(n).index
+    vp = _scroll_into_capacity(
+        state.viewport.with_visible(height).with_content(n), cursor_index
+    ).with_visible(cap)
     start = vp.offset
     end = min(start + cap, n)
 
-    cursor_index = state.cursor.with_count(n).index
     rows: list[Block] = []
+    if not nodes:
+        rows.append(Block.text("(empty)", dim_style, width=width))
     for i in range(start, end):
         node = nodes[i]
         is_cursor = i == cursor_index
@@ -262,28 +249,12 @@ def data_explorer(
         else:
             indicator = "  "
 
-        prefix = indent + indicator
-        remaining = width - display_width(prefix)
-
-        if remaining <= 0:
-            # Indentation exhausts the width: the node identity is dropped. The
-            # component chose that cut, so it owes the mark — the surviving prefix
-            # fragment carries the ambient ellipsis (at one cell there is no room
-            # for both content and mark, so the plain cut stands — the waiver).
-            line_text = truncate_ellipsis(prefix, width)
-        elif node.expandable and not node.expanded:
-            # Show key + summary count
-            summary = f"{node.key} [{child_count(node.value)}]"
-            line_text = prefix + summary
-        elif not node.expandable:
-            # Leaf: key: value
-            val_text = _format_leaf_value(
-                node.value, max(1, remaining - display_width(node.key) - 2)
-            )
-            leaf = f"{node.key}: {val_text}"
-            line_text = prefix + leaf
-        else:
-            line_text = prefix + node.key
+        line_text = indent + indicator + node.key
+        if not node.expandable:
+            line_text += f": {_format_leaf_value(node.value)}"
+        elif not node.expanded:
+            line_text += f" [{child_count(node.value)}]"
+        line_text = truncate_ellipsis(" ".join(line_text.splitlines()), width)
 
         row_style = cursor_style if is_cursor else Style()
         rows.append(Block.text(line_text, row_style, width=width))
