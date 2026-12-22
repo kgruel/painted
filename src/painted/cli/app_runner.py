@@ -257,12 +257,12 @@ class AppRunner:
             error_style = Style(fg="red")
 
         error_block = Block.text(f"Unknown command: {name}", error_style)
-        print_block(error_block, sys.stderr, use_ansi=True)
+        print_block(error_block, sys.stderr)
 
         # Show help to stderr
         width = shutil.get_terminal_size().columns
         help_block = _render_doc(self._help_doc(), Zoom.SUMMARY, width)
-        print_block(help_block, sys.stderr, use_ansi=True)
+        print_block(help_block, sys.stderr)
 
         return 1
 

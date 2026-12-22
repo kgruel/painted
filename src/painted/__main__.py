@@ -48,7 +48,9 @@ def _demo_dispatch(args: list[str]) -> int:
     if args[:1] == ["run"]:
         args = args[1:]
         if not args:
-            print_block(Block.text("Usage: painted demos <name> [flags]", Style(dim=True)))
+            print_block(
+                Block.text("Usage: painted demos <name> [flags]", Style(dim=True)), sys.stderr
+            )
             return 1
     if not args or args[0].startswith("-"):
         return list_demos(args)
@@ -72,17 +74,17 @@ def _tour_dispatch(args: list[str]) -> int:
 
     root = _find_demos_root()
     if root is None:
-        print_block(Block.text("Cannot find demos/ directory", Style(fg="red")))
+        print_block(Block.text("Cannot find demos/ directory", Style(fg="red")), sys.stderr)
         return 1
 
     tour_path = root / "tour.py"
     if not tour_path.exists():
-        print_block(Block.text(f"Tour not found: {tour_path}", Style(fg="red")))
+        print_block(Block.text(f"Tour not found: {tour_path}", Style(fg="red")), sys.stderr)
         return 1
 
     spec = importlib.util.spec_from_file_location("demo_tour", tour_path)
     if spec is None or spec.loader is None:
-        print_block(Block.text(f"Cannot load: {tour_path}", Style(fg="red")))
+        print_block(Block.text(f"Cannot load: {tour_path}", Style(fg="red")), sys.stderr)
         return 1
 
     module = importlib.util.module_from_spec(spec)

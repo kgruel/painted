@@ -13,6 +13,8 @@ Render one: ``painted docs primitives -v --rationale``.
 
 from __future__ import annotations
 
+import sys
+
 from painted import Block, Fidelity, Style, print_block
 from painted.cli import HelpArg, OutputMode, Tag, run_cli
 from painted.core.doc import Def, Defs, Doc, Node, Prose, Section, doc_lens
@@ -66,8 +68,8 @@ def list_docs(args: list[str]) -> int:
 def run_doc(name: str, args: list[str]) -> int:
     entry = DOCS.get(name)
     if entry is None:
-        print_block(Block.text(f"Unknown doc: {name}", Style(fg="red")))
-        list_docs([])
+        message = f"Unknown doc: {name}\n\nAvailable: {', '.join(DOCS)}"
+        print_block(Block.text(message, Style(fg="red")), sys.stderr)
         return 1
 
     doc = entry.build()

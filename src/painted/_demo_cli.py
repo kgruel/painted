@@ -209,7 +209,7 @@ def run_demo(name: str, args: list[str]) -> int:
             msg += f"\n\nDid you mean: {', '.join(suggestions)}?"
         else:
             msg += f"\n\nAvailable: {', '.join(all_names)}"
-        print_block(Block.text(msg, Style(fg="red")))
+        print_block(Block.text(msg, Style(fg="red")), sys.stderr)
         return 1
 
     source = match.path.read_text(encoding="utf-8")
@@ -226,7 +226,7 @@ def run_demo(name: str, args: list[str]) -> int:
     mod_name = "__main__" if not match.has_main else f"demo_{match.name}"
     spec = importlib.util.spec_from_file_location(mod_name, match.path)
     if spec is None or spec.loader is None:
-        print_block(Block.text(f"Cannot load: {match.path}", Style(fg="red")))
+        print_block(Block.text(f"Cannot load: {match.path}", Style(fg="red")), sys.stderr)
         return 1
 
     module = importlib.util.module_from_spec(spec)
@@ -247,7 +247,7 @@ def run_demo(name: str, args: list[str]) -> int:
             return 0
         main_fn = getattr(module, "main", None)
         if main_fn is None:
-            print_block(Block.text(f"No main() in {match.path}", Style(fg="red")))
+            print_block(Block.text(f"No main() in {match.path}", Style(fg="red")), sys.stderr)
             return 1
         import asyncio
         import inspect

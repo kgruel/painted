@@ -97,6 +97,8 @@ breaking changes.
 - **`painted docs <page> -h` and `painted demos <name> -h` show that page's or demo's own
   help**, with its layers and arguments, not the parent command's. A demo that takes no
   flags prints its description instead of starting.
+- **An unknown command's message is plain when stderr is redirected**, and an unknown demo
+  or doc name goes to stderr, not stdout. `app typo 2>log` wrote escape codes to the log.
 
 ## [0.15.0] — 2026-09-28
 

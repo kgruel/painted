@@ -251,7 +251,8 @@ parser doesn't complete. Full design: `docs/COMPLETION_DESIGN.md`.
 - **Errors never ride stdout.** Every mode's error emission — rendered blocks
   through `_emit_error`, the `--json` `{"error": …}` object, the refusal seam —
   targets stderr, leaving stdout a clean data channel on failure in every
-  format. ANSI on that emission follows the stderr plane
+  format. `run_app`'s unknown-command message and painted's own unknown names go
+  there too. ANSI on that emission follows the stderr plane
   (`ctx.stderr_use_ansi`: `stderr_is_tty` overridden by the `--plain` request),
   never the resolved stdout format. Error messages keep their newlines: a
   consumer's multi-line message is declared structure, not whitespace. One

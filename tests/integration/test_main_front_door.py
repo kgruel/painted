@@ -176,3 +176,34 @@ def test_the_run_spelling_reaches_the_same_help(capsys):
     spelled_out = capsys.readouterr().out
     assert main(["demos", "sandpile", "-h"]) == 0
     assert spelled_out == capsys.readouterr().out
+
+
+@pytest.fixture(params=["bogus", "docs nope", "demos nope", "demos run", "tour"])
+def failing_argv(request, monkeypatch):
+    import painted._demo_discovery as discovery
+
+    if request.param == "tour":
+        monkeypatch.setattr(discovery, "_find_demos_root", lambda: None)
+    return request.param.split()
+
+
+def test_a_failure_leaves_stdout_empty_and_a_redirected_stderr_plain(failing_argv, capsys):
+    assert main(failing_argv) == 1
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert err.strip()
+    assert "\x1b" not in err
+
+
+def test_a_failure_is_styled_when_stderr_is_a_terminal(failing_argv, capsys, monkeypatch):
+    monkeypatch.setattr("sys.stderr.isatty", lambda: True)
+    assert main(failing_argv) == 1
+    assert "\x1b" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("command", ["docs", "demos"])
+def test_an_unknown_name_lists_the_known_ones(command, capsys):
+    assert main([command, "zzz"]) == 1
+    err = capsys.readouterr().err
+    known = DOCS if command == "docs" else [e.name for e in discover_demos() if e.group]
+    assert all(name in err for name in known)
