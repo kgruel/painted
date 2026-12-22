@@ -4534,3 +4534,15 @@ old = '''
 for text, _, _ in line])) for line in lines])'''
 new = '''
 for text, _, _ in line])) for line in lines[:1]])'''
+
+[[fault]]
+id = "AS21"
+promise = "cost"
+what = "cutting a line of two spans divides all of it"
+caught_by = ["tests/property/test_cost.py::test_a_cut_costs_what_is_shown"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+clusters("".join(texts), max_width)'''
+new = '''
+clusters("".join(texts))'''
