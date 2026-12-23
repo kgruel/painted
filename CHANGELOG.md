@@ -321,6 +321,9 @@ breaking changes.
   ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 - **Joining many blocks in a row takes time in proportion.** 2,000 took a quarter of a second.
   ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
+- **`table` and `list_view` keep refs.** A `Span`'s `ref` was lost, so a click on a row found
+  nothing and a cell was never a link. `table_lens` keeps the refs of its headers too.
+  ([83f4a57](https://github.com/kgruel/painted/commit/83f4a57))
 
 ## [0.15.0] — 2026-09-28
 

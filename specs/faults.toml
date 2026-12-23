@@ -4546,3 +4546,15 @@ old = '''
 clusters("".join(texts), max_width)'''
 new = '''
 clusters("".join(texts))'''
+
+[[fault]]
+id = "HT1"
+promise = "refs"
+what = "table and list_view leave the refs in the buffer they paint into"
+caught_by = ["tests/property/test_table_cells.py::test_each_cell_of_a_table_keeps_the_refs_of_its_line", "tests/property/test_table_cells.py::test_each_row_of_a_list_keeps_the_refs_of_its_line"]
+[[fault.edits]]
+file = "core/block.py"
+old = '''
+return Block._create(rows, buffer.width, refs=refs)'''
+new = '''
+return Block._create(rows, buffer.width)'''

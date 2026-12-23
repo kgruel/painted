@@ -439,7 +439,7 @@ def table(
     total_width = sum(resolved) + sep_width * (len(columns) - 1)
 
     # Total rows: header + separator + visible data
-    total_rows = 2 + visible_height
+    total_rows = 2 + max(0, visible_height)
     buf = Buffer(total_width, total_rows)
 
     # -- Header row --
@@ -509,14 +509,7 @@ def table(
         evidence = evidence_row(start, n - end, total_width)
         evidence.paint(buf, 0, 2 + visible_height - 1)
 
-    # Extract rows from buffer into Block
-    block_rows = []
-    actual_height = 2 + (end - start) + max(0, visible_height - (end - start))
-    for y in range(actual_height):
-        row = [buf.get(x, y) for x in range(total_width)]
-        block_rows.append(row)
-
-    result = Block(block_rows, total_width)
+    result = Block._painted(buf)
     # CLIP truncates an over-budget block at the right edge; FIT has already
     # shrunk or chosen to overflow, so it never clips (no column/value dropped).
     # A cut that drops whole columns owes their count alongside the ordinary

@@ -170,6 +170,17 @@ class Buffer:
             return None
         return self._refs[idx]
 
+    def _rows(
+        self,
+    ) -> tuple[tuple[tuple[Cell, ...], ...], tuple[tuple[str | None, ...], ...] | None]:
+        """The cells of each row, and the refs of each row if anything here has one."""
+        cells, refs, w = self._cells, self._refs, self.width
+        starts = [y * w for y in range(self.height)]
+        return (
+            tuple(tuple(cells[at : at + w]) for at in starts),
+            None if refs is None else tuple(tuple(refs[at : at + w]) for at in starts),
+        )
+
     def diff(self, other: Buffer) -> list[CellWrite]:
         """Compare with another buffer, return list of cells that differ.
 

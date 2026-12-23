@@ -1,4 +1,4 @@
-"""A table read back cell by cell, and what a width too small for it leaves out."""
+"""A table read back cell by cell, its refs too, and what a width too small for it leaves out."""
 
 from __future__ import annotations
 
@@ -7,11 +7,21 @@ import re
 from hypothesis import given
 from hypothesis import strategies as st
 
-from painted import ASCII_ICONS, Align, Block, IconSet, Line, use_icons
+from painted import ASCII_ICONS, Align, Block, IconSet, Line, Span, truncate, use_icons
 from painted.core import display_width
 from painted.core.borders import HEAVY, BorderChars
-from painted.views import Column, EllipsisSide, Fill, Overflow, TableState, table
+from painted.views import (
+    Column,
+    EllipsisSide,
+    Fill,
+    ListState,
+    Overflow,
+    TableState,
+    list_view,
+    table,
+)
 from tests.helpers import assert_blocks_equal, row_text
+from tests.property.strategies import lines
 
 icon_sets = st.sampled_from([IconSet(), ASCII_ICONS])
 cells = st.text("ab漢", max_size=9)
@@ -128,3 +138,53 @@ def test_a_separator_may_be_two_columns_wide() -> None:
     assert block.width == 8
     assert row_text(block, 2) == "a1 ｜b1 "
     assert row_text(table(TableState(), shape, row, 1, borders=HEAVY), 1) == "━━━╋━━━"
+
+
+def links(block: Block, y: int, start: int, width: int) -> list[tuple[str, str | None]]:
+    """The character and the ref of each cell in part of a row."""
+    cells = block.row(y)[start : start + width]
+    return [(cell.char, block.cell_ref(start + i, y)) for i, cell in enumerate(cells)]
+
+
+@given(
+    head=st.lists(lines(), min_size=1, max_size=3),
+    data=st.data(),
+    ellipsis=st.booleans(),
+    height=st.integers(1, 4),
+)
+def test_each_cell_of_a_table_keeps_the_refs_of_its_line(head, data, ellipsis, height) -> None:
+    widths = [data.draw(st.integers(1, 9)) for _ in head]
+    row = st.lists(lines(), min_size=len(head), max_size=len(head))
+    rows = data.draw(st.lists(row, min_size=1, max_size=4))
+    shape = [Column(line, width, ellipsis=ellipsis) for line, width in zip(head, widths)]
+    at = data.draw(st.integers(0, len(rows) - 1))
+    state = TableState().with_count(len(rows)).move_to(at).scroll_into_view(height)
+    block = table(state, shape, rows, height)
+
+    shown = height if len(rows) <= height else height - 1
+    window = rows[state.scroll_offset : state.scroll_offset + shown]
+    for y, drawn in [(0, head), *enumerate(window, start=2)]:
+        start = 0
+        for line, width in zip(drawn, widths, strict=True):
+            whole = line.to_block(None)
+            marked = ellipsis and whole.width > width
+            cell = truncate(whole, width) if marked else line.to_block(width)
+            assert links(block, y, start, width) == links(cell, 0, 0, width)
+            start += width + 1
+            assert start > block.width or block.cell_ref(start - 1, y) is None
+
+
+@given(
+    items=st.lists(lines(alphabet="ab漢"), min_size=1, max_size=5),
+    data=st.data(),
+    height=st.integers(1, 5),
+)
+def test_each_row_of_a_list_keeps_the_refs_of_its_line(items, data, height) -> None:
+    at = data.draw(st.integers(0, len(items) - 1))
+    state = ListState().with_count(len(items)).move_to(at).scroll_into_view(height)
+    block = list_view(state, items, height)
+    shown = height if len(items) <= height else height - 1
+    for y, line in enumerate(items[state.scroll_offset : state.scroll_offset + shown]):
+        pointer = Span("▸ " if state.scroll_offset + y == at else "  ")
+        whole = Line((pointer, *line.spans)).to_block(block.width)
+        assert links(block, y, 0, block.width) == links(whole, 0, 0, block.width)

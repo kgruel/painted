@@ -269,6 +269,12 @@ class Block:
             refs = None if self._refs is None else self._refs[by - y]
             buffer._put_row(x, by, self._rows[by - y], self.ref, refs, clip)
 
+    @staticmethod
+    def _painted(buffer: Buffer) -> Block:
+        """All that a buffer holds, refs too: the way back from ``paint``."""
+        rows, refs = buffer._rows()
+        return Block._create(rows, buffer.width, refs=refs)
+
     def row(self, y: int) -> tuple[Cell, ...]:
         """Access a row by index."""
         return self._rows[y]
