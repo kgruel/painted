@@ -203,8 +203,7 @@ operational receipt.
   U+007F–U+009F, including DEL) become one space each, as they do wherever text
   becomes cells, so the lens has no control policy of its own. Explicit Columns
   reach `table()` as the caller made them; it draws headers in its own base
-  style and does not carry their refs into its output Block. Suppressed fields
-  are never formatted.
+  style and keeps their refs. Suppressed fields are never formatted.
 - Zoom `<=0` is the count summary; positive zoom shows all declared columns
   unless there are none. Explicit `columns=` overrides are positional: their
   count must equal the derived count even at low zoom or for empty sequences;

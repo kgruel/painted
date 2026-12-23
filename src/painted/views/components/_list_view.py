@@ -190,10 +190,4 @@ def list_view(
         evidence = evidence_row(start, n - end, max_width)
         evidence.paint(buf, 0, visible_height - 1)
 
-    # Extract rows from buffer into Block
-    rows = []
-    for y in range(visible_height):
-        row = [buf.get(x, y) for x in range(max_width)]
-        rows.append(row)
-
-    return Block(rows, max_width)
+    return Block._painted(buf)
