@@ -25,7 +25,8 @@ breaking changes.
 - **Say what your data means, on your own classes.** `painted.meaning` has `Words` (each
   `good`, `warn`, `bad`, `plain`, `loud` or `quiet`), `Bytes`, `Count` and `Percent`.
   `paint()`, `table_lens`, `tree_lens` and `data_explorer` show such a field as `degraded` in
-  the warning color, `1.8G`, `48,210` or `83%`; `--json` and `str()` keep the whole value.
+  the warning color, `1.8G`, `48,210` or `83%`; `--json` and `str()` keep the whole value. A
+  dataclass field can also hold the plain value, such as `"degraded"` from JSON.
   `Vocabulary.of(State)` makes a vocabulary of one. ([bcd4a1b](https://github.com/kgruel/painted/commit/bcd4a1b))
 
 ### Changed

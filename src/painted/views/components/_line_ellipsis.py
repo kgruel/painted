@@ -39,7 +39,12 @@ class EllipsisSide(Enum):
 
 
 def ellipsize_line(
-    line: Line, max_width: int, side: EllipsisSide, marker: str | None = None
+    line: Line,
+    max_width: int,
+    side: EllipsisSide = EllipsisSide.END,
+    marker: str | None = None,
+    *,
+    whole_numbers: bool = False,
 ) -> Line:
     """Cut a line to exactly ``max_width`` columns, with a ``…`` where it was cut, if it is
     wider.
@@ -48,6 +53,9 @@ def ellipsize_line(
     the ambient ``IconSet.ellipsis`` unless one is given, in the style and with the ref of
     the hidden character beside it, and so is the column that a wide character leaves, on
     the marker's other side. With no room for both, the marker is what shows.
+
+    ``whole_numbers`` is for a line with a count in it: at the end, a number is left out
+    whole, since part of it would be a smaller one.
     """
     text = "".join([span.text for span in line.spans])
     if fits(text, max_width):
@@ -56,7 +64,10 @@ def ellipsize_line(
     room = max(max_width - display_width(marker), 0)
     marker = truncate(marker, max_width)
     if side is EllipsisSide.END:
-        hidden = cut = fits_to(text, room)
+        cut = fits_to(text, room)
+        if whole_numbers and text[cut].isdigit():
+            cut = len(text[:cut].rstrip("0123456789"))
+        hidden = cut
         kept = line._between(0, cut)
     else:
         hidden, cut = 0, len(text)

@@ -212,6 +212,29 @@ looks like.
 - **Documents.** That's the doc IR.
 - **Reshaping data.** `jq` and SQL do that.
 
+**What to settle before slice 1**, both found by an outside review (2026-12-24):
+
+- **`quiet` must not decide what's left out.** In the spike it did two things: a quiet word
+  was dim, and the things that had it weren't shown until you asked. Those were left out
+  before the verdict was worked out, so with one finished job whose check had failed:
+
+  ```console
+  $ jobs failed
+  Nothing.
+
+  0 of 1 · 1 running · 1 finished not shown
+  $ echo $?
+  0
+  ```
+
+  A word's sense says how it's meant, and nothing about which records you see. So: what an
+  answer leaves out until it's asked for is declared by itself, it's still counted in the
+  verdict, and the line that says `1 finished not shown` says if one of them is bad.
+- **Not finished isn't unknown.** A check that's pending or was skipped is known, it's neither
+  good nor bad, and it can matter a lot. A finder that never answered is something else.
+  `--wait` has to tell them apart: it waits for the first, and it can't be talked into
+  calling the second fine.
+
 Known gaps, not settled here:
 
 - A failed step stops the rest. Some batches should carry on.
@@ -237,7 +260,9 @@ Keeping that kind of promise is the point.
 0. `painted.meaning`, read by `paint()`, the lenses and `Vocabulary`. Useful by itself, before
    there is a `run`. **Built** (go-ahead: Kyle, 2026-12-24). It has only what something in
    painted reads today: `Words` and the six senses, `Bytes`, `Count`, `Percent`, and lengths
-   of time. `Words` is a `StrEnum`, so data, JSON and the class agree on what a word is.
+   of time. `Words` is a `StrEnum`, so data, JSON and the class agree on what a word is. A
+   sense is only how a word is meant and drawn; what to show and what to exit with are not
+   its business (§8).
    Held back, each until its reader exists:
    - `Name`, `Text`, `Money` and deadlines, which only `run` tells apart.
    - *Unknown*, because what it is in JSON and what it does to a verdict belong to slice 1.

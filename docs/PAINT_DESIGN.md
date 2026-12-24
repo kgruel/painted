@@ -134,13 +134,16 @@ vs structure:
 | `Bytes`, `Count`, `Percent`, `timedelta` ‡ | `1.8G`, `48,210`, `83%`, `340ms` | the type says what is being measured |
 | `set` / `frozenset` | its members, as tags (`[a] [b] [c]`) | it declares membership, not order — `frozenset` joins `set` in this cut |
 
-‡ `painted.meaning` (amended 2026-12-24). A dataclass or NamedTuple field declared with one of
+‡ `painted.meaning` (amended 2026-12-24). A dataclass field declared with one of
 its types is read as that type even when it holds a plain value: `state: State` declares what
 `"degraded"` is. This stays on the transcription side of the line, because the author of the
-class said it. An annotation that's still text is looked up by name in the module or class that
-wrote it and never evaluated, so a name that's only imported for type checkers, or made inside
-a function, declares nothing here. A value the type has no reading for is shown as it is, unstyled. These
-readings round, so they're only ever a way of showing: `str()` and `--json` have the whole
+class said it. No annotation is ever run to find out. One that's still text is looked up by
+name, in the class that wrote it and then in its module, so a name that's only imported for
+type checkers declares nothing here. Neither does one in a class made inside a function, where
+the module's could be the wrong one. A NamedTuple declares names only, and shows the values it
+holds, because on Python 3.14 asking for its annotations runs them. A value the type has no
+reading for is shown as it is, unstyled. A word is shown the way the data writes it. The amounts
+round, so they're only ever a way of showing: `str()` and `--json` have the whole
 value, and so does whatever painted hands back to an app (`DataNode.value`, a tree's
 `node_renderer`). Like any enum, a word is cut to a width but not to a `chars` budget.
 

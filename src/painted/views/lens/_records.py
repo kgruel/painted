@@ -23,10 +23,8 @@ from typing import Annotated, Any, ForwardRef, NamedTuple, Optional, Union, get_
 from weakref import ref
 
 from ...core._text_width import display_width
-from ...core.block import Block
-from ...core.cell import Cell, Style
-from ...icon_set import current_icons
-from ...meaning import KINDS, Words, reads, understood
+from ...core.span import Span
+from ...meaning import KINDS, reads, understood
 from ...vocabulary import meant_style
 
 
@@ -63,50 +61,16 @@ def format_value(value: Any) -> str:
     return text_of(value)
 
 
-def styled_words(block: Block, text: str, pieces: Sequence[tuple[str, Any]]) -> Block:
-    """``Block.text(text)`` with the words in it in their own style.
-
-    ``pieces`` is what the text was put together from, in order, each with the value it
-    says, or None for what only stands between. The text can have been cut since: a cut
-    word keeps its style as far as it goes, its ellipsis included.
-    """
-    if not any(isinstance(value, Words) for _, value in pieces):
-        return block
-    marks: list[tuple[int, int, int, Style]] = []  # row, first column, last + 1, style
-    at = row = column = 0
-    for piece, value in pieces:
-        whole = text.startswith(piece, at)
-        shown = piece if whole else text[at:]
-        end = column + display_width(shown)
-        if isinstance(value, Words) and (whole or _begins(piece, shown)):
-            marks.append((row, column, end, meant_style(value)))
-        if not whole:
-            break
-        at += len(piece)
-        lines = piece.replace("\r\n", "\n").split("\n")  # as Block.text breaks them
-        if len(lines) > 1:
-            row, end = row + len(lines) - 1, display_width(lines[-1])
-        column = end
-    if all(style == Style() for *_, style in marks):
-        return block
-    rows = [list(block.row(y)) for y in range(block.height)]
-    for y, start, end, style in marks:
-        for x in range(start, min(end, block.width)):
-            cell = rows[y][x]
-            rows[y][x] = Cell(cell.char, cell.style.merge(style))
-    return Block(rows, block.width)
+def said(value: Any) -> Span:
+    """A value as it's shown, in the style it declares for itself."""
+    return Span(format_value(value), meant_style(value))
 
 
-def _begins(word: str, shown: str) -> bool:
-    """Whether this is a word cut short: some of it, and an ellipsis."""
-    mark = current_icons().ellipsis
-    kept = shown.removesuffix(mark)
-    return kept != shown and kept != "" and word.startswith(kept)
-
-
-def counted_items(items: Sequence[str], sep: str, width: int, more: int = 0) -> str | None:
-    """Join items on one row, counting those that do not fit, and ``more`` that were left
-    out before; None if none fit."""
+def whole_items(
+    items: Sequence[str], sep: str, width: int, more: int = 0
+) -> tuple[int, str] | None:
+    """How many items fit on one row, and the count of those that do not, with ``more`` that
+    were left out before; None if none fit."""
     used, shown, end = 0, 0, ""
     for n, item in enumerate(items, 1):
         used += display_width(item) + (len(sep) if n > 1 else 0)
@@ -116,7 +80,7 @@ def counted_items(items: Sequence[str], sep: str, width: int, more: int = 0) -> 
             shown, end = n, count
         elif used > width:
             break
-    return sep.join(items[:shown]) + end if shown else None
+    return (shown, end) if shown else None
 
 
 def record_fields(item: Any) -> dict[Any, Any] | None:
@@ -188,10 +152,13 @@ def child_count(value: Any) -> int:
 
 # --- What a class says about its fields ----------------------------------------------------
 #
-# An annotation that's still text is looked up, never run: it can be any expression, and
-# drawing a value is no time to find out what it does. So a name has to be in the module (or the class) that wrote
-# it. One imported for type checkers only, or made inside a function, isn't there; its field
-# is shown as it is, and the other fields don't notice.
+# Only a dataclass says it here. It has its annotations ready, where Python 3.14 has to run
+# those of a NamedTuple again for anyone who asks, and drawing a value is no time for that.
+#
+# For the same reason an annotation that's still text is looked up, never run. A name stands
+# for what it does in the class that wrote it, and then in its module. One imported for type
+# checkers only isn't there, and one made inside a function can't be told from the module's,
+# so those fields are shown as they are, and the others don't notice.
 
 
 _kinds_of: dict[int, tuple[ref[type], Mapping[str, type]]] = {}
@@ -205,28 +172,13 @@ def record_kinds(cls: type) -> Mapping[str, type]:
     known = _kinds_of.get(at := id(cls))
     if known is not None and known[0]() is cls:
         return known[1]
-    kinds = {name: _kind(annotation, owner) for name, annotation, owner in _annotations(cls)}
+    if is_dataclass(cls):
+        kinds = {f.name: _kind(f.type, _wrote(cls, f)) for f in fields(cls) if f.repr}
+    else:
+        kinds = {}
     found = MappingProxyType({name: kind for name, kind in kinds.items() if kind is not None})
     _kinds_of[at] = ref(cls, lambda _: _kinds_of.pop(at, None)), found
     return found
-
-
-def _annotations(cls: type) -> list[tuple[str, Any, type]]:
-    """(field, its annotation, the class that wrote it)."""
-    if is_dataclass(cls):
-        return [(f.name, f.type, _wrote(cls, f)) for f in fields(cls) if f.repr]
-    owner = next((base for base in cls.__mro__ if "_fields" in vars(base)), cls)
-    try:
-        # Python 3.14 keeps no annotations of a NamedTuple, only what works them out. This is
-        # its own way of asking, and a name it can't find comes back as a ForwardRef.
-        import annotationlib  # ty: ignore[unresolved-import]
-
-        declared = annotationlib.get_annotations(owner, format=annotationlib.Format.FORWARDREF)
-    except ImportError:
-        declared = vars(owner).get("__annotations__", {})
-    except Exception:  # a class can have an __annotate__ of its own, and that can fail
-        return []
-    return [(name, annotation, owner) for name, annotation in declared.items()]
 
 
 def _wrote(cls: type, field: Any) -> type:
@@ -281,10 +233,12 @@ def _only(given: Sequence[ast.expr], owner: type) -> type | None:
 
 def _look_up(node: ast.expr, owner: type) -> Any:
     if isinstance(node, ast.Name):
+        own = vars(owner)
+        if node.id in own and node.id not in own["__dataclass_fields__"]:  # not its default
+            return own[node.id]
         module = modules.get(owner.__module__)
-        for names in (vars(module) if module else {}, vars(owner)):
-            if node.id in names:
-                return names[node.id]
+        if module is not None and "<locals>" not in owner.__qualname__:
+            return vars(module).get(node.id)
     elif isinstance(node, ast.Attribute):
         inside = _look_up(node.value, owner)
         if isinstance(inside, (type, ModuleType)):

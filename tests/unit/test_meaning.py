@@ -6,8 +6,11 @@ import gc
 import subprocess
 import sys
 from collections import namedtuple
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, make_dataclass
 from datetime import timedelta
+from enum import Enum
 from types import ModuleType
 from typing import TYPE_CHECKING, Annotated, ClassVar, NamedTuple, Optional, Union
 from unittest import mock
@@ -17,7 +20,7 @@ import pytest
 from painted import Block, Fidelity, meaning, paint
 from painted.core.errors import DeclarationError
 from painted.meaning import Bytes, Count, Percent, Words, bad, good, reads, understood, warn
-from painted.views import flatten, tree_lens
+from painted.views import flatten, table_lens, tree_lens
 from painted.views.lens import _records
 from painted.views.lens._records import meant_fields, record_fields, record_kinds
 from painted.views.lens.shape import transcribe
@@ -47,11 +50,6 @@ class Service:
     note: str = field(default="", repr=False)
 
 
-class Probe(NamedTuple):
-    host: str
-    state: State
-
-
 BILLING = Service("billing", "degraded", 1_900_000_000, timedelta(milliseconds=340), 0.83)  # ty: ignore[invalid-argument-type]
 
 
@@ -66,7 +64,6 @@ def test_a_plain_value_is_what_its_field_says_it_is() -> None:
     }
     shown = meant_fields(BILLING) or {}
     assert shown["state"] is State.degraded and type(shown["used"]) is Percent
-    assert (meant_fields(Probe("db", "down")) or {})["state"] is State.down  # ty: ignore[invalid-argument-type]
 
 
 def test_painting_it_changes_nothing_in_it() -> None:
@@ -180,32 +177,89 @@ def test_an_annotation_is_looked_up_and_never_run() -> None:
     assert not ran
 
 
-def test_a_field_means_what_the_class_that_wrote_it_said() -> None:
-    elsewhere = ModuleType("elsewhere")
-    base = (
-        "from __future__ import annotations\n"
-        "from dataclasses import dataclass\n"
-        "from painted.meaning import Count as State\n"
-        "@dataclass\nclass Base:\n    total: State\n"
-    )
-    with mock.patch.dict(sys.modules, elsewhere=elsewhere):
-        exec(base, elsewhere.__dict__)
+POSTPONED = "from __future__ import annotations\n"
+both_ways = pytest.mark.parametrize("first", ["", POSTPONED], ids=["annotations", "their text"])
 
-        @dataclass
-        class Mine(elsewhere.Base):  # ty: ignore[unsupported-base]
-            state: State
 
-        assert record_kinds(Mine) == {"total": Count, "state": State}
+@contextmanager
+def written(first: str, source: str, **names: object) -> Iterator[ModuleType]:
+    """A module with this source. It doesn't take on this file's own `from __future__`, so
+    ``first`` says whether it has one."""
+    module = ModuleType("written")
+    module.__dict__.update(names)
+    with mock.patch.dict(sys.modules, written=module):
+        first += "from dataclasses import dataclass\nfrom painted.meaning import *\n"
+        code = compile(first + source, "written", "exec", dont_inherit=True)
+        exec(code, module.__dict__)
+        yield module
+
+
+def color_of(record: object) -> str | None:
+    """How the last thing on its one row is drawn."""
+    color = transcribe(record, 1, None).row(0)[-1].style.fg
+    assert color is None or isinstance(color, str)
+    return color
+
+
+@both_ways
+def test_a_field_means_what_the_class_that_wrote_it_said(first) -> None:
+    base = "Size = Count\n@dataclass\nclass Base:\n    total: Size\n"
+    mine = "Size = Bytes\n@dataclass\nclass Mine(Base):\n    size: Size\n"
+    with written(first, base) as elsewhere, written(first, mine, Base=elsewhere.Base) as here:
+        elsewhere.Base.__module__ = "elsewhere"
+        with mock.patch.dict(sys.modules, elsewhere=elsewhere):
+            assert record_kinds(here.Mine) == {"total": Count, "size": Bytes}
+
+
+@both_ways
+def test_a_class_has_its_own_word_for_things_before_its_module(first) -> None:
+    """A closed port that's bad here must not come out green because it's good elsewhere."""
+    source = """
+class State(Words):
+    closed = good
+@dataclass
+class Port:
+    class State(Words):
+        closed = bad
+    status: State
+"""
+    with written(first, source) as here:
+        assert color_of(here.Port("closed")) == "red"
+
+
+@both_ways
+def test_a_name_that_could_be_a_functions_own_is_not_guessed(first) -> None:
+    source = """
+class State(Words):
+    closed = good
+def port():
+    class State(Words):
+        closed = bad
+    @dataclass
+    class Port:
+        status: State
+    return Port("closed")
+"""
+    with written(first, source) as here:
+        assert color_of(here.port()) == ("red" if not first else None)
+
+
+def test_a_fields_default_is_not_what_its_name_stands_for() -> None:
+    source = "@dataclass\nclass Drive:\n    Bytes: Bytes = 5000\n    free: Bytes = 0\n"
+    with written(POSTPONED, source) as here:
+        assert record_kinds(here.Drive) == {"Bytes": Bytes, "free": Bytes}
+
+
+class Unhashable(type):
+    __hash__ = None  # ty: ignore[invalid-assignment]
+
+
+@dataclass
+class Record(metaclass=Unhashable):
+    size: Bytes
 
 
 def test_a_class_that_cant_be_a_key_is_still_a_record() -> None:
-    class Unhashable(type):
-        __hash__ = None  # ty: ignore[invalid-assignment]
-
-    @dataclass
-    class Record(metaclass=Unhashable):
-        size: Bytes
-
     class Pairs(tuple):
         _fields = ("n",)
 
@@ -256,31 +310,43 @@ def test_a_vocabulary_can_have_a_name_of_its_own() -> None:
 # --- What a second review found ---------------------------------------------------------
 
 
-class Later(NamedTuple):
-    """Python 3.14 works these out when they're asked for, and asking runs them."""
-
-    size: Bytes
-    ran: tick()  # ty: ignore[invalid-type-form]
-    missing: Unknowable
-
-
 class Pair(NamedTuple):
     status: State
     payload: list | None = None
 
 
-def test_one_annotation_that_fails_hides_no_other_in_a_namedtuple() -> None:
-    assert record_kinds(Later) == {"size": Bytes} and not ran
+@both_ways
+def test_a_namedtuple_shows_what_it_holds_and_its_annotations_are_never_run(first) -> None:
+    """Python 3.14 runs them again for anyone who asks. A value that says itself what it is
+    still does."""
+    source = """
+from typing import Annotated, NamedTuple
+class State(Words):
+    down = bad
+class Probe(NamedTuple):
+    size: Annotated[Bytes, ran.append("again")]
+    state: State
+"""
+    with written(first, source, ran=[]) as here:
+        here.ran.clear()
+        assert (
+            row_text(transcribe(here.Probe(5000, "down"), 1, None), 0) == "size: 5000, state: down"
+        )
+        assert color_of(here.Probe(5000, "down")) is None
+        said = here.Probe(Bytes(5000), here.State.down)
+        assert row_text(transcribe(said, 1, None), 0) == "size: 4.9K, state: down"
+        assert color_of(said) == "red"
+        tree_lens(said, 2, 20), flatten(said), table_lens([said], 1, 40)
+        assert here.ran == []
 
 
-def test_a_pair_that_names_its_fields_is_a_record_and_not_a_label() -> None:
+def test_a_word_and_what_goes_with_it_are_not_a_label_and_its_children() -> None:
     assert [row_text(tree_lens(Pair(State.down), 2, 20), y).rstrip() for y in range(3)] == [
         "root",
         "├─ status: down",
         "└─ payload: None",
     ]
-    assert tree_lens(Pair("down"), 2, 20).height == 3  # ty: ignore[invalid-argument-type]
-    assert tree_lens((State.down, ["a"]), 2, 20).height == 4, "a word is a value, not a label"
+    assert tree_lens((State.down, ["a"]), 2, 20).height == 4
 
 
 def test_a_pair_that_means_nothing_is_still_a_label_and_its_children() -> None:
@@ -289,39 +355,25 @@ def test_a_pair_that_means_nothing_is_still_a_label_and_its_children() -> None:
         assert row_text(tree_lens(pair, 2, 20), 0).rstrip() == "settings"
 
 
-def test_a_namedtuple_can_be_made_any_way_it_can_be_made() -> None:
-    names: dict = {"NamedTuple": NamedTuple, "Bytes": Bytes, "__name__": "made"}
-    module = ModuleType("made")
-    source = """
-class Written(NamedTuple):
-    size: Bytes
-    most: Bytes | None
-    text: "Bytes"
-Called = NamedTuple("Called", [("size", Bytes), ("most", Bytes | None), ("text", "Bytes")])
-"""
-    with mock.patch.dict(sys.modules, made=module):
-        module.__dict__.update(names)
-        exec(compile(source, "made", "exec", dont_inherit=True), module.__dict__)
-        for cls in (module.Written, module.Called):
-            assert record_kinds(cls) == {"size": Bytes, "most": Bytes, "text": Bytes}
+class Same(type):
+    def __eq__(cls, other: object) -> bool:
+        return True
+
+    def __hash__(cls) -> int:
+        raise RuntimeError("no hash")
+
+
+@dataclass
+class One(metaclass=Same):
+    n: Bytes
+
+
+@dataclass
+class Two(metaclass=Same):
+    n: int
 
 
 def test_classes_that_say_they_are_equal_are_still_two() -> None:
-    class Same(type):
-        def __eq__(cls, other: object) -> bool:
-            return True
-
-        def __hash__(cls) -> int:
-            raise RuntimeError("no hash")
-
-    @dataclass
-    class One(metaclass=Same):
-        n: Bytes
-
-    @dataclass
-    class Two(metaclass=Same):
-        n: int
-
     assert record_kinds(One) == {"n": Bytes} and record_kinds(Two) == {}
 
 
@@ -392,9 +444,9 @@ def test_a_callers_own_drawing_makes_nothing_of_the_values() -> None:
 
 
 def test_words_in_a_list_on_one_row_are_words() -> None:
-    data = {"checks": [State.ok, State.down], "seen": {State.down}, "none": []}
+    data = {"checks": [State.ok, State.down], "seen": {State.down}, "one": (State.ok,), "none": []}
     row = transcribe(data, 1, None)
-    assert row_text(row, 0) == "checks: [ok, down], seen: [down], none: []"
+    assert row_text(row, 0) == "checks: [ok, down], seen: {down}, one: (ok,), none: []"
     at = row_text(row, 0).index("down")
     assert {cell.style for cell in row.row(0)[at : at + 4]} == {meant_style(State.down)}
     assert row_text(transcribe(data, 1, None, fidelity=Fidelity(1, lines=1)), 0).startswith(
@@ -414,3 +466,50 @@ def test_a_word_is_one_line() -> None:
     assert reads(Words("Stage", {"in progress": warn})("in progress")) == "in progress"  # ty: ignore
     with pytest.raises(DeclarationError, match="can't be called 'a.nb'"):
         Words("Stage", {"a\nb": bad})  # ty: ignore
+
+
+# --- What a fourth review found ---------------------------------------------------------
+
+
+def test_an_apps_own_container_is_written_and_not_read() -> None:
+    class Batch(list):
+        def __iter__(self) -> Iterator:
+            raise RuntimeError("read")
+
+    assert row_text(transcribe({"batch": Batch([1])}, 1, None), 0) == "batch: [1]"
+
+
+def test_a_named_amount_keeps_its_name() -> None:
+    class Every(timedelta, Enum):
+        day = 1
+
+    class Limit(Bytes, Enum):
+        small = 1024
+
+    for named, name in ((Every.day, "Every.day"), (Limit.small, "Limit.small")):
+        assert reads(named) is None
+        assert row_text(transcribe(named, 1, None), 0) == name
+        assert row_text(table_lens([{"n": named}], 1, 20), 2).rstrip() == name
+
+
+@dataclass
+class Node:
+    state: Ready
+
+
+class Ready(Words):
+    not_ready = warn
+
+
+def test_a_word_is_shown_the_way_the_data_writes_it() -> None:
+    for text in ("not_ready", "not-ready", "not ready"):
+        node = Node(text)  # ty: ignore[invalid-argument-type]
+        assert row_text(transcribe(node, 1, None), 0) == f"state: {text}"
+        assert color_of(node) == "yellow"
+        assert "-" not in row_text(table_lens([Node(Ready(text))], 1, 20), 2)
+
+
+def test_only_a_mark_left_of_a_word_has_its_style() -> None:
+    row = tree_lens({"state": State.down}, 1, 11).row(1)
+    assert "".join(cell.char for cell in row) == "└─ state: …"
+    assert row[-1].style == meant_style(State.down) != row[-3].style

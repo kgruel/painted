@@ -200,8 +200,7 @@ plain_values = st.one_of(
 @example(value=2**53 + 1, declared=Percent)  # no float is this number
 def test_understanding_a_value_never_loses_any_of_it(value, declared) -> None:
     result = understood(value, declared)
-    assert result is value or type(result) is declared
-    assert result is value or result == value or result is State(value)
+    assert result is value or (type(result) is declared and result == value)
 
 
 # --- Shown the same everywhere ----------------------------------------------------------
@@ -262,6 +261,9 @@ def test_every_lens_gives_a_word_its_style_and_nothing_else_any(
             assert cell.char == was.char
             if lens is LENSES["table"] and cell.char == "…":
                 break  # a table gives its own mark, `… +2c`, the style of the cell it cuts
+            if cell.char == "…" and not inside:  # what it stands for can start with the word
+                assert cell.style in (was.style, was.style.merge(style))
+                continue
             assert cell.style == (was.style.merge(style) if inside else was.style)
 
 

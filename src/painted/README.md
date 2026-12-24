@@ -235,15 +235,21 @@ latency: 340ms
 - **`Words`**: the words a field can hold, each meant as `good`, `warn`, `bad`, `plain`,
   `loud` or `quiet`. The palette decides how that looks. It's a `StrEnum`, so
   `State.down == "down"` and `State("down")` finds it.
-- **`Bytes`**, **`Count`**, **`Percent`**: amounts. A `timedelta` needs no type of its own.
-- **A plain value in the field will do**, such as `"degraded"` from JSON: the class says what
-  it is. One the class has no reading for (`"exploded"`) is shown as it is, unstyled. The
-  type has to be found by name in the module that wrote the class, so one made inside a
-  function, or imported only under `TYPE_CHECKING`, isn't.
-- **Only the showing changes.** `str()`, `--json`, arithmetic and your own callbacks see what
-  you put in, never the rounded one.
+- **`Bytes`**, **`Count`**, **`Percent`**: amounts. `Bytes` counts in powers of 1024.
+  `Percent` is a share, so `Percent(0.83)` is 83% and `Percent(83)` is 8300%. A `timedelta`
+  needs no type of its own.
+- **Records you load can hold plain values.** `Service(**row)` with `"degraded"` from JSON is
+  fine: the dataclass says what it is, and the word is shown the way the data writes it. In
+  code you write yourself, say `State.degraded` and `Bytes(n)`, as a type checker will want.
+  A value the class has no reading for (`"exploded"`) is shown as it is, unstyled.
+- **Only a dataclass says what its plain values are.** A dict or a NamedTuple shows what it
+  holds, so give it `State.degraded`, not `"degraded"`. With `from __future__ import
+  annotations`, a class made inside a function can't be read either: put it in the module.
+- **Only the showing changes, and it rounds.** Two sizes can both read `954M`. `str()`,
+  `--json`, arithmetic and your own callbacks see what you put in, never the rounded one.
 - **`Vocabulary.of(State, ordered=True)`** gives the same words to whatever takes a vocabulary:
-  `Thresholds`, `record_gutter`, `mark_style`.
+  `Thresholds`, `record_gutter`, `mark_style`. Those know a word by its own name, so look up
+  `State(text)` where the text may say `not-ready` for `not_ready`.
 
 `painted.meaning` loads no renderer, so a module of data classes can import it freely.
 
@@ -261,7 +267,7 @@ from painted.views import table_lens, tree_lens, chart_lens, flame_lens, shape_l
 | I have… | Use | Gives you |
 |---|---|---|
 | rows of records (dicts, dataclasses, NamedTuples) | **`table_lens`** | aligned columns derived from declared fields; int, float and `timedelta` columns right-align (excluding bool/Enum) |
-| nested/hierarchical data | **`tree_lens`** | indented tree with branch glyphs; `node_renderer` for custom node content |
+| nested/hierarchical data | **`tree_lens`** | indented tree with branch glyphs, one level for each step of `zoom` and a count (`deploy [3]`) where it stops; `node_renderer` for custom node content |
 | numbers to compare | **`chart_lens`** | sparkline at zoom 1–2, labeled horizontal bars from zoom 3 |
 | proportions of a whole, nested | **`flame_lens`** | flame-graph segments |
 | no idea yet — exploring | **`shape_lens`** | dispatch by shape. The *inference* lens: use it to explore, never as the spine |

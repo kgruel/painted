@@ -81,7 +81,8 @@ values at declaration time? Open sets get deterministic ramp assignment
 > same word marked by hand resolve through the same role. The class is the
 > declaration rule 2 asks for, so a lens needs no `use_vocabularies` to color its words. Looking
 > one up by name still does: `use_vocabularies(Vocabulary.of(State))`, then
-> `mark_style("state", "down")`. Rule 4 is unchanged here.
+> `mark_style("state", "down")`. A vocabulary has each word by its own name only, so
+> `"not-ready"` is looked up as `State("not-ready")`. Rule 4 is unchanged here.
 
 ## 2. Why (the evidence trail, compressed)
 

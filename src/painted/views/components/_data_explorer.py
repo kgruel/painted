@@ -7,15 +7,17 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ...core._normalize import freeze_fields
-from ...core._text_width import truncate_count, truncate_ellipsis
 from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import join_vertical
+from ...core.span import Line, Span
 from ...cursor import Cursor
 from ...meaning import understood
 from ...viewport import Viewport, _scroll_into_capacity, frame_capacity
+from ...vocabulary import meant_style
 from .._frame import evidence_row
-from ..lens._records import child_count, child_items, format_value, styled_words
+from ..lens._records import child_count, child_items, format_value
+from ._line_ellipsis import ellipsize_line
 
 _MAX_CHILDREN = 50
 
@@ -252,20 +254,17 @@ def data_explorer(
         else:
             indicator = "  "
 
-        lead = label = ""
-        value = understood(node.value, node.declared)
-        line_text = indent + indicator + node.key
+        text = indent + indicator + node.key
+        spans = [Span(text)]
         if not node.expandable:
-            lead = " ".join(f"{line_text}: ".splitlines())
-            label = " ".join(_format_leaf_value(value).splitlines())
-            line_text = lead + label
+            value = understood(node.value, node.declared)
+            spans = [Span(f"{text}: "), Span(_format_leaf_value(value), meant_style(value))]
         elif not node.expanded:
-            line_text += f" [{child_count(node.value)}]"
-        line_text = truncate_count(" ".join(line_text.splitlines()), width)
+            spans = [Span(f"{text} [{child_count(node.value)}]")]
+        one_row = [replace(span, text=" ".join(span.text.splitlines())) for span in spans]
 
-        row_style = cursor_style if is_cursor else Style()
-        row = Block.text(line_text, row_style, width=width)
-        rows.append(styled_words(row, line_text, [(lead, None), (label, value)]))
+        line = Line(tuple(one_row), cursor_style if is_cursor else Style())
+        rows.append(ellipsize_line(line, width, whole_numbers=True).to_block(width))
 
     # Law-6 scroll evidence: the last row marks the nodes the window omits (counts
     # rows, matches the width so it never perturbs it). Waived at height 0 above.

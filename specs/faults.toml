@@ -2995,9 +2995,9 @@ caught_by = ["tests/property/test_windows.py::test_an_explorer_row_is_whole_or_m
 [[fault.edits]]
 file = "views/components/_data_explorer.py"
 old = '''
-truncate_count(" ".join(line_text.splitlines()), width)'''
+ellipsize_line(line, width, whole_numbers=True).to_block(width)'''
 new = '''
-" ".join(line_text.splitlines())'''
+line.to_block(width)'''
 
 [[fault]]
 id = "V7"
@@ -3863,12 +3863,13 @@ caught_by = ["tests/property/test_lenses.py::test_a_count_of_what_is_left_out_is
 [[fault.edits]]
 file = "views/lens/shape.py"
 old = '''
-    if not more:
-        return truncate_count(text, width)
+        return line
+    if more:
 '''
 new = '''
+        return line
     if more:
-        return truncate(text + more, width)
+        return line.truncate(width)
 '''
 
 [[fault]]
@@ -3891,9 +3892,11 @@ caught_by = ["tests/property/test_lenses.py::test_what_a_budget_leaves_out_leave
 [[fault.edits]]
 file = "views/lens/shape.py"
 old = '''
-truncate_count(f"{text} {current_icons().ellipsis}", width)'''
+        line = Line((*spans, Span(f" {current_icons().ellipsis}")))
+'''
 new = '''
-truncate_count(text, width)'''
+        line = Line(tuple(spans))
+'''
 
 [[fault]]
 id = "M11"
@@ -3903,9 +3906,9 @@ caught_by = ["tests/property/test_lenses.py::test_what_a_budget_leaves_out_leave
 [[fault.edits]]
 file = "views/lens/shape.py"
 old = '''
-text = text or truncate_count(f"set[{len(s)}]", width)'''
+            return Block.text(truncate_count(f"set[{len(s)}]", width), style, width=width)'''
 new = '''
-text = text or f"set[{len(s)}]"'''
+            return Block.text(f"set[{len(s)}]", style, width=width)'''
 
 [[fault]]
 id = "M12"
@@ -4166,9 +4169,9 @@ caught_by = ["tests/property/test_lenses.py::test_a_count_is_whole_or_left_out"]
 [[fault.edits]]
 file = "views/lens/tree.py"
 old = '''
-truncate_count(f"{text} [{len(grandchildren)}]", content_width)'''
+whole_numbers=bool(grandchildren)'''
 new = '''
-f"{text} [{len(grandchildren)}]"'''
+whole_numbers=False'''
 
 [[fault]]
 id = "CU15"
@@ -4388,9 +4391,12 @@ caught_by = ["tests/property/test_lenses.py::test_what_a_budget_left_out_never_c
 [[fault.edits]]
 file = "views/lens/shape.py"
 old = '''
-counted_items(shown, " ", width, len(s) - len(shown))'''
+ for tag in shown]
+        fit = whole_items(texts, " ", width, len(s) - len(shown))'''
 new = '''
-counted_items(tags, " ", width)'''
+ for tag in tags]
+        shown = tags
+        fit = whole_items(texts, " ", width)'''
 
 [[fault]]
 id = "AS12"
@@ -4613,11 +4619,11 @@ promise = "what a value means"
 what = "a word cut to the width loses its style"
 caught_by = ["tests/property/test_meaning.py::test_every_lens_gives_a_word_its_style_and_nothing_else_any"]
 [[fault.edits]]
-file = "views/lens/_records.py"
+file = "views/components/_line_ellipsis.py"
 old = '''
-        if isinstance(value, Words) and (whole or _begins(piece, shown)):'''
+    marked = [replace(span, text=mark) for span in'''
 new = '''
-        if isinstance(value, Words) and whole:'''
+    marked = [type(span)(mark) for span in'''
 
 [[fault]]
 id = "SAY6"
@@ -4647,10 +4653,46 @@ new = '''
 id = "SAY8"
 promise = "what a value means"
 what = "a word and what goes with it are taken for a label and its children"
-caught_by = ["tests/unit/test_meaning.py::test_a_pair_that_names_its_fields_is_a_record_and_not_a_label"]
+caught_by = ["tests/unit/test_meaning.py::test_a_word_and_what_goes_with_it_are_not_a_label_and_its_children"]
 [[fault.edits]]
 file = "views/lens/tree.py"
 old = '''
-    if isinstance(data, tuple) and len(data) == 2 and not _says_what_it_means(data):'''
+    if isinstance(data, tuple) and len(data) == 2 and not isinstance(data[0], Words):'''
 new = '''
     if isinstance(data, tuple) and len(data) == 2:'''
+
+[[fault]]
+id = "SAY9"
+promise = "what a value means"
+what = "a module's word is taken for the one the class has itself"
+caught_by = ["tests/unit/test_meaning.py::test_a_class_has_its_own_word_for_things_before_its_module"]
+[[fault.edits]]
+file = "views/lens/_records.py"
+old = '''
+        if node.id in own and node.id not in own["__dataclass_fields__"]:  # not its default'''
+new = '''
+        if node.id not in vars(modules[owner.__module__]) and node.id in own:'''
+
+[[fault]]
+id = "SAY10"
+promise = "what a value means"
+what = "an amount an app gave a name loses it"
+caught_by = ["tests/unit/test_meaning.py::test_a_named_amount_keeps_its_name"]
+[[fault.edits]]
+file = "meaning.py"
+old = '''
+    if isinstance(value, Enum):'''
+new = '''
+    if isinstance(value, Words):'''
+
+[[fault]]
+id = "SAY11"
+promise = "what a value means"
+what = "a container of an app's own is read, where it's only written"
+caught_by = ["tests/unit/test_meaning.py::test_an_apps_own_container_is_written_and_not_read"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+    around = _AROUND.get(type(value))'''
+new = '''
+    around = _AROUND.get(type(value)) or isinstance(value, list) and ("[", "]")'''

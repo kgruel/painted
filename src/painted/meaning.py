@@ -18,13 +18,13 @@
         memory: Bytes
         latency: timedelta
 
-    paint(Service("billing", "degraded", 1_900_000_000, timedelta(milliseconds=340)))
+    paint(Service("billing", State.degraded, Bytes(1_900_000_000), timedelta(milliseconds=340)))
 
 prints ``degraded`` in the warning colour, ``1.8G`` and ``340ms``. Nothing here says how
 anything looks: ``warn`` is how a word is meant, and the palette decides the rest.
 
-A field can hold a plain value. The class says what it is, so ``"degraded"`` is read as
-``State.degraded``. A value the class has no reading for is shown as it is.
+A record you load can hold plain values: ``Service(**row)``. The dataclass says what they are,
+so ``"degraded"`` is read as ``State.degraded``. One it has no reading for is shown as it is.
 
 The types change how painted *shows* a value and nothing else. ``Bytes(1_900_000_000)`` is
 that ``int`` to everything else: ``str()``, ``json`` and arithmetic see all of it.
@@ -141,7 +141,7 @@ class Count(int):
 
 
 class Percent(float):
-    """A share of a whole, where 1.0 is all of it: ``83%``."""
+    """A share of a whole, where 1.0 is all of it: ``Percent(0.83)`` is ``83%``."""
 
 
 def reads(value: object) -> str | None:
@@ -152,8 +152,8 @@ def reads(value: object) -> str | None:
     """
     if type(value) is str or type(value) is int or type(value) is float:
         return None  # nearly every value of nearly every table
-    if isinstance(value, Words):
-        return value.name
+    if isinstance(value, Enum):
+        return value.name if isinstance(value, Words) else None  # `Limit.small` is no amount
     if isinstance(value, Bytes):
         return _sign(value) + _size(abs(int(value)))
     if isinstance(value, Count):
@@ -190,12 +190,21 @@ def understood(value: Any, declared: type | None) -> Any:
     if not isinstance(read, declared):
         return value
     if isinstance(read, Words):
-        return read
+        return read if str.__eq__(read, value) else _spelled(read, value)
     # As numbers, whatever an app's own type says about being equal.
     if isinstance(value, float):
         return read if float.__eq__(value, read) is True else value
     same = float.__eq__ if isinstance(read, Percent) else int.__eq__
     return read if same(read, value) is True else value
+
+
+def _spelled(word: Words, text: str) -> Words:
+    """The word, written the way the data writes it: ``not-ready`` for ``not_ready``. Someone
+    who reads it will look for that. Only for drawing, so it's no member of its class."""
+    said = str.__new__(type(word), text)
+    said._name_ = said._value_ = text
+    said._sense_ = word._sense_
+    return said
 
 
 # --- Reading ----------------------------------------------------------------------------

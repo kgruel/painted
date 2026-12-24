@@ -14,16 +14,11 @@ from ...core.block import Block
 from ...core.cell import EMPTY_CELL, Cell, Style
 from ...core.compose import join_vertical
 from ...core.errors import ContractError
+from ...core.span import Line, Span
 from ...meaning import Words
-from ._records import (
-    Child,
-    child_items,
-    format_value,
-    is_namedtuple,
-    record_kinds,
-    styled_words,
-    text_of,
-)
+from ...vocabulary import meant_style
+from ..components._line_ellipsis import ellipsize_line
+from ._records import Child, child_items, format_value, text_of
 
 if TYPE_CHECKING:
     from ...icon_set import IconSet
@@ -125,7 +120,7 @@ def tree_lens(
 def _tree_extract(data: Any) -> tuple[str | None, list[Child] | None]:
     """Extract (label, children); a container that names no label of its own has None."""
     # Tuple form: (label, children)
-    if isinstance(data, tuple) and len(data) == 2 and not _says_what_it_means(data):
+    if isinstance(data, tuple) and len(data) == 2 and not isinstance(data[0], Words):
         label, children = data
         if isinstance(label, str) and (children is None or isinstance(children, (list, dict))):
             return label, None if children is None else child_items(children)
@@ -140,11 +135,6 @@ def _tree_extract(data: Any) -> tuple[str | None, list[Child] | None]:
     if children:
         return None, children
     return " ".join(format_value(data).splitlines()), None
-
-
-def _says_what_it_means(pair: tuple[Any, ...]) -> bool:
-    """A pair that is a value and what goes with it, not a label and its children."""
-    return isinstance(pair[0], Words) or (is_namedtuple(pair) and bool(record_kinds(type(pair))))
 
 
 def _tree_render_children_themed(
@@ -207,13 +197,15 @@ def _tree_render_children_themed(
                 # Default formatting
                 meant = child.meant
                 own_label = own_label if meant is value else _tree_extract(meant)[0]
-                text = key if own_label is None else f"{key}: {own_label}"
+                spans = [Span(key)]
+                if own_label is not None:
+                    spans += [Span(": "), Span(own_label, meant_style(meant))]
                 if grandchildren:
-                    text = truncate_count(f"{text} [{len(grandchildren)}]", content_width)
-                row_text = branch_prefix + truncate_ellipsis(text, content_width)
-                row = Block.text(row_text, Style(), width=width)
-                pieces = [(f"{branch_prefix}{key}: ", None), (own_label or "", meant)]
-                rows.append(styled_words(row, row_text, pieces))
+                    spans.append(Span(f" [{len(grandchildren)}]"))
+                line = ellipsize_line(
+                    Line(tuple(spans)), content_width, whole_numbers=bool(grandchildren)
+                )
+                rows.append(Line((Span(branch_prefix), *line.spans)).to_block(width))
         else:
             # Expand this branch
             if node_renderer is not None:
@@ -386,5 +378,5 @@ def _subtree_drop_evidence(count: int, width: int) -> Block:
 
 def _tree_root(label: str, data: Any, width: int) -> Block:
     """A one-row block, marked if the label is cut."""
-    text = truncate_ellipsis(label, width)
-    return styled_words(Block.text(text, Style(), width=width), text, [(label, data)])
+    line = Line((Span(label, meant_style(data)),))
+    return ellipsize_line(line, width).to_block(width)
