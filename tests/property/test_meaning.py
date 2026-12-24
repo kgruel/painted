@@ -176,7 +176,7 @@ def test_a_word_is_found_by_name_and_two_can_be_meant_alike(word) -> None:
     "body", [{"green": "green"}, {"pair": (1, 2)}, {"n": 1}, {"sense": good}], ids=str
 )
 def test_a_word_that_doesnt_say_how_its_meant_is_refused_where_its_declared(body) -> None:
-    with pytest.raises(DeclarationError, match=f"Light.{[*body][0]}"):
+    with pytest.raises(DeclarationError, match=f"Light.*{[*body][0]}"):
         Words("Light", body)  # ty: ignore
 
 

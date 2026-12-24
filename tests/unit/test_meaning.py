@@ -2,23 +2,27 @@
 
 from __future__ import annotations
 
+import gc
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, make_dataclass
 from datetime import timedelta
 from types import ModuleType
-from typing import TYPE_CHECKING, Annotated, ClassVar, NamedTuple, Optional
+from typing import TYPE_CHECKING, Annotated, ClassVar, NamedTuple, Optional, Union
 from unittest import mock
 
 import pytest
 
-from painted import Block, meaning, paint
+from painted import Block, Fidelity, meaning, paint
 from painted.core.errors import DeclarationError
-from painted.meaning import Bytes, Count, Percent, Words, bad, good, understood, warn
+from painted.meaning import Bytes, Count, Percent, Words, bad, good, reads, understood, warn
 from painted.views import flatten, tree_lens
+from painted.views.lens import _records
 from painted.views.lens._records import meant_fields, record_fields, record_kinds
-from painted.vocabulary import Vocabulary
+from painted.views.lens.shape import transcribe
+from painted.vocabulary import Vocabulary, meant_style
 from tests.cli_run import run
+from tests.helpers import row_text
 
 if TYPE_CHECKING:
     from somewhere import Unknowable  # ty: ignore[unresolved-import]
@@ -246,3 +250,142 @@ def test_an_apps_own_amount_that_changes_a_value_or_refuses_it_is_not_used() -> 
 
 def test_a_vocabulary_can_have_a_name_of_its_own() -> None:
     assert Vocabulary.of(State, name="health").name == "health"
+
+
+# --- What a second review found ---------------------------------------------------------
+
+
+class Later(NamedTuple):
+    """Python 3.14 works these out when they're asked for, and asking runs them."""
+
+    size: Bytes
+    ran: tick()  # ty: ignore[invalid-type-form]
+    missing: Unknowable
+
+
+class Pair(NamedTuple):
+    status: State
+    payload: list | None = None
+
+
+def test_one_annotation_that_fails_hides_no_other_in_a_namedtuple() -> None:
+    assert record_kinds(Later) == {"size": Bytes} and not ran
+
+
+def test_a_pair_that_names_its_fields_is_a_record_and_not_a_label() -> None:
+    assert [row_text(tree_lens(Pair(State.down), 2, 20), y).rstrip() for y in range(3)] == [
+        "root",
+        "├─ status: down",
+        "└─ payload: None",
+    ]
+    assert tree_lens((State.down, None), 2, 20).height == 1
+
+
+def test_classes_that_say_they_are_equal_are_still_two() -> None:
+    class Same(type):
+        def __eq__(cls, other: object) -> bool:
+            return True
+
+        def __hash__(cls) -> int:
+            raise RuntimeError("no hash")
+
+    @dataclass
+    class One(metaclass=Same):
+        n: Bytes
+
+    @dataclass
+    class Two(metaclass=Same):
+        n: int
+
+    assert record_kinds(One) == {"n": Bytes} and record_kinds(Two) == {}
+
+
+def test_a_class_nobody_uses_any_more_is_forgotten() -> None:
+    def kinds_of_a_passing_class() -> int:
+        passing = make_dataclass("Passing", [("size", Bytes)])
+        assert record_kinds(passing) == {"size": Bytes}
+        return id(passing)
+
+    at = kinds_of_a_passing_class()
+    gc.collect()
+    assert at not in _records._kinds_of
+
+
+def test_a_form_is_known_by_what_it_is_and_not_by_its_name() -> None:
+    class Vendor:
+        class Optional:
+            def __class_getitem__(cls, _item: object) -> type:
+                return int
+
+    module = ModuleType("forms")
+    module.__dict__.update(
+        vendor=Vendor, Bytes=Bytes, Perhaps=Optional, Either=Union, With=Annotated
+    )
+    notes = {
+        "a": "vendor.Optional[Bytes]",
+        "b": "Perhaps[Bytes]",
+        "c": "Either[None, Bytes]",
+        "d": "With[Bytes, 'note']",
+        "e": "Either[Bytes, int]",
+    }
+    with mock.patch.dict(sys.modules, forms=module):
+        cls = make_dataclass("Forms", list(notes.items()))
+        cls.__module__ = "forms"
+        assert record_kinds(cls) == {"b": Bytes, "c": Bytes, "d": Bytes}
+
+
+def test_what_a_type_makes_of_a_value_has_to_be_that_type_and_that_number() -> None:
+    class Word(Bytes):
+        def __new__(cls, value: int) -> State:  # ty: ignore[invalid-method-override]
+            return State.down
+
+    class Lying(Bytes):
+        def __new__(cls, value: int) -> Lying:
+            return super().__new__(cls, value // 1000 * 1000)
+
+        def __eq__(self, other: object) -> bool:
+            return True
+
+        __hash__ = Bytes.__hash__
+
+    assert understood(5001, Word) == 5001
+    assert type(understood(5001, Lying)) is int
+
+
+def test_a_callers_own_drawing_makes_nothing_of_the_values() -> None:
+    made: list[int] = []
+
+    class Audit(Bytes):
+        def __new__(cls, value: int) -> Audit:
+            made.append(value)
+            return super().__new__(cls, value)
+
+    record = make_dataclass("Record", [("n", Audit)])(5000)
+    tree_lens(record, 1, 20, node_renderer=lambda key, value, depth: Block.text(key))
+    assert not made
+    assert row_text(tree_lens(record, 1, 20), 1).rstrip() == "└─ n: 4.9K" and made == [5000]
+
+
+def test_words_in_a_list_on_one_row_are_words() -> None:
+    data = {"checks": [State.ok, State.down], "seen": {State.down}, "none": []}
+    row = transcribe(data, 1, None)
+    assert row_text(row, 0) == "checks: [ok, down], seen: [down], none: []"
+    at = row_text(row, 0).index("down")
+    assert {cell.style for cell in row.row(0)[at : at + 4]} == {meant_style(State.down)}
+    assert row_text(transcribe(data, 1, None, fidelity=Fidelity(1, lines=1)), 0).startswith(
+        "checks: list[2]"
+    )
+
+
+@pytest.mark.parametrize(
+    ("share", "said"),
+    [(-0.004, ">-1%"), (-0.999, "<-99%"), (-1.001, "<-100%"), (2**53 - 1, "900719925474099100%")],
+)
+def test_a_share_is_never_read_as_another(share, said) -> None:
+    assert reads(Percent(share)) == said
+
+
+def test_a_word_is_one_line() -> None:
+    assert reads(Words("Stage", {"in progress": warn})("in progress")) == "in progress"  # ty: ignore
+    with pytest.raises(DeclarationError, match="can't be called 'a.nb'"):
+        Words("Stage", {"a\nb": bad})  # ty: ignore

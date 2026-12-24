@@ -19,6 +19,7 @@ from ._records import (
     child_items,
     counted_items,
     format_value,
+    is_namedtuple,
     meant_fields,
     styled_words,
     text_of,
@@ -30,6 +31,7 @@ from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import fit_to_width, join_horizontal, join_vertical
 from ...icon_set import current_icons
+from ...meaning import Words
 
 # Sampling limits for large data at zoom >= 2
 _MAX_DICT_ITEMS = 20
@@ -305,7 +307,8 @@ def _render_dict(
         shown, more = _within_lines(d.items(), fidelity)
         pieces: list[tuple[str, Any]] = []
         for k, v in shown:
-            pieces += [(f"{', ' if pieces else ''}{text_of(k)}: ", None), (_inline(v, fidelity), v)]
+            pieces.append((f"{', ' if pieces else ''}{text_of(k)}: ", None))
+            pieces += _inline_pieces(v, fidelity)
         text = _with_count("".join(piece for piece, _ in pieces), more, width)
         return styled_words(Block.text(text, style, width=width), text, pieces)
 
@@ -558,7 +561,7 @@ def _fits(value: Any, fidelity: Fidelity, level: int = 0, seen: dict | None = No
     if (id(value), level) in seen:
         return True
     seen[id(value), level] = value
-    return all([_fits(child.value, fidelity, level + 1, seen) for child in child_items(value)])
+    return all([_fits(child.meant, fidelity, level + 1, seen) for child in child_items(value)])
 
 
 def _inline(value: Any, fidelity: Fidelity | None) -> str:
@@ -570,6 +573,19 @@ def _inline(value: Any, fidelity: Fidelity | None) -> str:
     if fidelity is None or not limited or _fits(value, fidelity):
         return format_value(value)
     return f"{type(value).__name__}[{child_count(value)}]"
+
+
+def _inline_pieces(value: Any, fidelity: Fidelity | None) -> list[tuple[str, Any]]:
+    """``_inline``, in pieces, each with the value it says. A list of words is the words:
+    Python would write it ``[State.ok, State.down]``."""
+    listed = isinstance(value, (list, tuple, set, frozenset)) and not is_namedtuple(value)
+    if not (listed and value and all(isinstance(item, Words) for item in value)):
+        return [(_inline(value, fidelity), value)]
+    if fidelity is not None and not _fits(value, fidelity):
+        return [(_inline(value, fidelity), None)]  # only how many
+    items = value if isinstance(value, (list, tuple)) else sorted(value, key=text_of)
+    pieces = [piece for item in items for piece in ((", ", None), (format_value(item), item))]
+    return [("[", None), *pieces[1:], ("]", None)]
 
 
 def _summarize_item(item: Any, fidelity: Fidelity | None) -> str:

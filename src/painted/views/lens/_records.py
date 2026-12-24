@@ -17,10 +17,10 @@ import ast
 from collections.abc import Mapping, Sequence
 from dataclasses import fields, is_dataclass
 from enum import Enum
-from functools import lru_cache
 from sys import modules
 from types import MappingProxyType, ModuleType, NoneType, UnionType
-from typing import Annotated, Any, NamedTuple, Union, get_args, get_origin
+from typing import Annotated, Any, ForwardRef, NamedTuple, Optional, Union, get_args, get_origin
+from weakref import ref
 
 from ...core._text_width import display_width
 from ...core.block import Block
@@ -194,22 +194,21 @@ def child_count(value: Any) -> int:
 # is shown as it is, and the other fields don't notice.
 
 
+_kinds_of: dict[int, tuple[ref[type], Mapping[str, type]]] = {}
+
+
 def record_kinds(cls: type) -> Mapping[str, type]:
     """The shown fields of a record class that say what they mean, and the type from
-    ``painted.meaning`` each is declared with. Found once for a class, when one is first shown."""
-    try:
-        return _record_kinds(cls)
-    except TypeError:  # a metaclass can make its classes unhashable
-        return _record_kinds.__wrapped__(cls)
-
-
-@lru_cache(maxsize=256)
-def _record_kinds(cls: type) -> Mapping[str, type]:
-    kinds = {}
-    for name, annotation, owner in _annotations(cls):
-        if (kind := _kind(annotation, owner)) is not None:
-            kinds[name] = kind
-    return MappingProxyType(kinds)
+    ``painted.meaning`` each is declared with. Found once for a class, when one is first
+    shown, and kept as long as the class is."""
+    # By identity: a metaclass can say its classes are equal, or that they have no hash.
+    known = _kinds_of.get(at := id(cls))
+    if known is not None and known[0]() is cls:
+        return known[1]
+    kinds = {name: _kind(annotation, owner) for name, annotation, owner in _annotations(cls)}
+    found = MappingProxyType({name: kind for name, kind in kinds.items() if kind is not None})
+    _kinds_of[at] = ref(cls, lambda _: _kinds_of.pop(at, None)), found
+    return found
 
 
 def _annotations(cls: type) -> list[tuple[str, Any, type]]:
@@ -218,9 +217,15 @@ def _annotations(cls: type) -> list[tuple[str, Any, type]]:
         return [(f.name, f.type, _wrote(cls, f)) for f in fields(cls) if f.repr]
     owner = next((base for base in cls.__mro__ if "_fields" in vars(base)), cls)
     try:
-        return [(name, annotation, owner) for name, annotation in owner.__annotations__.items()]
-    except Exception:  # Python 3.14 works them out when asked, and one can fail
+        # From Python 3.14, where asking for the values themselves would run them.
+        import annotationlib  # ty: ignore[unresolved-import]
+
+        declared = annotationlib.get_annotations(owner, format=annotationlib.Format.STRING)
+    except ImportError:
+        declared = vars(owner).get("__annotations__", {})
+    except Exception:  # a class can have an __annotate__ of its own, and that can fail
         return []
+    return [(name, annotation, owner) for name, annotation in declared.items()]
 
 
 def _wrote(cls: type, field: Any) -> type:
@@ -233,7 +238,8 @@ def _wrote(cls: type, field: Any) -> type:
 def _kind(annotation: Any, owner: type) -> type | None:
     """The type of ``painted.meaning`` an annotation stands for: ``State``, ``State | None``,
     ``Annotated[State, ...]``, or the text of any of these."""
-    annotation = getattr(annotation, "__forward_arg__", annotation)
+    if isinstance(annotation, ForwardRef):
+        annotation = annotation.__forward_arg__
     if isinstance(annotation, str):
         try:
             return _kind_named(ast.parse(annotation.strip(), mode="eval").body, owner)
@@ -252,18 +258,24 @@ def _kind_named(node: ast.expr, owner: type) -> type | None:
     match node:
         case ast.Constant(value=str(text)):
             return _kind(text, owner)
-        case ast.BinOp(left=left, op=ast.BitOr(), right=ast.Constant(value=None)):
-            return _kind_named(left, owner)
-        case ast.BinOp(left=ast.Constant(value=None), op=ast.BitOr(), right=right):
-            return _kind_named(right, owner)
-        case ast.Subscript(value=ast.Name(id=form) | ast.Attribute(attr=form), slice=inner):
-            if form == "Annotated" and isinstance(inner, ast.Tuple) and inner.elts:
-                return _kind_named(inner.elts[0], owner)
-            return _kind_named(inner, owner) if form == "Optional" else None
+        case ast.BinOp(left=left, op=ast.BitOr(), right=right):
+            return _only([left, right], owner)
+        case ast.Subscript(value=form, slice=inner):
+            given = inner.elts if isinstance(inner, ast.Tuple) else [inner]
+            called = _look_up(form, owner)
+            if called is Annotated:
+                return _kind_named(given[0], owner) if given else None
+            return _only(given, owner) if called is Optional or called is Union else None
         case ast.Name() | ast.Attribute():
             found = _look_up(node, owner)
             return None if isinstance(found, str) else _kind(found, owner)
     return None
+
+
+def _only(given: Sequence[ast.expr], owner: type) -> type | None:
+    """The one of these that isn't None, if there is just one."""
+    given = [node for node in given if not (isinstance(node, ast.Constant) and node.value is None)]
+    return _kind_named(given[0], owner) if len(given) == 1 else None
 
 
 def _look_up(node: ast.expr, owner: type) -> Any:

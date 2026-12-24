@@ -371,8 +371,8 @@ _RENDERS = [
 ]
 _WRITER = "painted.core.writer"  # the one module of the renderer that meets the terminal
 _PURE = """
-    __future__ ast bisect collections contextlib contextvars dataclasses datetime.timedelta enum functools hashlib html
-    importlib itertools math os.path.basename re sys.maxsize types typing unicodedata urllib.parse warnings wcwidth
+    __future__ annotationlib ast bisect collections contextlib contextvars dataclasses datetime.timedelta enum functools hashlib html
+    importlib itertools math os.path.basename re sys.maxsize types typing unicodedata urllib.parse warnings wcwidth weakref
     painted.mouse
 """.split()
 _LOOKS_INTO_PYTHON = Allow(

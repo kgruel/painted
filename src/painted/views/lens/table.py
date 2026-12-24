@@ -156,14 +156,11 @@ def table_lens(
                 "".join(span.text for span in column.header.spans),
                 f"explicit header at column {index}",
             )
-    rows = [
+    texts = [
         [
-            Line.plain(
-                _single_line(format_value(record[name]), f"row {index}, field {name!r}"),
-                meant_style(record[name]),
-            )
+            _single_line(format_value(record[name]), f"row {index}, field {name!r}")
             if name in record
-            else Line.plain("")
+            else ""
             for name in names
         ]
         for index, record in enumerate(records)
@@ -187,6 +184,10 @@ def table_lens(
     else:
         derived = columns
 
+    rows = [
+        [Line.plain(text, meant_style(record.get(name))) for name, text in zip(names, row)]
+        for record, row in zip(records, texts)
+    ]
     state = TableState().with_count(len(rows))
     # visible_height == row count: the whole table is shown, so `table()` opens
     # no scroll window and reserves no evidence row. Natural height is the lens

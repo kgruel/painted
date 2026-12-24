@@ -85,10 +85,8 @@ class _Said(EnumType):
                     f"{cls}.{word} = {sense!r} doesn't say how the word is meant: "
                     "use good, warn, bad, plain, loud or quiet"
                 )
-            if word == "sense":
-                raise DeclarationError(
-                    f"{cls}.sense: a word can't be called that, its own sense is"
-                )
+            if word == "sense" or not word.isprintable():
+                raise DeclarationError(f"{cls}: a word can't be called {word!r}")
             dict.__setitem__(
                 classdict, word, (word, sense)
             )  # past Enum's check for a word said twice
@@ -161,7 +159,12 @@ def reads(value: object) -> str | None:
     if isinstance(value, Count):
         return f"{int(value):,}"
     if isinstance(value, Percent):
-        return _sign(value) + _share(abs(float(value)))
+        text = _share(abs(float(value)))
+        if value >= 0 or text == "nan%":
+            return text
+        return (
+            f">-{text[1:]}" if text[0] == "<" else f"<-{text[1:]}" if text[0] == ">" else f"-{text}"
+        )
     if isinstance(value, timedelta):
         return _sign(value // _MICROSECOND) + _length(abs(value) // _MICROSECOND)
     return None
@@ -182,9 +185,17 @@ def understood(value: Any, declared: type | None) -> Any:
         return value
     try:
         read = declared(value)
-        return read if isinstance(read, Words) or read == value else value
     except Exception:  # an app's own type can refuse a value in its own way
         return value
+    if not isinstance(read, declared):
+        return value
+    if isinstance(read, Words):
+        return read
+    # As numbers, whatever an app's own type says about being equal.
+    if isinstance(value, float):
+        return read if float.__eq__(value, read) is True else value
+    same = float.__eq__ if isinstance(read, Percent) else int.__eq__
+    return read if same(read, value) is True else value
 
 
 # --- Reading ----------------------------------------------------------------------------
@@ -212,16 +223,15 @@ def _size(size: int) -> str:
 
 
 def _share(share: float) -> str:
-    if share >= 2**53 and isfinite(
-        share
-    ):  # a whole number by now, and a hundred of it can overflow
-        return f"{int(share) * 100}%"
-    text = f"{share:.0%}"
-    if text == "0%" and share != 0:
+    if not isfinite(share):
+        return f"{share:.0%}"
+    amount, of = share.as_integer_ratio()  # a hundred times a float can be another number
+    whole = _nearest(100 * amount, of)
+    if whole == 0 and share != 0:
         return "<1%"
-    if text == "100%" and share != 1:
+    if whole == 100 and share != 1:
         return ">99%" if share < 1 else ">100%"
-    return text
+    return f"{whole}%"
 
 
 def _length(us: int) -> str:

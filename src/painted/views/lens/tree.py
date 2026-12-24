@@ -14,7 +14,7 @@ from ...core.block import Block
 from ...core.cell import EMPTY_CELL, Cell, Style
 from ...core.compose import join_vertical
 from ...core.errors import ContractError
-from ._records import Child, child_items, format_value, styled_words, text_of
+from ._records import Child, child_items, format_value, is_namedtuple, styled_words, text_of
 
 if TYPE_CHECKING:
     from ...icon_set import IconSet
@@ -116,7 +116,7 @@ def tree_lens(
 def _tree_extract(data: Any) -> tuple[str | None, list[Child] | None]:
     """Extract (label, children); a container that names no label of its own has None."""
     # Tuple form: (label, children)
-    if isinstance(data, tuple) and len(data) == 2:
+    if isinstance(data, tuple) and len(data) == 2 and not is_namedtuple(data):
         label, children = data
         if isinstance(label, str) and (children is None or isinstance(children, (list, dict))):
             return label, None if children is None else child_items(children)
@@ -167,8 +167,7 @@ def _tree_render_children_themed(
         branch = tree_last if is_last else tree_branch
         continuation = tree_space if is_last else tree_indent
 
-        own_label, grandchildren = _tree_extract(child.meant)
-        text = key if own_label is None else f"{key}: {own_label}"
+        own_label, grandchildren = _tree_extract(value)
 
         # Calculate available width for content
         branch_prefix = prefix + branch
@@ -192,11 +191,14 @@ def _tree_render_children_themed(
                 )
             else:
                 # Default formatting
+                meant = child.meant
+                own_label = own_label if meant is value else _tree_extract(meant)[0]
+                text = key if own_label is None else f"{key}: {own_label}"
                 if grandchildren:
                     text = truncate_count(f"{text} [{len(grandchildren)}]", content_width)
                 row_text = branch_prefix + truncate_ellipsis(text, content_width)
                 row = Block.text(row_text, Style(), width=width)
-                pieces = [(f"{branch_prefix}{key}: ", None), (own_label or "", child.meant)]
+                pieces = [(f"{branch_prefix}{key}: ", None), (own_label or "", meant)]
                 rows.append(styled_words(row, row_text, pieces))
         else:
             # Expand this branch
@@ -205,6 +207,7 @@ def _tree_render_children_themed(
                     _node_row(node_renderer, key, value, depth, branch_prefix, content_width, width)
                 )
             else:
+                text = key if own_label is None else f"{key}: {own_label}"
                 row_text = branch_prefix + truncate_ellipsis(text, content_width)
                 rows.append(Block.text(row_text, Style(), width=width))
 
