@@ -158,7 +158,7 @@ See `tui/CLAUDE.md` for the interactive app subsystem.
 
 - **Frozen types**: all types are immutable. Create new instances, don't mutate.
 <!-- docgen:begin frag:stability-tiers#summary -->
-`painted.core` + `painted.views` + `painted.display` + `painted.publish` are the **semver-stable** library surface (removing or renaming an `__all__` name is semver-MAJOR, guarded by `tests/unit/test_public_api.py`); `painted.cli` + `painted.tui` are the **evolving** framework surface that may change across minor versions.
+`painted.core` + `painted.views` + `painted.display` + `painted.publish` are the **semver-stable** library surface (removing or renaming an `__all__` name is semver-MAJOR, guarded by `tests/unit/test_public_api.py`); `painted.cli` + `painted.tui` are the **evolving** framework surface that may change across minor versions, and so may `painted.meaning` while it is new.
 <!-- docgen:end -->
 <!-- docgen:begin frag:width-contract#summary -->
 width is a two-part contract: *width-aware* — wcwidth counts display columns, so a block's display width is not `len()`; and *honors-width* — a passed `width` is *exact*, clipping or padding by default (pass `wrap=Wrap.CHAR`/`Wrap.WORD` to reflow), omitted for natural sizing.
@@ -198,6 +198,63 @@ painted.install()                                          # uncaught tracebacks
 
 ## Data rendering
 
+### Say what your data is
+
+`painted.meaning` puts it on your own classes, once, and `paint()`, `table_lens`,
+`tree_lens` and `data_explorer` read it from there.
+
+```python
+from dataclasses import dataclass
+from datetime import timedelta
+
+from painted import paint
+from painted.meaning import Bytes, Words, bad, good, warn
+
+class State(Words):
+    ok = good
+    degraded = warn
+    down = bad
+
+@dataclass
+class Service:
+    name: str
+    state: State
+    memory: Bytes
+    latency: timedelta
+
+paint(Service("billing", State.degraded, Bytes(1_900_000_000), timedelta(milliseconds=340)))
+```
+
+```console
+name:    billing
+state:   degraded
+memory:  1.8G
+latency: 340ms
+```
+
+- **`Words`**: the words a field can hold, each meant as `good`, `warn`, `bad`, `plain`,
+  `loud` or `quiet`. The palette decides how that looks. It's a `StrEnum`, so
+  `State.down == "down"` and `State("down")` finds it.
+- **`Bytes`**, **`Count`**, **`Percent`**: amounts. `Bytes` counts in powers of 1024.
+  `Percent` is a share, so `Percent(0.83)` is 83% and `Percent(83)` is 8300%. A `timedelta`
+  needs no type of its own.
+- **Records you load can hold plain values.** `Service(**row)` with `"degraded"` from JSON is
+  fine: the dataclass says what it is, and the word is shown the way the data writes it. In
+  code you write yourself, say `State.degraded` and `Bytes(n)`, as a type checker will want.
+  A value the class has no reading for (`"exploded"`) is shown as it is, unstyled.
+- **Only a dataclass says what its plain values are.** A dict or a NamedTuple shows what it
+  holds, so give it `State.degraded`, not `"degraded"`. With `from __future__ import
+  annotations`, a class made inside a function can't be read either: put it in the module.
+- **Only the showing changes, and it rounds.** Two sizes can both read `954M`. `str()`,
+  `--json`, arithmetic and your own callbacks see what you put in, never the rounded one.
+- **`Vocabulary.of(State, ordered=True)`** gives the same words to whatever takes a vocabulary:
+  `Thresholds`, `record_gutter`, `mark_style`. Those know a word by its own name, so look up
+  `State(text)` where the text may say `not-ready` for `not_ready`.
+
+`painted.meaning` loads no renderer, so a module of data classes can import it freely.
+
+### Show it
+
 Everything here lives in `painted.views`. Reach for it by the problem, not the
 name — that is the order this list is in.
 
@@ -209,8 +266,8 @@ from painted.views import table_lens, tree_lens, chart_lens, flame_lens, shape_l
 
 | I have… | Use | Gives you |
 |---|---|---|
-| rows of records (dicts, dataclasses, NamedTuples) | **`table_lens`** | aligned columns derived from declared fields; int/float columns right-align (excluding bool/Enum) |
-| nested/hierarchical data | **`tree_lens`** | indented tree with branch glyphs; `node_renderer` for custom node content |
+| rows of records (dicts, dataclasses, NamedTuples) | **`table_lens`** | aligned columns derived from declared fields; int, float and `timedelta` columns right-align (excluding bool/Enum) |
+| nested/hierarchical data | **`tree_lens`** | indented tree with branch glyphs, one level for each step of `zoom` and a count (`deploy [3]`) where it stops; `node_renderer` for custom node content |
 | numbers to compare | **`chart_lens`** | sparkline at zoom 1–2, labeled horizontal bars from zoom 3 |
 | proportions of a whole, nested | **`flame_lens`** | flame-graph segments |
 | no idea yet — exploring | **`shape_lens`** | dispatch by shape. The *inference* lens: use it to explore, never as the spine |

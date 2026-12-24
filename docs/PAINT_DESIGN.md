@@ -130,7 +130,22 @@ vs structure:
 | `list` / `tuple` | the items, as themselves | it declares order |
 | `dataclass` / `NamedTuple` | its declared fields, as themselves | the type declares named fields |
 | `Enum` | `Type.MEMBER` | a named member of a named type |
+| one of an app's `Words` ‡ | the word, in the style of how it's meant | its class says what it is |
+| `Bytes`, `Count`, `Percent`, `timedelta` ‡ | `1.8G`, `48,210`, `83%`, `340ms` | the type says what is being measured |
 | `set` / `frozenset` | its members, as tags (`[a] [b] [c]`) | it declares membership, not order — `frozenset` joins `set` in this cut |
+
+‡ `painted.meaning` (amended 2026-12-24). A dataclass field declared with one of
+its types is read as that type even when it holds a plain value: `state: State` declares what
+`"degraded"` is. This stays on the transcription side of the line, because the author of the
+class said it. No annotation is ever run to find out. One that's still text is looked up by
+name, in the class that wrote it and then in its module, so a name that's only imported for
+type checkers declares nothing here. Neither does one in a class made inside a function, where
+the module's could be the wrong one. A NamedTuple declares names only, and shows the values it
+holds, because on Python 3.14 asking for its annotations runs them. A value the type has no
+reading for is shown as it is, unstyled. A word is shown the way the data writes it. The amounts
+round, so they're only ever a way of showing: `str()` and `--json` have the whole
+value, and so does whatever painted hands back to an app (`DataNode.value`, a tree's
+`node_renderer`). Like any enum, a word is cut to a width but not to a `chars` budget.
 
 A **lens** is required only for *interpretation* — arrangement that
 reinterprets the subject as something other than itself: `paint([1,2,3],

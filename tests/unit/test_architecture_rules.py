@@ -43,7 +43,13 @@ def tree() -> Tree:
 # listed for it. ``cli`` is on top of the library: it may use all of painted, and nothing
 # in painted may use it (docs/LIVE_DELIVERY_DESIGN.md §9, amended 2026-12-21).
 _LAYERS = {
-    "core": ["painted.core.*", "painted.icon_set", "painted.palette", "painted.refs"],
+    "core": [
+        "painted.core.*",
+        "painted.icon_set",
+        "painted.meaning",
+        "painted.palette",
+        "painted.refs",
+    ],
     "library": [
         "painted",  # the root facade: renderer names only
         "painted.views.*",
@@ -126,6 +132,19 @@ def flag_free(tree: Tree) -> Report:
 
 
 # --- Runtime dependencies -----------------------------------------------------------
+
+
+def meaning_alone(tree: Tree) -> Report:
+    """An app's data classes say what they mean without loading a renderer, and all of
+    painted may read it (THINGS_DESIGN §5)."""
+    return imports(
+        tree,
+        rule="painted.meaning imports nothing of painted but its errors",
+        within=["painted.meaning"],
+        only=["painted.core.errors"],
+        kinds=ALL,
+        fix="keep what draws a meaning in vocabulary.py or the lenses",
+    )
 
 
 def runtime_deps(tree: Tree) -> Report:
@@ -342,6 +361,7 @@ _RENDERS = [
     "painted.cursor",
     "painted.host",
     "painted.icon_set",
+    "painted.meaning",
     "painted.palette",
     "painted.publish",
     "painted.refs",
@@ -351,13 +371,14 @@ _RENDERS = [
 ]
 _WRITER = "painted.core.writer"  # the one module of the renderer that meets the terminal
 _PURE = """
-    __future__ bisect collections contextlib contextvars dataclasses enum functools hashlib html
-    importlib itertools math os.path.basename re sys.maxsize types typing unicodedata urllib.parse warnings wcwidth
+    __future__ annotationlib ast bisect collections contextlib contextvars dataclasses datetime.timedelta enum functools hashlib html
+    importlib itertools math os.path.basename re sys.maxsize types typing unicodedata urllib.parse warnings wcwidth weakref
     painted.mouse
 """.split()
 _LOOKS_INTO_PYTHON = Allow(
-    pin=4,
+    pin=5,
     entries={
+        "painted.views.lens._records -> sys.modules": Exempt("the names a class's module has"),
         "painted.views._traceback -> linecache": Exempt("shows the source of a frame"),
         "painted.views._traceback -> traceback": Exempt("reads the exception it is given"),
         "painted.views._profile -> cProfile": Exempt("runs the profile it then draws"),
@@ -411,6 +432,10 @@ def test_vocabulary_and_refs_do_not_import_cli_or_argparse(tree: Tree) -> None:
     flag_free(tree).check()
 
 
+def test_meaning_imports_nothing_of_painted_but_its_errors(tree: Tree) -> None:
+    meaning_alone(tree).check()
+
+
 def test_runtime_imports_are_stdlib_or_allowlisted(tree: Tree) -> None:
     runtime_deps(tree).check()
 
@@ -459,6 +484,7 @@ def test_rendering_prints_nothing(tree: Tree) -> None:
 _RULES: tuple[Callable[[Tree], Report], ...] = (
     layer_order,
     flag_free,
+    meaning_alone,
     runtime_deps,
     private_symbols,
     block_rows,
@@ -504,6 +530,18 @@ _PLANTS: tuple[tuple[Callable[[Tree], Report], str, str, str], ...] = (
         "painted.cli.help -> painted.__main__",
     ),
     (flag_free, "painted/refs.py", "import argparse", "painted.refs -> argparse"),
+    (
+        meaning_alone,
+        "painted/meaning.py",
+        "def drawn():\n    from .palette import current_palette",
+        "painted.meaning -> painted.palette",
+    ),
+    (
+        pure_render,
+        "painted/meaning.py",
+        "from datetime import datetime",
+        "painted.meaning -> datetime.datetime",
+    ),
     (
         runtime_deps,
         "painted/tui/region.py",

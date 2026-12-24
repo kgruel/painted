@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-22T19:36:55+00:00",
+  "generated_at": "2026-12-24T23:03:02+00:00",
   "snippets": {
     "frag:abstraction-chain#fragment": {
       "id": "frag:abstraction-chain#fragment",
@@ -46,7 +46,7 @@
         "path": "docs/_fragments/stability-tiers.md",
         "start_line": 2
       },
-      "source": "`painted.core` + `painted.views` + `painted.display` + `painted.publish` are the **semver-stable** library surface (removing or renaming an `__all__` name is semver-MAJOR, guarded by `tests/unit/test_public_api.py`); `painted.cli` + `painted.tui` are the **evolving** framework surface that may change across minor versions.\n",
+      "source": "`painted.core` + `painted.views` + `painted.display` + `painted.publish` are the **semver-stable** library surface (removing or renaming an `__all__` name is semver-MAJOR, guarded by `tests/unit/test_public_api.py`); `painted.cli` + `painted.tui` are the **evolving** framework surface that may change across minor versions, and so may `painted.meaning` while it is new.\n",
       "title": "stability-tiers"
     },
     "frag:width-contract#full#fragment": {

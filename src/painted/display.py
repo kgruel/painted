@@ -97,11 +97,13 @@ def _render_and_deliver(
     # Scalars — no structure to inspect, just print (only on the no-lens path).
     # Enum is excluded: a StrEnum/IntEnum subclasses str/int but is a declared
     # schema (renders as Type.MEMBER), so it must reach the renderer, not str().
+    from .meaning import reads
+
     if lens is None and (
         subject is None
         or (isinstance(subject, (str, int, float, bool)) and not isinstance(subject, Enum))
     ):
-        file.write(str(subject))
+        file.write(reads(subject) or str(subject))
         file.write("\n")
         file.flush()
         return

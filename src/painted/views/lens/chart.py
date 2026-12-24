@@ -12,7 +12,7 @@ from ...core._text_width import display_width, truncate_count, truncate_ellipsis
 from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import join_vertical
-from ._records import counted_items, text_of
+from ._records import text_of, whole_items
 
 if TYPE_CHECKING:
     from ...core.fidelity import Fidelity
@@ -91,8 +91,11 @@ def chart_lens(
         if labels is None:
             return join_vertical(stats, sparkline)
         count = f"{len(labels)} labels"
-        names = counted_items(labels, ", ", width) or truncate_count(count, width)
-        return join_vertical(stats, sparkline, Block.text(names, Style(), width=width))
+        fit = whole_items(labels, ", ", width)
+        names = ", ".join(labels[: fit[0]]) + fit[1] if fit else ""
+        return join_vertical(
+            stats, sparkline, Block.text(names or truncate_count(count, width), width=width)
+        )
 
     # zoom >= 3: labeled bars
     return _chart_bars_themed(values, labels, width, bar_filled, bar_empty)

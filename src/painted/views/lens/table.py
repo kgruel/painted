@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import timedelta
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
@@ -12,8 +13,9 @@ from ...core.cell import Style
 from ...core.compose import Align, fit_to_width
 from ...core.errors import ContractError
 from ...core.span import Line
+from ...vocabulary import meant_style
 from ..components._table import AUTO, Column, TableState, table
-from ._records import format_value, record_fields
+from ._records import format_value, meant_fields, record_fields
 
 if TYPE_CHECKING:
     from ...core.fidelity import Fidelity
@@ -22,8 +24,8 @@ __all__ = ["table_lens"]
 
 
 def _is_numeric(value: Any) -> bool:
-    """Numbers declare numeric alignment; bool and Enum declare other meanings."""
-    return isinstance(value, (int, float)) and not isinstance(value, (bool, Enum))
+    """Amounts declare numeric alignment; bool and Enum declare other meanings."""
+    return isinstance(value, (int, float, timedelta)) and not isinstance(value, (bool, Enum))
 
 
 def _single_line(text: str, location: str) -> str:
@@ -69,7 +71,8 @@ def table_lens(
     Formatted cells and derived/explicit headers must be single-line (no LF or
     CR), validated even at count zoom or when clipped. Other C0/C1 controls,
     including DEL, become one space each, as in all text. Enum leaves preserve
-    transcription's named spelling and unnamed fallback. Cells do not recurse.
+    transcription's named spelling and unnamed fallback, and a value that says what
+    it means (``painted.meaning``) is read and colored that way. Cells do not recurse.
 
     **Zoom is deliberately two-rung**: ``0`` is the count line (``3 rows x 4
     columns``), ``>= 1`` is the table with every declared column. There is no
@@ -80,7 +83,7 @@ def table_lens(
     it dropped through the ``+Nc`` badge (law 6).
 
     Alignment is derived, not guessed: a column whose every present value is
-    an int/float (excluding bool and all Enum values) aligns right; otherwise it
+    an int, float or timedelta (excluding bool and all Enum values) aligns right; otherwise it
     aligns left. Explicit columns retain their alignment. The type *is* the declaration.
 
     Args:
@@ -122,7 +125,7 @@ def table_lens(
     names: list[Any] = []
     records: list[dict[Any, Any]] = []
     for index, item in enumerate(data):
-        record = record_fields(item)
+        record = meant_fields(item)
         if record is None:
             raise ContractError(
                 f"table_lens row {index} has unsupported type {type(item).__name__}; "
@@ -153,11 +156,11 @@ def table_lens(
                 "".join(span.text for span in column.header.spans),
                 f"explicit header at column {index}",
             )
-    rows = [
+    texts = [
         [
-            Line.plain(_single_line(format_value(record[name]), f"row {index}, field {name!r}"))
+            _single_line(format_value(record[name]), f"row {index}, field {name!r}")
             if name in record
-            else Line.plain("")
+            else ""
             for name in names
         ]
         for index, record in enumerate(records)
@@ -181,6 +184,10 @@ def table_lens(
     else:
         derived = columns
 
+    rows = [
+        [Line.plain(text, meant_style(record.get(name))) for name, text in zip(names, row)]
+        for record, row in zip(records, texts)
+    ]
     state = TableState().with_count(len(rows))
     # visible_height == row count: the whole table is shown, so `table()` opens
     # no scroll window and reserves no evidence row. Natural height is the lens

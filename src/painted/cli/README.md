@@ -19,7 +19,7 @@ one contract") for the split, and `src/painted/CLAUDE.md` Level 2 for the
 consumer's-eye view of `run_cli`.
 
 <!-- docgen:begin frag:stability-tiers#summary -->
-`painted.core` + `painted.views` + `painted.display` + `painted.publish` are the **semver-stable** library surface (removing or renaming an `__all__` name is semver-MAJOR, guarded by `tests/unit/test_public_api.py`); `painted.cli` + `painted.tui` are the **evolving** framework surface that may change across minor versions.
+`painted.core` + `painted.views` + `painted.display` + `painted.publish` are the **semver-stable** library surface (removing or renaming an `__all__` name is semver-MAJOR, guarded by `tests/unit/test_public_api.py`); `painted.cli` + `painted.tui` are the **evolving** framework surface that may change across minor versions, and so may `painted.meaning` while it is new.
 <!-- docgen:end -->
 
 **This half evolves.** Unlike `core`/`views`/`display`/`publish`, `painted.cli`

@@ -22,6 +22,13 @@ breaking changes.
   block has none.
   ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 
+- **Say what your data means, on your own classes.** `painted.meaning` has `Words` (each
+  `good`, `warn`, `bad`, `plain`, `loud` or `quiet`), `Bytes`, `Count` and `Percent`.
+  `paint()`, `table_lens`, `tree_lens` and `data_explorer` show such a field as `degraded` in
+  the warning color, `1.8G`, `48,210` or `83%`; `--json` and `str()` keep the whole value. A
+  dataclass field can also hold the plain value, such as `"degraded"` from JSON.
+  `Vocabulary.of(State)` makes a vocabulary of one. ([bcd4a1b](https://github.com/kgruel/painted/commit/bcd4a1b))
+
 ### Changed
 
 - **Breaking: the CLI names live only in `painted.cli`.** `run_cli`, `run_app`, `Tag`,
@@ -65,6 +72,9 @@ breaking changes.
 - **Wrapping text is two to five times faster.** Word and character wrap turn a line into
   cells once, and each row is a slice of them.
   ([7dd90f4](https://github.com/kgruel/painted/commit/7dd90f4))
+- **`paint()` and the lenses show a `timedelta` as `340ms`, `1m 5s` or `2d 3h`**, not
+  `0:00:00.340000`, and it lines up on the right in a table. It rounds; format it yourself
+  where every digit matters. ([bcd4a1b](https://github.com/kgruel/painted/commit/bcd4a1b))
 
 ### Fixed
 

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
-from dataclasses import fields, is_dataclass
+from collections.abc import Collection, Sequence
+from datetime import timedelta
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
@@ -17,10 +17,11 @@ from ...core._text_width import (
 from ._records import (
     child_count,
     child_items,
-    counted_items,
     format_value,
-    is_namedtuple,
+    meant_fields,
+    said,
     text_of,
+    whole_items,
 )
 
 if TYPE_CHECKING:
@@ -28,7 +29,11 @@ if TYPE_CHECKING:
 from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import fit_to_width, join_horizontal, join_vertical
+from ...core.span import Line, Span
 from ...icon_set import current_icons
+from ...meaning import Words
+from ...vocabulary import meant_style
+from ..components._line_ellipsis import ellipsize_line
 
 # Sampling limits for large data at zoom >= 2
 _MAX_DICT_ITEMS = 20
@@ -44,11 +49,6 @@ _MAX_DEPTH = 6
 # Container markers, rendered in the palette's muted role.
 _CYCLE_MARKER = "↻ <cycle>"
 _DEPTH_MARKER = "…"
-
-
-# The declared-schema vocabulary lives in `_records` so the table lens answers
-# "what fields does this declare?" exactly as transcription does.
-_is_namedtuple = is_namedtuple
 
 
 def _muted_marker(text: str, width: int | None) -> Block:
@@ -161,7 +161,7 @@ def _shape_lens(
         # Check bool before int since bool is subclass of int
         return _render_scalar(content, zoom, width, fidelity)
 
-    if isinstance(content, (str, int, float)):
+    if isinstance(content, (str, int, float, timedelta)):
         return _render_scalar(content, zoom, width, fidelity)
 
     # From here down every branch recurses into children. A self-referential or
@@ -204,18 +204,10 @@ def _shape_lens(
 
         return _render_dict(content, zoom, width, fidelity, seen, depth, infer=infer)
 
-    # Declared schema: a dataclass instance renders its fields through the dict
-    # machinery. `repr=False` is declared suppression — honor it by dropping the
-    # field. Every value routes back through the budgeted recursive path.
-    if is_dataclass(content) and not isinstance(content, type):
-        rendered = {f.name: getattr(content, f.name) for f in fields(content) if f.repr}
-        return _render_dict(rendered, zoom, width, fidelity, seen, depth, infer=infer)
-
-    # Declared schema: a NamedTuple renders its `_asdict()` through the dict path.
-    if _is_namedtuple(content):
-        return _render_dict(
-            dict(content._asdict()), zoom, width, fidelity, seen, depth, infer=infer
-        )
+    # Declared schema: a dataclass instance or a NamedTuple renders its fields through
+    # the dict machinery. Every value routes back through the budgeted recursive path.
+    if (declared := meant_fields(content)) is not None:
+        return _render_dict(declared, zoom, width, fidelity, seen, depth, infer=infer)
 
     # Auto-dispatch: numeric sequences -> chart (only when inferring and a width
     # is offered — see the dict stanza above; a None width transcribes as items).
@@ -244,17 +236,15 @@ def _shape_lens(
 
 def _render_enum(value: Enum, width: int | None) -> Block:
     """Render an Enum member as the scalar `TypeName.MEMBER`, width-exact when a
-    width is offered and natural when it is ``None``.
+    width is offered and natural when it is ``None``. One of an app's ``Words`` is
+    the word itself, in the style it declares.
 
     Named Flag combinations retain their name; values with `.name is None`
     fall back to the enum's own str() — never the misleading `TypeName.None`.
     The shared leaf formatter owns spelling; zoom and clipping remain here.
     """
-    label = format_value(value)
-    style = Style()
-    if width is not None and display_width(label) > width:
-        label = truncate_ellipsis(label, width)
-    return Block.text(label, style, width=width)
+    line = Line((said(value),))
+    return (line if width is None else ellipsize_line(line, width)).to_block(width)
 
 
 def _render_scalar(
@@ -313,12 +303,13 @@ def _render_dict(
     if zoom == 1:
         # Compact key: value pairs, comma-separated
         if not d:
-            text = "{}"
-        else:
-            shown, more = _within_lines(d.items(), fidelity)
-            pairs = ", ".join(f"{text_of(k)}: {_inline(v, fidelity)}" for k, v in shown)
-            text = _with_count(pairs, more, width)
-        return Block.text(text, style, width=width)
+            return Block.text("{}", style, width=width)
+        shown, more = _within_lines(d.items(), fidelity)
+        spans: list[Span] = []
+        for k, v in shown:
+            spans.append(Span(f"{', ' if spans else ''}{text_of(k)}: "))
+            spans += _inline(v, fidelity)
+        return _with_count(spans, more, width).to_block(width)
 
     # zoom >= 2: key-value table
     if not d:
@@ -412,20 +403,16 @@ def _render_list(
     if zoom == 1:
         # First N items inline, comma-separated
         if not lst:
-            text = "[]"
-        else:
-            shown, more = _within_lines(lst, fidelity)
-            items: list[str] = []
-            columns = 0
-            for item in shown:
-                items.append(_summarize_item(item, fidelity))
-                columns += display_width(items[-1]) + 2 * (len(items) > 1)  # ", "
-                if width is not None and columns > width:
-                    text = _whole_items(items, width)
-                    break
-            else:
-                text = _with_count(", ".join(items), more, width)
-        return Block.text(text, style, width=width)
+            return Block.text("[]", style, width=width)
+        shown, more = _within_lines(lst, fidelity)
+        items: list[Span] = []
+        columns = 0
+        for item in shown:
+            items.append(Span(_summarize_item(item, fidelity), meant_style(item)))
+            columns += items[-1].width + 2 * (len(items) > 1)  # ", "
+            if width is not None and columns > width:
+                return _whole_items(items, width).to_block(width)
+        return _with_count(_joined(items), more, width).to_block(width)
 
     # zoom >= 2: vertical list
     if not lst:
@@ -493,13 +480,16 @@ def _render_set(
     if not s:
         return Block.text("{}", style, width=width)
 
-    tags = [f"[{_inline(item, fidelity)}]" for item in sorted(s, key=text_of)]
+    tags = [(Span("["), *_inline(item, fidelity), Span("]")) for item in sorted(s, key=text_of)]
     shown, more = _within_lines(tags, fidelity)
-    text = " ".join(shown) + more
-    if width is not None and display_width(text) > width:
-        text = counted_items(shown, " ", width, len(s) - len(shown))
-        text = text or truncate_count(f"set[{len(s)}]", width)
-    return Block.text(text, style, width=width)
+    if width is not None:
+        texts = ["".join([span.text for span in tag]) for tag in shown]
+        fit = whole_items(texts, " ", width, len(s) - len(shown))
+        if fit is None:
+            return Block.text(truncate_count(f"set[{len(s)}]", width), style, width=width)
+        shown, more = shown[: fit[0]], fit[1]
+    spans = [span for tag in shown for span in (Span(" "), *tag)]
+    return Line((*spans[1:], Span(more))).to_block(width)
 
 
 def _cut(text: str, fidelity: Fidelity | None) -> str:
@@ -509,26 +499,31 @@ def _cut(text: str, fidelity: Fidelity | None) -> str:
     return truncate_ellipsis(text, fidelity.chars)
 
 
-def _whole_items(items: list[str], width: int) -> str:
+def _joined(items: Sequence[Span]) -> list[Span]:
+    return [span for item in items for span in (Span(", "), item)][1:]
+
+
+def _whole_items(items: list[Span], width: int) -> Line:
     """The items that fit whole with an ellipsis after them, or the first, cut."""
     for n in range(len(items) - 1, 0, -1):
-        text = ", ".join([*items[:n], current_icons().ellipsis])
-        if display_width(text) <= width:
-            return text
-    return truncate_count(", ".join(items), width)
+        line = Line(tuple(_joined([*items[:n], Span(current_icons().ellipsis)])))
+        if line.width <= width:
+            return line
+    return ellipsize_line(Line(tuple(_joined(items))), width, whole_numbers=True)
 
 
-def _with_count(text: str, more: str, width: int | None) -> str:
-    """Text and the count of what was left out of it. If the count does not fit, it goes
-    as a whole, since half of it would be another number, and a mark stands for it."""
-    if width is None or display_width(text + more) <= width:
-        return text + more
-    if not more:
-        return truncate_count(text, width)
-    without = f"{text} ..."
-    if display_width(without) <= width:
-        return without
-    return truncate_count(f"{text} {current_icons().ellipsis}", width)
+def _with_count(spans: list[Span], more: str, width: int | None) -> Line:
+    """What there is to say and the count of what was left out of it. If the count does not
+    fit, it goes as a whole, since half of it would be another number, and a mark stands for it."""
+    line = Line((*spans, Span(more)))
+    if width is None or line.width <= width:
+        return line
+    if more:
+        line = Line((*spans, Span(" ...")))
+        if line.width <= width:
+            return line
+        line = Line((*spans, Span(f" {current_icons().ellipsis}")))
+    return ellipsize_line(line, width, whole_numbers=True)
 
 
 def _footer(marker: str, width: int | None) -> Block:
@@ -562,23 +557,34 @@ def _fits(value: Any, fidelity: Fidelity, level: int = 0, seen: dict | None = No
     if (id(value), level) in seen:
         return True
     seen[id(value), level] = value
-    return all([_fits(child, fidelity, level + 1, seen) for _, child in child_items(value)])
+    return all([_fits(child.meant, fidelity, level + 1, seen) for child in child_items(value)])
 
 
-def _inline(value: Any, fidelity: Fidelity | None) -> str:
+# How Python writes each container around what's in it.
+_AROUND = ((list, "[", "]"), (tuple, "(", ")"), (set, "{", "}"))
+
+
+def _inline(value: Any, fidelity: Fidelity | None) -> list[Span]:
     """A value on its container's one row. A nested container has no row of its own
-    to cut, so one that goes over a budget becomes its count."""
+    to cut, so one that goes over a budget becomes its count, and one that doesn't is written
+    as Python writes it, except that words in it are the words and not ``State.ok``."""
     if isinstance(value, str) and not isinstance(value, Enum):
-        return _cut(value, fidelity)
+        return [Span(_cut(value, fidelity))]
     limited = fidelity is not None and (fidelity.has_char_limit or fidelity.has_line_limit)
-    if fidelity is None or not limited or _fits(value, fidelity):
-        return format_value(value)
-    return f"{type(value).__name__}[{child_count(value)}]"
+    if fidelity is not None and limited and not _fits(value, fidelity):
+        return [Span(f"{type(value).__name__}[{child_count(value)}]")]
+    for kind, start, end in _AROUND:
+        # `is`, because an app's own class can refuse to be a key, or be read at all.
+        if type(value) is kind and value and all(isinstance(item, Words) for item in value):
+            words = sorted(value) if kind is set else value
+            end = f",{end}" if kind is tuple and len(value) == 1 else end
+            return [Span(start), *_joined([said(word) for word in words]), Span(end)]
+    return [said(value)]
 
 
 def _summarize_item(item: Any, fidelity: Fidelity | None) -> str:
     """Create a short summary string for a list item."""
-    if item is None or isinstance(item, (Enum, int, float)):
+    if item is None or isinstance(item, (Enum, int, float, timedelta)):
         return format_value(item)
     if isinstance(item, str):
         if fidelity is not None and fidelity.has_char_limit:

@@ -7,14 +7,17 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ...core._normalize import freeze_fields
-from ...core._text_width import truncate_count, truncate_ellipsis
 from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import join_vertical
+from ...core.span import Line, Span
 from ...cursor import Cursor
+from ...meaning import understood
 from ...viewport import Viewport, _scroll_into_capacity, frame_capacity
+from ...vocabulary import meant_style
 from .._frame import evidence_row
 from ..lens._records import child_count, child_items, format_value
+from ._line_ellipsis import ellipsize_line
 
 _MAX_CHILDREN = 50
 
@@ -29,6 +32,8 @@ class DataNode:
     path: tuple[str, ...]
     expandable: bool
     expanded: bool
+    # What the field it came from says it is, for drawing. `value` is what the data holds.
+    declared: type | None = field(default=None, compare=False, repr=False)
 
     def __post_init__(self) -> None:
         freeze_fields(self, "path")
@@ -51,11 +56,11 @@ def flatten(
     hidden = len(items) - max_children
 
     nodes: list[DataNode] = []
-    for key, value in items[:max_children]:
+    for key, value, declared in items[:max_children]:
         path = _path + (key,)
         expandable = child_count(value) > 0
         is_expanded = path in expanded
-        nodes.append(DataNode(key, value, _depth, path, expandable, is_expanded))
+        nodes.append(DataNode(key, value, _depth, path, expandable, is_expanded, declared))
         if is_expanded and expandable:
             nodes += flatten(
                 value, expanded, max_children=max_children, _path=path, _depth=_depth + 1
@@ -249,15 +254,17 @@ def data_explorer(
         else:
             indicator = "  "
 
-        line_text = indent + indicator + node.key
+        text = indent + indicator + node.key
+        spans = [Span(text)]
         if not node.expandable:
-            line_text += f": {_format_leaf_value(node.value)}"
+            value = understood(node.value, node.declared)
+            spans = [Span(f"{text}: "), Span(_format_leaf_value(value), meant_style(value))]
         elif not node.expanded:
-            line_text += f" [{child_count(node.value)}]"
-        line_text = truncate_count(" ".join(line_text.splitlines()), width)
+            spans = [Span(f"{text} [{child_count(node.value)}]")]
+        one_row = [replace(span, text=" ".join(span.text.splitlines())) for span in spans]
 
-        row_style = cursor_style if is_cursor else Style()
-        rows.append(Block.text(line_text, row_style, width=width))
+        line = Line(tuple(one_row), cursor_style if is_cursor else Style())
+        rows.append(ellipsize_line(line, width, whole_numbers=True).to_block(width))
 
     # Law-6 scroll evidence: the last row marks the nodes the window omits (counts
     # rows, matches the width so it never perturbs it). Waived at height 0 above.

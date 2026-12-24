@@ -74,6 +74,16 @@ values at declaration time? Open sets get deterministic ramp assignment
 4. Vocabularies generate **no CLI flags**. A mark classifies data; it is not
    user grammar. (Contrast Tags, which exist to *become* flags.)
 
+> **Amendment (2026-12-24, docs/THINGS_DESIGN.md §5).** A vocabulary can be declared on the
+> data it classifies: `Vocabulary.of(State)`, where `State` is a class of `painted.meaning`'s
+> `Words`. Each word names a *sense* (`good`, `warn`, `bad`, `plain`, `loud`, `quiet`) and each
+> sense a role, in one table (`_SENSE_ROLES`), so a word a lens colors by its class and the
+> same word marked by hand resolve through the same role. The class is the
+> declaration rule 2 asks for, so a lens needs no `use_vocabularies` to color its words. Looking
+> one up by name still does: `use_vocabularies(Vocabulary.of(State))`, then
+> `mark_style("state", "down")`. A vocabulary has each word by its own name only, so
+> `"not-ready"` is looked up as `State("not-ready")`. Rule 4 is unchanged here.
+
 ## 2. Why (the evidence trail, compressed)
 
 Surveyed 2026-07-05: painted's internals, siftd, and the loops monorepo

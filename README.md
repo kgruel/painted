@@ -149,6 +149,38 @@ paint({"cpu": 67, "mem": 82, "disk": 45})
 
 A TTY gets styled key/value lines; a pipe gets plain text. Same data, same
 function — and it's the same verb every layer up the stack renders through.
+Your own classes can say what their fields mean. No color is mentioned, and none has to be:
+`degraded` is a word you said is a warning, so it comes out in the warning color.
+
+```python
+from dataclasses import dataclass
+from datetime import timedelta
+
+from painted import paint
+from painted.meaning import Bytes, Words, bad, good, warn
+
+class State(Words):
+    ok = good
+    degraded = warn
+    down = bad
+
+@dataclass
+class Service:
+    name: str
+    state: State
+    memory: Bytes
+    latency: timedelta
+
+paint(Service("billing", State.degraded, Bytes(1_900_000_000), timedelta(milliseconds=340)))
+```
+
+```console
+name:    billing
+state:   degraded
+memory:  1.8G
+latency: 340ms
+```
+
 The transcript is a starting point for poking at data, not the API — when
 output matters, declare more: compose the Block yourself, or declare the
 CLI's capabilities and let the surfaces derive.
