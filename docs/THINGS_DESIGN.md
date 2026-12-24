@@ -65,6 +65,10 @@ Two more came out of real use, and `run_cli` has neither:
 - **A verb's receipt.** What a verb does can give back a thing, so the outcome is drawn,
   counted and judged like any other answer.
 
+**Interactive, not captured.** `-i` leaves the answer open *where it is*. What was above it
+stays above it, the mouse still selects text, and what you did with it stays in the history.
+It's the rung between live output and a `Surface`. `-ii` takes the whole screen.
+
 ## 3. Words and flags
 
 > **Words say what you want to know. Flags say how to go about it.**
@@ -153,6 +157,11 @@ about is fine and known.
 
 ## 8. What it isn't for
 
+It covers the common cases, and doesn't try to cover the rest (Kyle, 2026-12-23): making a
+pretty CLI should be easy, without thinking about JSON or whether there's a terminal. For
+everything else you make a `Block` and do what you like with it. The showcase is what that
+looks like.
+
 - **Animation, and drawing for its own sake.** The showcase stays on `run_cli` and `Surface`.
 - **An application with its own screens.** That's `Surface`.
 - **A transaction** with its own approval, rollback and resume. A verb can start one. It
@@ -174,10 +183,10 @@ Known gaps, not settled here:
 
 1. **Rule 4**, as proposed in §3.
 2. **The name.** `painted.things` and `run` are working names.
-3. **How much at first.** Money, trees, lists you keep, logs and the browser come to about
-   330 of the 2,500 lines, so leaving them out saves little code. It does save promises: every
-   type we export is one we have to keep. Recommended: leave them out of the first version.
-4. **The tier.** Recommended: evolving, like `painted.cli`.
+3. **The tier.** Recommended: evolving, like `painted.cli`.
+
+Ruled (Kyle, 2026-12-23): money, trees, lists you keep, logs and the browser stay in.
+Keeping that kind of promise is the point.
 
 ## 10. If it's ratified
 
