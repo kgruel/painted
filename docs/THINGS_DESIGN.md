@@ -69,6 +69,22 @@ Two more came out of real use, and `run_cli` has neither:
 stays above it, the mouse still selects text, and what you did with it stays in the history.
 It's the rung between live output and a `Surface`. `-ii` takes the whole screen.
 
+**An open answer can be placed.** It has no terminal in it: it draws a `Block` of the size
+it's given, and it's handed the keys. `-i` and `-ii` are two small hosts for it, and a
+`Surface` of your own is a third:
+
+```python
+run(jobs, verbs=[retry, drop], every=1, top=pace, keys={"r": "retry", "f": "failed"})
+
+self.queue = opened(jobs, verbs=[retry, drop], every=1)   # on your own Surface:
+self.queue.block(width, height)                           # draw it
+self.queue.key(key)                                       # False if it had no use for it
+```
+
+A key is only a short way to say words, so it can do nothing a sentence can't. A verb's key
+is about what you're pointing at, and still shows what it would do before it does it. With
+keys declared, letters are keys until you press `/`. `top` is a picture (§4).
+
 ## 3. Words and flags
 
 > **Words say what you want to know. Flags say how to go about it.**
@@ -115,18 +131,44 @@ The spike checked that. All 15 demos in `demos/patterns` that have their own `_f
 `_render` were run both ways, at four depths, in a pipe and on terminals 60, 100 and 160
 columns wide. The 13 that don't time themselves came out identical, escape codes included.
 
-So there is one door with a lower rung under it, and one sentence to choose by: *if there
-are things in it, say what they are; if it's only a picture, draw it.*
+So `run` covers what `run_cli` does, and not the other way round. There is one door with a
+lower rung under it, and one sentence to choose by: *if there are things in it, say what they
+are; if it's only a picture, draw it.*
 
 The two should share a host: capability detection, the in-place renderer, the alt screen,
 JSON on stdout and errors on stderr. Whether `run_cli` ends up written in terms of this,
 or is retired, is a 1.0 question and not this one.
 
+### Where it lives
+
+In two places, because it's two ideas (ruled, §9):
+
+- **`painted.meaning`, at the very bottom.** What your data is: `Words`, `good`, `warn`,
+  `bad`, `Name`, `Bytes`, unknown. It imports nothing else from painted, so everything in
+  painted may read it, and so may an app's data classes without pulling in a renderer.
+- **`run`, in `painted.cli`, beside `run_cli`.**
+
+Meaning goes at the bottom so that it isn't only for the command line. That was tried in a
+copy of painted: the spike's meaning files went in unchanged, and about 40 changed lines made
+`paint()` and `table_lens` print `degraded` and `340ms` where they print `State.degraded` and
+`0:00:00.340000` today. Of the tests run (paint, tables, lenses, vocabularies, hostile values,
+JSON, architecture), 235 passed and 6 failed, all six of them architecture rules.
+
+What's already here goes under it, and none of it is thrown away:
+
+| Today | Then |
+|---|---|
+| `Vocabulary` | What a `Words` class turns into. Gutters, `Thresholds`, `mark_style` and `at_least` took one made that way, unchanged. |
+| `Thresholds` | Stays. It's the short way to say "over 80% is `tight`", which things lacks. |
+| `Tag` | Stays with `run_cli`. In a things tool it's a part you don't see until you say it. |
+| refs | What makes a cell something you can point at. |
+| `Fidelity` | Handed to pictures, as it is to renderers. |
+
 ## 6. The laws
 
 | Law | Holds? |
 |---|---|
-| 1 determinism | **Not yet.** The spike's spinner reads the clock while drawing. The frame has to come in as state. |
+| 1 determinism | **Not yet.** The spike's spinner reads the clock while drawing, and so does "3h ago". The frame and the time have to come in as state. |
 | 2 depth elaborates | Yes: each depth shows the parts of the one before, and more. |
 | 4 destination independence | Yes: a `Question` never sees the terminal. |
 | 5 exact width | Pictures, yes. The built-in drawing is offered a width but isn't tested for exactness yet. |
@@ -140,7 +182,7 @@ about is fine and known.
 
 ## 7. The evidence
 
-- **Size.** The spike is about 2,600 lines of code (docstrings, comments, blanks and imports
+- **Size.** The spike is about 2,700 lines of code (docstrings, comments, blanks and imports
   not counted). `painted.cli` is about 2,600, counted the same way.
 - **Rewritten demos.** `live.py`, 343 lines, became 45. `monitor.py`, 141, became 31. Neither
   has any drawing or animation code left. They don't show everything the originals do at
@@ -180,18 +222,23 @@ Known gaps, not settled here:
 ## 9. For Kyle to rule on
 
 1. **Rule 4**, as proposed in §3.
-2. **The name.** `painted.things` and `run` are working names.
-3. **The tier.** Recommended: evolving, like `painted.cli`.
+2. **The tier** of `painted.meaning`. Recommended: evolving, like `painted.cli`, until it has
+   been through a release.
+
+Ruled (Kyle, 2026-12-24): `painted.meaning` at the bottom, and `run` in `painted.cli` beside
+`run_cli`.
 
 Ruled (Kyle, 2026-12-23): money, trees, lists you keep, logs and the browser stay in.
 Keeping that kind of promise is the point.
 
 ## 10. If it's ratified
 
+0. `painted.meaning`, read by `paint()`, the lenses and `Vocabulary`. Useful by itself, before
+   there is a `run`.
 1. The words, one answer, unknowns, JSON and pictures.
 2. Live, waiting, and `-q`/`-v`/`-vv`.
 3. Verbs: looking, planning, approving, steps and receipts.
-4. `-i`.
+4. `-i`, keys, and an open answer you can place.
 5. What particular kinds of things need: money, trees, lists you keep, logs (`-f`), and the
    browser.
 6. The README and a cookbook, with every output real.
