@@ -1,0 +1,192 @@
+# Things — one front door
+
+**Status: PLANNED (drafted 2026-12-23, not ratified).** Nothing here ships today. What it
+says about "the spike" was measured on a throwaway engine outside this repo; everything
+else is a proposal.
+
+Amends, if ratified: `VOCABULARIES_DESIGN.md` §1 rule 4, `FIDELITY_DESIGN.md` rungs 1–2.
+Adds nothing to `RENDER_MODEL.md` and has to hold its laws (§6).
+
+## 1. The proposal
+
+painted's promise is *declare what your output means*. Today you declare it around the
+edges (a tag, a severity, a zoom level) and then draw the output by hand. This proposes
+declaring the thing itself:
+
+```python
+class Status(Words):
+    healthy = good
+    degraded = warn
+    down = bad
+
+@dataclass
+class Check:
+    service: Service
+    status: Status
+    took: timedelta
+
+def checks(service: Service) -> Iterable[Check]:
+    ...
+
+run(checks)
+```
+
+An ordinary dataclass says what one is. An ordinary function finds them, and its return
+type says so. That is the whole declaration. The command line is made of the words
+already in it: `checks down`, `checks took over 1s`, `checks by status`.
+
+**One question goes in, and one answer comes out.** The words become a `Question`. The
+finders are asked, and what they find is decided once into an `Answer`. The terminal,
+`--json`, `-i`, a browser and a plan for doing something all read that same `Answer`, so
+they can't disagree.
+
+## 2. What the runner has, and what it is here
+
+`run_cli` takes 19 keyword-only arguments. Most of them turn out to be things already.
+
+| In `run_cli` | Here |
+|---|---|
+| `fetch` | the function that finds them |
+| `renderer(data, fidelity, width)` | a **picture**, with the same signature (§4) |
+| `fetch_stream`, spinners | an answer that isn't finished: whoever is still being asked is a blank |
+| Ctrl-C while live | whoever hadn't answered is unknown: "you didn't wait for this" |
+| progress | what's being done is a list of steps, and that's a list of things |
+| `prompts`, `ctx.ask` | a sentence you haven't finished: `move` asks "move to?", and offers the values its type declares |
+| a dashboard | one thing with lists inside it |
+| `tags`, `--timings` | a part you can say: `deploys latency` |
+| `-q`, `-v`, `-vv` | only what it comes to; every part; also the parts that cost a call |
+| `add_args` that choose | words |
+| `add_args` that tune | what else the finder takes: `timeout: timedelta = …` is `--timeout` |
+| `AppCommand` | another function: `run(services, disks)`, and `house attic` is everything about `attic` |
+
+Two more came out of real use, and `run_cli` has neither:
+
+- **`--wait 60s`** asks again until the answer is fine or the time is up.
+- **A verb's receipt.** What a verb does can give back a thing, so the outcome is drawn,
+  counted and judged like any other answer.
+
+## 3. Words and flags
+
+> **Words say what you want to know. Flags say how to go about it.**
+
+`down`, `over 1s` and `by status` change the answer. `--json`, `-i`, `--wait` and
+`--timeout` don't: they change how it's fetched or delivered.
+
+This is why rule 4 of `VOCABULARIES_DESIGN.md` has to change. It says a vocabulary is not
+user grammar, because a mark only classifies. That's right about *flags*, and it stays:
+a vocabulary still generates none. But once `down` is declared as a word for how a check
+is doing, `checks down` is the most natural thing anyone could type.
+
+**Proposed rule 4:** *Vocabularies generate no CLI flags. In a things tool, a declared
+word is something you can say, and it means exactly what it was declared to mean.*
+
+## 4. Pictures
+
+A dataclass says what something is, never how it looks. How it looks is handed to `run`,
+at one of three sizes:
+
+```python
+run(checks, pictures={
+    "used": bar,        # a value: value -> Line, beside the value, never instead of it
+    Release: dashboard, # one of them: (thing, fidelity, width) -> Block
+    checks: board,      # all it found: (things, fidelity, width) -> Block
+})
+```
+
+The two larger ones are the ratified renderer contract (`RENDERER_CONTRACT_DESIGN.md` §1),
+unchanged. So a renderer written today is a picture as it stands, and it gains the words:
+it is handed only the things you asked for.
+
+A picture is how things look when you haven't said how. Asking for a part, or grouping,
+gets the table. A picture that shows only some of them is followed by a line that says so.
+
+**Components** keep their place: a table, sparkline, spinner or progress bar is what
+pictures, and the built-in drawing, are made of.
+
+## 5. What happens to `run_cli`
+
+Nothing at first. It is a special case: one thing, one picture, no words.
+
+The spike checked that. All 15 demos in `demos/patterns` that have their own `_fetch` and
+`_render` were run both ways, at four depths, in a pipe and on terminals 60, 100 and 160
+columns wide. The 13 that don't time themselves came out identical, escape codes included.
+
+So there is one door with a lower rung under it, and one sentence to choose by: *if there
+are things in it, say what they are; if it's only a picture, draw it.*
+
+The two should share a host: capability detection, the in-place renderer, the alt screen,
+JSON on stdout and errors on stderr. Whether `run_cli` ends up written in terms of this,
+or is retired, is a 1.0 question and not this one.
+
+## 6. The laws
+
+| Law | Holds? |
+|---|---|
+| 1 determinism | **Not yet.** The spike's spinner reads the clock while drawing. The frame has to come in as state. |
+| 2 depth elaborates | Yes: each depth shows the parts of the one before, and more. |
+| 4 destination independence | Yes: a `Question` never sees the terminal. |
+| 5 exact width | Pictures, yes. The built-in drawing is offered a width but isn't tested for exactness yet. |
+| 6 omission evidence | Yes, and it goes further: `no room for x`, `3 finished not shown`, `412G + ?`. |
+| 7 host independence | Yes: five deliveries, one drawing function. |
+
+**Unknown is a value.** This is the new idea, and most of §2 falls out of it. A finder that
+fails, times out or isn't finished leaves a `Blank` that says why. It is never dropped,
+never counted as fine, and never acted on. The exit code is 0 only if everything you asked
+about is fine and known.
+
+## 7. The evidence
+
+- **Size.** The spike is about 2,500 lines of code (docstrings, comments, blanks and imports
+  not counted). `painted.cli` is about 2,600, counted the same way.
+- **Rewritten demos.** `live.py`, 343 lines, became 45. `monitor.py`, 141, became 31. Neither
+  has any drawing or animation code left. They don't show everything the originals do at
+  each depth.
+- **Checked against other programs**: `aws`, `uv`, `npm`, `hledger`, `journalctl` and
+  Taskwarrior, on fixtures.
+- **Read by strangers.** Seven agents built a tool each from the documentation alone. Their
+  numbers were right. Most of their trouble was with the documentation.
+- **Real call sites.** 32 `run_cli` calls in two applications were read, not rebuilt. An
+  adversarial reviewer found that 12 needed no drawing code and 7 needed one picture.
+  13 didn't fit. The spike has since grown the shape that five of those 13 were missing
+  (live fill-in, waiting, receipts) and part of what five more need. That's from reading
+  them again, not from rebuilding them. Three still don't fit at all.
+
+## 8. What it isn't for
+
+- **Animation, and drawing for its own sake.** The showcase stays on `run_cli` and `Surface`.
+- **An application with its own screens.** That's `Surface`.
+- **A transaction** with its own approval, rollback and resume. A verb can start one. It
+  shouldn't pretend to be one.
+- **Documents.** That's the doc IR.
+- **Reshaping data.** `jq` and SQL do that.
+
+Known gaps, not settled here:
+
+- A failed step stops the rest. Some batches should carry on.
+- `-f` asks again on a timer; it doesn't hold a connection open.
+- A picture can't be asked to add a facet by name, the way `--timestamp` does. `-v` can.
+- There is no `or` across different parts, and no brackets.
+- Shell completion has no parser to read. The next words are already worked out for `-i`.
+- A mistyped number can still mean "the first N": `ports 3000 stop`, when nothing is on
+  3000, plans to stop everything. It asks first, but that isn't good enough.
+
+## 9. For Kyle to rule on
+
+1. **Rule 4**, as proposed in §3.
+2. **The name.** `painted.things` and `run` are working names.
+3. **How much at first.** Money, trees, lists you keep, logs and the browser come to about
+   330 of the 2,500 lines, so leaving them out saves little code. It does save promises: every
+   type we export is one we have to keep. Recommended: leave them out of the first version.
+4. **The tier.** Recommended: evolving, like `painted.cli`.
+
+## 10. If it's ratified
+
+1. The words, one answer, unknowns, JSON and pictures.
+2. Live, waiting, and `-q`/`-v`/`-vv`.
+3. Verbs: looking, planning, approving, steps and receipts.
+4. `-i`.
+5. The README and a cookbook, with every output real.
+
+Each slice is reviewed and gated as usual. The spike is evidence, not the code: it breaks
+four architecture rules (layer order, frozen dataclasses, exception classes, mutable fields)
+and has type errors, so it gets rewritten on the way in.
