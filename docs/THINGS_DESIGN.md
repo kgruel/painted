@@ -140,7 +140,7 @@ about is fine and known.
 
 ## 7. The evidence
 
-- **Size.** The spike is about 2,500 lines of code (docstrings, comments, blanks and imports
+- **Size.** The spike is about 2,600 lines of code (docstrings, comments, blanks and imports
   not counted). `painted.cli` is about 2,600, counted the same way.
 - **Rewritten demos.** `live.py`, 343 lines, became 45. `monitor.py`, 141, became 31. Neither
   has any drawing or animation code left. They don't show everything the originals do at
@@ -176,8 +176,6 @@ Known gaps, not settled here:
 - A picture can't be asked to add a facet by name, the way `--timestamp` does. `-v` can.
 - There is no `or` across different parts, and no brackets.
 - Shell completion has no parser to read. The next words are already worked out for `-i`.
-- A mistyped number can still mean "the first N": `ports 3000 stop`, when nothing is on
-  3000, plans to stop everything. It asks first, but that isn't good enough.
 
 ## 9. For Kyle to rule on
 
