@@ -192,7 +192,9 @@ Keeping that kind of promise is the point.
 2. Live, waiting, and `-q`/`-v`/`-vv`.
 3. Verbs: looking, planning, approving, steps and receipts.
 4. `-i`.
-5. The README and a cookbook, with every output real.
+5. What particular kinds of things need: money, trees, lists you keep, logs (`-f`), and the
+   browser.
+6. The README and a cookbook, with every output real.
 
 Each slice is reviewed and gated as usual. The spike is evidence, not the code: it breaks
 four architecture rules (layer order, frozen dataclasses, exception classes, mutable fields)
