@@ -333,9 +333,6 @@ breaking changes.
 - **`table` and `list_view` keep refs.** A `Span`'s `ref` was lost, so a click on a row found
   nothing and a cell was never a link. `table_lens` keeps the refs of its headers too.
   ([83f4a57](https://github.com/kgruel/painted/commit/83f4a57))
-- **`tree_lens` shows both fields of a two-field NamedTuple** whose first is text and second
-  a list, a dict or None. It read one as a label and its children.
-  ([bcd4a1b](https://github.com/kgruel/painted/commit/bcd4a1b))
 
 ## [0.15.0] — 2026-09-28
 

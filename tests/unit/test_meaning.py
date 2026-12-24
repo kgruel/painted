@@ -5,6 +5,7 @@ from __future__ import annotations
 import gc
 import subprocess
 import sys
+from collections import namedtuple
 from dataclasses import dataclass, field, make_dataclass
 from datetime import timedelta
 from types import ModuleType
@@ -278,7 +279,31 @@ def test_a_pair_that_names_its_fields_is_a_record_and_not_a_label() -> None:
         "├─ status: down",
         "└─ payload: None",
     ]
-    assert tree_lens((State.down, None), 2, 20).height == 1
+    assert tree_lens(Pair("down"), 2, 20).height == 3  # ty: ignore[invalid-argument-type]
+    assert tree_lens((State.down, ["a"]), 2, 20).height == 4, "a word is a value, not a label"
+
+
+def test_a_pair_that_means_nothing_is_still_a_label_and_its_children() -> None:
+    menu = namedtuple("menu", "label items")("settings", ["save"])
+    for pair in (menu, ("settings", ["save"])):
+        assert row_text(tree_lens(pair, 2, 20), 0).rstrip() == "settings"
+
+
+def test_a_namedtuple_can_be_made_any_way_it_can_be_made() -> None:
+    names: dict = {"NamedTuple": NamedTuple, "Bytes": Bytes, "__name__": "made"}
+    module = ModuleType("made")
+    source = """
+class Written(NamedTuple):
+    size: Bytes
+    most: Bytes | None
+    text: "Bytes"
+Called = NamedTuple("Called", [("size", Bytes), ("most", Bytes | None), ("text", "Bytes")])
+"""
+    with mock.patch.dict(sys.modules, made=module):
+        module.__dict__.update(names)
+        exec(compile(source, "made", "exec", dont_inherit=True), module.__dict__)
+        for cls in (module.Written, module.Called):
+            assert record_kinds(cls) == {"size": Bytes, "most": Bytes, "text": Bytes}
 
 
 def test_classes_that_say_they_are_equal_are_still_two() -> None:

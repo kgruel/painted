@@ -4646,11 +4646,11 @@ new = '''
 [[fault]]
 id = "SAY8"
 promise = "what a value means"
-what = "a two-field NamedTuple is taken for a label and its children"
+what = "a word and what goes with it are taken for a label and its children"
 caught_by = ["tests/unit/test_meaning.py::test_a_pair_that_names_its_fields_is_a_record_and_not_a_label"]
 [[fault.edits]]
 file = "views/lens/tree.py"
 old = '''
-    if isinstance(data, tuple) and len(data) == 2 and not is_namedtuple(data):'''
+    if isinstance(data, tuple) and len(data) == 2 and not _says_what_it_means(data):'''
 new = '''
     if isinstance(data, tuple) and len(data) == 2:'''

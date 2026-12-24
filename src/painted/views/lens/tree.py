@@ -14,7 +14,16 @@ from ...core.block import Block
 from ...core.cell import EMPTY_CELL, Cell, Style
 from ...core.compose import join_vertical
 from ...core.errors import ContractError
-from ._records import Child, child_items, format_value, is_namedtuple, styled_words, text_of
+from ...meaning import Words
+from ._records import (
+    Child,
+    child_items,
+    format_value,
+    is_namedtuple,
+    record_kinds,
+    styled_words,
+    text_of,
+)
 
 if TYPE_CHECKING:
     from ...icon_set import IconSet
@@ -116,7 +125,7 @@ def tree_lens(
 def _tree_extract(data: Any) -> tuple[str | None, list[Child] | None]:
     """Extract (label, children); a container that names no label of its own has None."""
     # Tuple form: (label, children)
-    if isinstance(data, tuple) and len(data) == 2 and not is_namedtuple(data):
+    if isinstance(data, tuple) and len(data) == 2 and not _says_what_it_means(data):
         label, children = data
         if isinstance(label, str) and (children is None or isinstance(children, (list, dict))):
             return label, None if children is None else child_items(children)
@@ -131,6 +140,11 @@ def _tree_extract(data: Any) -> tuple[str | None, list[Child] | None]:
     if children:
         return None, children
     return " ".join(format_value(data).splitlines()), None
+
+
+def _says_what_it_means(pair: tuple[Any, ...]) -> bool:
+    """A pair that is a value and what goes with it, not a label and its children."""
+    return isinstance(pair[0], Words) or (is_namedtuple(pair) and bool(record_kinds(type(pair))))
 
 
 def _tree_render_children_themed(

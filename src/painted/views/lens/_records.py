@@ -188,8 +188,8 @@ def child_count(value: Any) -> int:
 
 # --- What a class says about its fields ----------------------------------------------------
 #
-# An annotation is looked up, never run: it can be any expression, and drawing a value is no
-# time to find out what it does. So a name has to be in the module (or the class) that wrote
+# An annotation that's still text is looked up, never run: it can be any expression, and
+# drawing a value is no time to find out what it does. So a name has to be in the module (or the class) that wrote
 # it. One imported for type checkers only, or made inside a function, isn't there; its field
 # is shown as it is, and the other fields don't notice.
 
@@ -217,10 +217,11 @@ def _annotations(cls: type) -> list[tuple[str, Any, type]]:
         return [(f.name, f.type, _wrote(cls, f)) for f in fields(cls) if f.repr]
     owner = next((base for base in cls.__mro__ if "_fields" in vars(base)), cls)
     try:
-        # From Python 3.14, where asking for the values themselves would run them.
+        # Python 3.14 keeps no annotations of a NamedTuple, only what works them out. This is
+        # its own way of asking, and a name it can't find comes back as a ForwardRef.
         import annotationlib  # ty: ignore[unresolved-import]
 
-        declared = annotationlib.get_annotations(owner, format=annotationlib.Format.STRING)
+        declared = annotationlib.get_annotations(owner, format=annotationlib.Format.FORWARDREF)
     except ImportError:
         declared = vars(owner).get("__annotations__", {})
     except Exception:  # a class can have an __annotate__ of its own, and that can fail
