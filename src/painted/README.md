@@ -233,13 +233,15 @@ latency: 340ms
 ```
 
 - **`Words`**: the words a field can hold, each meant as `good`, `warn`, `bad`, `plain`,
-  `loud` or `quiet`. The palette decides how that looks. `State.down == "down"`, and
-  `State("down")` finds it.
+  `loud` or `quiet`. The palette decides how that looks. It's a `StrEnum`, so
+  `State.down == "down"` and `State("down")` finds it.
 - **`Bytes`**, **`Count`**, **`Percent`**: amounts. A `timedelta` needs no type of its own.
 - **A plain value in the field will do**, such as `"degraded"` from JSON: the class says what
-  it is. One the class has no reading for (`"exploded"`) is shown as it is, unstyled.
-- **Only the showing changes.** `str()`, `--json` and arithmetic see the whole number, never
-  the rounded one.
+  it is. One the class has no reading for (`"exploded"`) is shown as it is, unstyled. The
+  type has to be found by name in the module that wrote the class, so one made inside a
+  function, or imported only under `TYPE_CHECKING`, isn't.
+- **Only the showing changes.** `str()`, `--json`, arithmetic and your own callbacks see what
+  you put in, never the rounded one.
 - **`Vocabulary.of(State, ordered=True)`** gives the same words to whatever takes a vocabulary:
   `Thresholds`, `record_gutter`, `mark_style`.
 

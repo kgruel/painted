@@ -7,6 +7,7 @@ import pickle
 import re
 from dataclasses import make_dataclass
 from datetime import timedelta
+from math import isinf, isnan
 
 import pytest
 from hypothesis import example, given
@@ -44,6 +45,17 @@ class State(Words):
     idle = plain
     urgent = loud
     done = quiet
+
+
+class Coined(Words):
+    """Words no other text here has a letter of. All short, since a list cuts a long string."""
+
+    quxz = good
+    q_xzzzzzq = warn
+    zq = bad
+    xqz = loud
+    zx = quiet
+    qx = plain
 
 
 states = st.sampled_from(State)
@@ -115,11 +127,13 @@ def test_a_length_of_time_is_read_to_within_its_last_part(length) -> None:
         assert float(number) < most[unit]
 
 
-@given(share=st.one_of(st.floats(-2, 2), st.floats(0, 0.01), st.floats(0.99, 1.01)))
+@given(share=st.one_of(st.floats(), st.floats(-2, 2), st.floats(0, 0.01), st.floats(0.99, 1.01)))
+@example(share=1e308)
 def test_a_share_reads_as_nothing_or_all_only_when_it_is(share) -> None:
     text = str(reads(Percent(share)))
     assert (text.lstrip("-") == "0%") == (share == 0)
     assert (text.lstrip("-") == "100%") == (abs(share) == 1)
+    assert ("inf" in text, "nan" in text) == (isinf(share), isnan(share))
 
 
 @given(number=st.integers(-(10**12), 10**12))
@@ -153,30 +167,41 @@ def test_a_word_equals_what_names_it(a, b, c) -> None:
 def test_a_word_is_found_by_name_and_two_can_be_meant_alike(word) -> None:
     assert State(word.name) is State(word.name.replace("_", "-")) is word
     assert pickle.loads(pickle.dumps(word)) is word
-    assert f"{word}" == reads(word) == word.name
+    assert f"{word}" == reads(word) == word.name == word.value
+    assert json.loads(json.dumps({word: word})) == {word.name: word.name}
     assert len(State) == 7 and State.ok is not State.fine
 
 
-def test_a_word_that_doesnt_say_how_its_meant_is_refused_where_its_declared() -> None:
-    with pytest.raises(DeclarationError, match="Light.green = 'green' doesn't say"):
-
-        class Light(Words):
-            green = "green"  # ty: ignore[invalid-assignment]
-
-    with pytest.raises(ValueError, match="'exploded' is not a valid State"):
-        State("exploded")
-
-
-@given(
-    value=st.one_of(
-        states, st.text(), st.integers(), st.floats(allow_nan=False), st.none(), st.booleans()
-    ),
-    declared=st.sampled_from([State, Bytes, Count, Percent, int, str, None, "State", list[int]]),
+@pytest.mark.parametrize(
+    "body", [{"green": "green"}, {"pair": (1, 2)}, {"n": 1}, {"sense": good}], ids=str
 )
+def test_a_word_that_doesnt_say_how_its_meant_is_refused_where_its_declared(body) -> None:
+    with pytest.raises(DeclarationError, match=f"Light.{[*body][0]}"):
+        Words("Light", body)  # ty: ignore
+
+
+@pytest.mark.parametrize("other", ["exploded", "", 0, False, None, 1.0])
+def test_a_word_a_class_doesnt_have_is_no_word(other) -> None:
+    with pytest.raises(ValueError, match="is not a valid State"):
+        State(other)
+
+
+def test_how_a_word_is_meant_cant_be_changed_later() -> None:
+    with pytest.raises(AttributeError):
+        State.down.sense = warn  # ty: ignore
+
+
+plain_values = st.one_of(
+    states, st.text(), st.integers(), st.floats(allow_nan=False), st.none(), st.booleans()
+)
+
+
+@given(value=plain_values, declared=st.sampled_from([State, Bytes, Count, Percent, None]))
+@example(value=2**53 + 1, declared=Percent)  # no float is this number
 def test_understanding_a_value_never_loses_any_of_it(value, declared) -> None:
     result = understood(value, declared)
-    assert result is value or (result == value or State(value) is result)
     assert result is value or type(result) is declared
+    assert result is value or result == value or result is State(value)
 
 
 # --- Shown the same everywhere ----------------------------------------------------------
@@ -200,50 +225,53 @@ LENSES = {
 }
 
 
-def cells_saying(block: Block, word: str) -> list[list[Style]]:
-    """The styles under each place the block says this word."""
-    found = []
-    for y in range(block.height):
-        text = row_text(block, y)
-        for match in re.finditer(rf"(?<!\w){word}(?!\w)", text):
-            start = display_width(text[: match.start()])
-            found.append([cell.style for cell in block.row(y)[start : start + len(word)]])
-    return found
+def saying(block: Block, word: str) -> list[tuple[int, int, int]]:
+    """Every place the block says this word, or starts to and is cut: (row, first, last + 1).
+    No text around it has a letter of it. A cut has an ellipsis, except where a table runs out
+    of room and counts the columns instead."""
+    cut = "|".join(f"{word[:n]}…?" for n in range(len(word) - 1, 0, -1))
+    return [
+        (y, display_width(text[: found.start()]), display_width(text[: found.end()]))
+        for y in range(block.height)
+        for text in [row_text(block, y)]
+        for found in re.finditer(f"{word}|{cut}", text)
+    ]
 
 
 @pytest.mark.parametrize("lens", LENSES.values(), ids=LENSES)
 @given(
-    state=states,
-    before=st.text("ab漢🎉", max_size=6),
-    width=st.one_of(st.none(), st.integers(1, 60)),
+    word=st.sampled_from(Coined),
+    before=st.text("ab漢🎉\n", max_size=6),
+    key=st.sampled_from(["f", "漢", "f\nf", "f\r\nf"]),
+    width=st.integers(1, 60),
     theme=themes,
 )
-def test_every_lens_shows_a_word_in_its_own_style_and_changes_nothing_else(
-    lens, state, before, width, theme
+def test_every_lens_gives_a_word_its_style_and_nothing_else_any(
+    lens, word, before, key, width, theme
 ) -> None:
-    Job = make_dataclass("Job", [("name", str), ("state", State), ("size", int)])
-    width = 80 if width is None and lens in (LENSES["tree"], LENSES["explorer"]) else width
+    if lens is LENSES["table"]:  # which refuses a line break
+        before, key = before.replace("\n", ""), "f"
     with use_theme(theme):
-        meant = lens(Job(before, state, 7), width)
-        text = lens(
-            Job(before, state.name, 7), width
-        )  # a plain string, and the class says what it is
-        nothing = lens({"name": before, "state": state.name, "size": 7}, width)
-        style = meant_style(state)
-    assert [meant.row(y) for y in range(meant.height)] == [text.row(y) for y in range(text.height)]
-    assert [row_text(meant, y) for y in range(meant.height)] == [
-        row_text(nothing, y) for y in range(nothing.height)
-    ]
-    said, unsaid = cells_saying(meant, state.name), cells_saying(nothing, state.name)
-    for styles, usual in zip(said, unsaid, strict=True):
-        assert styles == [was.merge(style) for was in usual]
-    changed = sum(
-        a != b
-        for y in range(meant.height)
-        for a, b in zip(meant.row(y), nothing.row(y), strict=True)
-    )
-    if said and width is not None and width >= 60:
-        assert changed in (0, len(state.name)), "the word has the style, and nothing around it"
+        meant = lens({"b": before, key: word, "n": 7}, width)
+        said = lens({"b": before, key: str(word.value), "n": 7}, width)
+        style = meant_style(word)
+    places = saying(meant, word.name)
+    for y in range(meant.height):
+        for x, (cell, was) in enumerate(zip(meant.row(y), said.row(y), strict=True)):
+            inside = any(row == y and first <= x < last for row, first, last in places)
+            assert cell.char == was.char
+            if lens is LENSES["table"] and cell.char == "…":
+                break  # a table gives its own mark, `… +2c`, the style of the cell it cuts
+            assert cell.style == (was.style.merge(style) if inside else was.style)
+
+
+@pytest.mark.parametrize("lens", LENSES.values(), ids=LENSES)
+@given(word=st.sampled_from(Coined), size=st.integers(0, 10**12), width=st.integers(1, 60))
+def test_a_plain_value_is_drawn_as_the_field_it_is_in(lens, word, size, width) -> None:
+    Job = make_dataclass("Job", [("state", Coined), ("size", Bytes | None)])
+    said = lens(Job(word.name, size), width)
+    meant = lens(Job(word, Bytes(size)), width)
+    assert [said.row(y) for y in range(said.height)] == [meant.row(y) for y in range(meant.height)]
 
 
 def test_thresholds_and_gutters_take_a_class_of_words() -> None:
@@ -267,6 +295,8 @@ def test_thresholds_and_gutters_take_a_class_of_words() -> None:
     ("name", "called"),
     [
         ("State", "state"),
+        ("_Private", "private"),
+        ("disk_state", "disk-state"),
         ("DiskState", "disk-state"),
         ("HTTPState", "http-state"),
         ("S3Tier", "s3-tier"),

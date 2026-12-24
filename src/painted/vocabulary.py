@@ -196,7 +196,9 @@ class Vocabulary:
         object.__setattr__(self, "_app_roles", tuple(app_roles))
 
     @classmethod
-    def of(cls, words: type[Words], *, ordered: bool = False) -> Vocabulary:
+    def of(
+        cls, words: type[Words], *, name: str | None = None, ordered: bool = False
+    ) -> Vocabulary:
         """The words of a class as a vocabulary, for whatever takes one: gutters,
         ``Thresholds``, ``mark_style``.
 
@@ -209,11 +211,13 @@ class Vocabulary:
         Each word has the role its sense stands for, so a value looks the same marked by
         hand and shown by a lens. The worse end pulls the attention, whichever end it is.
         """
-        name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "-", words.__name__)
+        if name is None:
+            split = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "-", words.__name__)
+            name = split.replace("_", "-").strip("-").lower()
         worse = {Sense.good: 1, Sense.warn: 2, Sense.bad: 3}
         weights = [worse.get(word.sense, 0) for word in words] or [0]
         return cls(
-            name.lower(),
+            name,
             tuple(word.name for word in words),
             roles={word.name: _SENSE_ROLES[word.sense] for word in words},
             ordered=ordered,
@@ -542,6 +546,9 @@ _SENSE_ROLES: Mapping[Sense, str | Role] = MappingProxyType(
 )
 
 
+_UNSTYLED = Style()
+
+
 def meant_style(value: object) -> Style:
     """The style a value declares for itself: a word's, or none.
 
@@ -549,7 +556,7 @@ def meant_style(value: object) -> Style:
     ``Vocabulary.of`` binds the same roles, so the two can't differ.
     """
     if not isinstance(value, Words):
-        return Style()
+        return _UNSTYLED
     role = _SENSE_ROLES[value.sense]
     return _role_style(role.name, role) if isinstance(role, Role) else _role_style(role, None)
 

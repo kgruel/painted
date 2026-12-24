@@ -78,8 +78,10 @@ values at declaration time? Open sets get deterministic ramp assignment
 > data it classifies: `Vocabulary.of(State)`, where `State` is a class of `painted.meaning`'s
 > `Words`. Each word names a *sense* (`good`, `warn`, `bad`, `plain`, `loud`, `quiet`) and each
 > sense a role, in one table (`_SENSE_ROLES`), so a word a lens colors by its class and the
-> same word marked by hand resolve through the same role. The declaration of a `Words` class
-> is what rule 2 asks for; it needs no `use_vocabularies`. Rule 4 is unchanged here.
+> same word marked by hand resolve through the same role. The class is the
+> declaration rule 2 asks for, so a lens needs no `use_vocabularies` to color its words. Looking
+> one up by name still does: `use_vocabularies(Vocabulary.of(State))`, then
+> `mark_style("state", "down")`. Rule 4 is unchanged here.
 
 ## 2. Why (the evidence trail, compressed)
 

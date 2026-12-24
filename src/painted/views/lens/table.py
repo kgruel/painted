@@ -15,7 +15,7 @@ from ...core.errors import ContractError
 from ...core.span import Line
 from ...vocabulary import meant_style
 from ..components._table import AUTO, Column, TableState, table
-from ._records import format_value, record_fields
+from ._records import format_value, meant_fields, record_fields
 
 if TYPE_CHECKING:
     from ...core.fidelity import Fidelity
@@ -125,7 +125,7 @@ def table_lens(
     names: list[Any] = []
     records: list[dict[Any, Any]] = []
     for index, item in enumerate(data):
-        record = record_fields(item)
+        record = meant_fields(item)
         if record is None:
             raise ContractError(
                 f"table_lens row {index} has unsupported type {type(item).__name__}; "

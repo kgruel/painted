@@ -137,8 +137,12 @@ vs structure:
 ‡ `painted.meaning` (amended 2026-12-24). A dataclass or NamedTuple field declared with one of
 its types is read as that type even when it holds a plain value: `state: State` declares what
 `"degraded"` is. This stays on the transcription side of the line, because the author of the
-class said it. A value the type has no reading for is shown as it is, unstyled. These readings
-round, so they're only ever a way of showing: `str()` and `--json` have the whole value.
+class said it. The annotation is looked up by name in the module or class that wrote it, and
+never evaluated, so a name that's only imported for type checkers, or made inside a function,
+declares nothing here. A value the type has no reading for is shown as it is, unstyled. These
+readings round, so they're only ever a way of showing: `str()` and `--json` have the whole
+value, and so does whatever painted hands back to an app (`DataNode.value`, a tree's
+`node_renderer`). Like any enum, a word is cut to a width but not to a `chars` budget.
 
 A **lens** is required only for *interpretation* — arrangement that
 reinterprets the subject as something other than itself: `paint([1,2,3],

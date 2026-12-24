@@ -19,9 +19,8 @@ from ._records import (
     child_items,
     counted_items,
     format_value,
-    record_fields,
-    styled,
-    styled_items,
+    meant_fields,
+    styled_words,
     text_of,
 )
 
@@ -31,7 +30,6 @@ from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import fit_to_width, join_horizontal, join_vertical
 from ...icon_set import current_icons
-from ...vocabulary import meant_style
 
 # Sampling limits for large data at zoom >= 2
 _MAX_DICT_ITEMS = 20
@@ -204,7 +202,7 @@ def _shape_lens(
 
     # Declared schema: a dataclass instance or a NamedTuple renders its fields through
     # the dict machinery. Every value routes back through the budgeted recursive path.
-    if (declared := record_fields(content)) is not None:
+    if (declared := meant_fields(content)) is not None:
         return _render_dict(declared, zoom, width, fidelity, seen, depth, infer=infer)
 
     # Auto-dispatch: numeric sequences -> chart (only when inferring and a width
@@ -242,11 +240,9 @@ def _render_enum(value: Enum, width: int | None) -> Block:
     The shared leaf formatter owns spelling; zoom and clipping remain here.
     """
     label = format_value(value)
-    style = meant_style(value)
     if width is not None and display_width(label) > width:
         label = truncate_ellipsis(label, width)
-    # The word has the style, and the room after it doesn't.
-    return styled(Block.text(label, width=width), 0, display_width(label), style)
+    return styled_words(Block.text(label, width=width), label, [(format_value(value), value)])
 
 
 def _render_scalar(
@@ -307,9 +303,11 @@ def _render_dict(
         if not d:
             return Block.text("{}", style, width=width)
         shown, more = _within_lines(d.items(), fidelity)
-        pairs = [(f"{text_of(k)}: {_inline(v, fidelity)}", v) for k, v in shown]
-        text = _with_count(", ".join(pair for pair, _ in pairs), more, width)
-        return styled_items(Block.text(text, style, width=width), text, pairs, ", ")
+        pieces: list[tuple[str, Any]] = []
+        for k, v in shown:
+            pieces += [(f"{', ' if pieces else ''}{text_of(k)}: ", None), (_inline(v, fidelity), v)]
+        text = _with_count("".join(piece for piece, _ in pieces), more, width)
+        return styled_words(Block.text(text, style, width=width), text, pieces)
 
     # zoom >= 2: key-value table
     if not d:
@@ -416,7 +414,10 @@ def _render_list(
         else:
             text = _with_count(", ".join(items), more, width)
         row = Block.text(text, style, width=width)
-        return styled_items(row, text, list(zip(items, shown)), ", ")
+        said = [
+            piece for item, value in zip(items, shown) for piece in ((", ", None), (item, value))
+        ]
+        return styled_words(row, text, said[1:])
 
     # zoom >= 2: vertical list
     if not lst:
@@ -492,7 +493,9 @@ def _render_set(
         text = counted_items(shown, " ", width, len(s) - len(shown))
         text = text or truncate_count(f"set[{len(s)}]", width)
     row = Block.text(text, style, width=width)
-    return styled_items(row, text, list(zip(tags, members)), " ")
+    said = [((" [", None), (tag[1:-1], member), ("]", None)) for tag, member in zip(tags, members)]
+    pieces = [piece for tag in said for piece in tag]
+    return styled_words(row, text, [("[", None), *pieces[1:]])
 
 
 def _cut(text: str, fidelity: Fidelity | None) -> str:
@@ -555,7 +558,7 @@ def _fits(value: Any, fidelity: Fidelity, level: int = 0, seen: dict | None = No
     if (id(value), level) in seen:
         return True
     seen[id(value), level] = value
-    return all([_fits(child, fidelity, level + 1, seen) for _, child in child_items(value)])
+    return all([_fits(child.value, fidelity, level + 1, seen) for child in child_items(value)])
 
 
 def _inline(value: Any, fidelity: Fidelity | None) -> str:

@@ -13,17 +13,20 @@ The module is private; its names are not, so public siblings may import them
 
 from __future__ import annotations
 
+import ast
 from collections.abc import Mapping, Sequence
 from dataclasses import fields, is_dataclass
 from enum import Enum
 from functools import lru_cache
-from types import MappingProxyType
-from typing import Any, get_args, get_type_hints
+from sys import modules
+from types import MappingProxyType, ModuleType, NoneType, UnionType
+from typing import Annotated, Any, NamedTuple, Union, get_args, get_origin
 
 from ...core._text_width import display_width
 from ...core.block import Block
 from ...core.cell import Cell, Style
-from ...meaning import reads, understood
+from ...icon_set import current_icons
+from ...meaning import KINDS, Words, reads, understood
 from ...vocabulary import meant_style
 
 
@@ -60,35 +63,45 @@ def format_value(value: Any) -> str:
     return text_of(value)
 
 
-def styled(block: Block, start: int, end: int, style: Style) -> Block:
-    """A block with these columns of its first row in ``style``: where a word ended up,
-    once the text around it has been laid out and cut."""
-    if style == Style() or start >= min(end, block.width):
+def styled_words(block: Block, text: str, pieces: Sequence[tuple[str, Any]]) -> Block:
+    """``Block.text(text)`` with the words in it in their own style.
+
+    ``pieces`` is what the text was put together from, in order, each with the value it
+    says, or None for what only stands between. The text can have been cut since: a cut
+    word keeps its style as far as it goes, its ellipsis included.
+    """
+    if not any(isinstance(value, Words) for _, value in pieces):
         return block
-    first = [
-        Cell(cell.char, cell.style.merge(style)) if start <= x < end else cell
-        for x, cell in enumerate(block.row(0))
-    ]
-    rows = [first, *(block.row(y) for y in range(1, block.height))]
-    refs = [[block.cell_ref(x, y) for x in range(block.width)] for y in range(block.height)]
-    return Block(rows, block.width, refs=refs if any(map(any, refs)) else None)
-
-
-def styled_items(block: Block, text: str, items: Sequence[tuple[str, Any]], sep: str) -> Block:
-    """A row of ``items``, each a (shown, value) after its ``sep``, with the words among the
-    values in their own style. ``text`` is what the row says, which can be less than all of
-    them: what was cut, or stands after a line break, is left alone."""
-    whole = ""
-    for shown, value in items:
-        before = whole + sep if whole else ""
-        whole = before + shown
-        if not text.startswith(whole) or "\n" in whole or "\r" in whole:
+    marks: list[tuple[int, int, int, Style]] = []  # row, first column, last + 1, style
+    at = row = column = 0
+    for piece, value in pieces:
+        whole = text.startswith(piece, at)
+        shown = piece if whole else text[at:]
+        end = column + display_width(shown)
+        if isinstance(value, Words) and (whole or _begins(piece, shown)):
+            marks.append((row, column, end, meant_style(value)))
+        if not whole:
             break
-        if (style := meant_style(value)) != Style():
-            said = format_value(value)
-            start = display_width(before + shown[: shown.rindex(said)])
-            block = styled(block, start, start + display_width(said), style)
-    return block
+        at += len(piece)
+        lines = piece.replace("\r\n", "\n").split("\n")  # as Block.text breaks them
+        if len(lines) > 1:
+            row, end = row + len(lines) - 1, display_width(lines[-1])
+        column = end
+    if all(style == Style() for *_, style in marks):
+        return block
+    rows = [list(block.row(y)) for y in range(block.height)]
+    for y, start, end, style in marks:
+        for x in range(start, min(end, block.width)):
+            cell = rows[y][x]
+            rows[y][x] = Cell(cell.char, cell.style.merge(style))
+    return Block(rows, block.width)
+
+
+def _begins(word: str, shown: str) -> bool:
+    """Whether this is a word cut short: some of it, and an ellipsis."""
+    mark = current_icons().ellipsis
+    kept = shown.removesuffix(mark)
+    return kept != shown and kept != "" and word.startswith(kept)
 
 
 def counted_items(items: Sequence[str], sep: str, width: int, more: int = 0) -> str | None:
@@ -112,61 +125,58 @@ def record_fields(item: Any) -> dict[Any, Any] | None:
     The three declared-schema shapes ``transcribe`` honors (PAINT_DESIGN §3): a
     mapping declares key->value; a dataclass and a NamedTuple each declare named
     fields. Nothing is inferred — an object declaring no field schema is not
-    coaxed into one.
+    coaxed into one. The values are the ones the record holds; ``meant_fields``
+    has them as its class says they are.
     """
     if isinstance(item, dict):
         return dict(item)
     if is_namedtuple(item):
-        return _understood(type(item), item._asdict())
+        return dict(item._asdict())
     if is_dataclass(item) and not isinstance(item, type):
-        # repr=False is declared suppression: honor it by dropping the field.
-        shown = {f.name: getattr(item, f.name) for f in fields(item) if f.repr}
-        return _understood(type(item), shown)
+        # repr=False is declared suppression, as in transcribe().
+        return {f.name: getattr(item, f.name) for f in fields(item) if f.repr}
     return None
 
 
-def _understood(cls: type, values: Mapping[str, Any]) -> dict[Any, Any]:
-    """Each value as the type its field was declared with, where that says what it means."""
-    declared = _declared(cls)
-    return {name: understood(value, declared.get(name)) for name, value in values.items()}
+def meant_fields(item: Any) -> dict[Any, Any] | None:
+    """``record_fields``, each value as the type its field was declared with. Only for what
+    painted draws itself: anything handed back to an app has the value the app put in."""
+    values = record_fields(item)
+    if values is None or isinstance(item, dict):
+        return values
+    for name, kind in record_kinds(type(item)).items():
+        if name in values:
+            values[name] = understood(values[name], kind)
+    return values
 
 
-@lru_cache(maxsize=256)
-def _declared(cls: type) -> Mapping[str, Any]:
-    """Each field's type, ``State`` for a ``State | None``. A name that can't be looked up
-    (imported for type checkers only) hides its own field's type and no other."""
-    unknown: dict[str, Any] = {}
-    while True:
-        try:
-            hints = get_type_hints(cls, localns=unknown or None)
-            break
-        except NameError as error:
-            if not error.name or error.name in unknown:
-                return MappingProxyType({})
-            unknown[error.name] = Any
-        except Exception:  # an annotation can be any expression, and raise anything
-            return MappingProxyType({})
-    found = {}
-    for name, hint in hints.items():
-        given = [each for each in get_args(hint) if each is not type(None)]
-        found[name] = given[0] if len(given) == 1 and type(None) in get_args(hint) else hint
-    return MappingProxyType(found)
+class Child(NamedTuple):
+    """One value inside another."""
+
+    key: str
+    value: Any  # as its container holds it
+    declared: type | None = None  # what its field says it is, if painted has a reading for it
+
+    @property
+    def meant(self) -> Any:
+        return understood(self.value, self.declared)
 
 
-def child_items(value: Any) -> list[tuple[str, Any]]:
-    """A container's children as (key, child); empty for a leaf.
+def child_items(value: Any) -> list[Child]:
+    """A container's children; empty for a leaf.
 
     Declared fields go by name, sequence items by index, set items by index in
     sorted order.
     """
     declared = record_fields(value)
     if declared is not None:
-        return [(text_of(key), child) for key, child in declared.items()]
+        kinds = {} if isinstance(value, dict) else record_kinds(type(value))
+        return [Child(text_of(key), child, kinds.get(key)) for key, child in declared.items()]
     if isinstance(value, (set, frozenset)):
         value = sorted(value, key=text_of)
     elif not isinstance(value, (list, tuple)):
         return []
-    return [(str(i), child) for i, child in enumerate(value)]
+    return [Child(str(i), child) for i, child in enumerate(value)]
 
 
 def child_count(value: Any) -> int:
@@ -174,3 +184,96 @@ def child_count(value: Any) -> int:
     if isinstance(value, (dict, list, tuple, set, frozenset)):
         return len(value)
     return len(record_fields(value) or ())
+
+
+# --- What a class says about its fields ----------------------------------------------------
+#
+# An annotation is looked up, never run: it can be any expression, and drawing a value is no
+# time to find out what it does. So a name has to be in the module (or the class) that wrote
+# it. One imported for type checkers only, or made inside a function, isn't there; its field
+# is shown as it is, and the other fields don't notice.
+
+
+def record_kinds(cls: type) -> Mapping[str, type]:
+    """The shown fields of a record class that say what they mean, and the type from
+    ``painted.meaning`` each is declared with. Found once for a class, when one is first shown."""
+    try:
+        return _record_kinds(cls)
+    except TypeError:  # a metaclass can make its classes unhashable
+        return _record_kinds.__wrapped__(cls)
+
+
+@lru_cache(maxsize=256)
+def _record_kinds(cls: type) -> Mapping[str, type]:
+    kinds = {}
+    for name, annotation, owner in _annotations(cls):
+        if (kind := _kind(annotation, owner)) is not None:
+            kinds[name] = kind
+    return MappingProxyType(kinds)
+
+
+def _annotations(cls: type) -> list[tuple[str, Any, type]]:
+    """(field, its annotation, the class that wrote it)."""
+    if is_dataclass(cls):
+        return [(f.name, f.type, _wrote(cls, f)) for f in fields(cls) if f.repr]
+    owner = next((base for base in cls.__mro__ if "_fields" in vars(base)), cls)
+    try:
+        return [(name, annotation, owner) for name, annotation in owner.__annotations__.items()]
+    except Exception:  # Python 3.14 works them out when asked, and one can fail
+        return []
+
+
+def _wrote(cls: type, field: Any) -> type:
+    for base in reversed(cls.__mro__):
+        if vars(base).get("__dataclass_fields__", {}).get(field.name) is field:
+            return base
+    return cls
+
+
+def _kind(annotation: Any, owner: type) -> type | None:
+    """The type of ``painted.meaning`` an annotation stands for: ``State``, ``State | None``,
+    ``Annotated[State, ...]``, or the text of any of these."""
+    annotation = getattr(annotation, "__forward_arg__", annotation)
+    if isinstance(annotation, str):
+        try:
+            return _kind_named(ast.parse(annotation.strip(), mode="eval").body, owner)
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            return None
+    if isinstance(annotation, type):
+        return annotation if issubclass(annotation, KINDS) else None
+    given = get_args(annotation)
+    if get_origin(annotation) in (Union, UnionType):
+        given = [each for each in given if each is not NoneType]
+        return _kind(given[0], owner) if len(given) == 1 else None
+    return _kind(given[0], owner) if get_origin(annotation) is Annotated else None
+
+
+def _kind_named(node: ast.expr, owner: type) -> type | None:
+    match node:
+        case ast.Constant(value=str(text)):
+            return _kind(text, owner)
+        case ast.BinOp(left=left, op=ast.BitOr(), right=ast.Constant(value=None)):
+            return _kind_named(left, owner)
+        case ast.BinOp(left=ast.Constant(value=None), op=ast.BitOr(), right=right):
+            return _kind_named(right, owner)
+        case ast.Subscript(value=ast.Name(id=form) | ast.Attribute(attr=form), slice=inner):
+            if form == "Annotated" and isinstance(inner, ast.Tuple) and inner.elts:
+                return _kind_named(inner.elts[0], owner)
+            return _kind_named(inner, owner) if form == "Optional" else None
+        case ast.Name() | ast.Attribute():
+            found = _look_up(node, owner)
+            return None if isinstance(found, str) else _kind(found, owner)
+    return None
+
+
+def _look_up(node: ast.expr, owner: type) -> Any:
+    if isinstance(node, ast.Name):
+        module = modules.get(owner.__module__)
+        for names in (vars(module) if module else {}, vars(owner)):
+            if node.id in names:
+                return names[node.id]
+    elif isinstance(node, ast.Attribute):
+        inside = _look_up(node.value, owner)
+        if isinstance(inside, (type, ModuleType)):
+            return vars(inside).get(node.attr)
+    return None

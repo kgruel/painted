@@ -237,7 +237,8 @@ Keeping that kind of promise is the point.
 0. `painted.meaning`, read by `paint()`, the lenses and `Vocabulary`. Useful by itself, before
    there is a `run`. **Built** (go-ahead: Kyle, 2026-12-24). It has only what something in
    painted reads today: `Words` and the six senses, `Bytes`, `Count`, `Percent`, and lengths
-   of time. Held back, each until its reader exists:
+   of time. `Words` is a `StrEnum`, so data, JSON and the class agree on what a word is.
+   Held back, each until its reader exists:
    - `Name`, `Text`, `Money` and deadlines, which only `run` tells apart.
    - *Unknown*, because what it is in JSON and what it does to a verdict belong to slice 1.
    - "3h ago", because drawing may not look at the clock (§6, law 1).

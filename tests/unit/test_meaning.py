@@ -6,14 +6,17 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from datetime import timedelta
-from typing import TYPE_CHECKING, Annotated, ClassVar, NamedTuple
+from types import ModuleType
+from typing import TYPE_CHECKING, Annotated, ClassVar, NamedTuple, Optional
+from unittest import mock
 
 import pytest
 
-from painted import paint
+from painted import Block, meaning, paint
 from painted.core.errors import DeclarationError
-from painted.meaning import Bytes, Percent, Words, bad, good, warn
-from painted.views.lens._records import record_fields
+from painted.meaning import Bytes, Count, Percent, Words, bad, good, understood, warn
+from painted.views import flatten, tree_lens
+from painted.views.lens._records import meant_fields, record_fields, record_kinds
 from painted.vocabulary import Vocabulary
 from tests.cli_run import run
 
@@ -48,7 +51,7 @@ BILLING = Service("billing", "degraded", 1_900_000_000, timedelta(milliseconds=3
 
 
 def test_a_plain_value_is_what_its_field_says_it_is() -> None:
-    assert record_fields(BILLING) == {
+    assert meant_fields(BILLING) == {
         "name": "billing",
         "state": State.degraded,
         "memory": Bytes(1_900_000_000),
@@ -56,9 +59,9 @@ def test_a_plain_value_is_what_its_field_says_it_is() -> None:
         "used": Percent(0.83),
         "owner": None,
     }
-    shown = record_fields(BILLING) or {}
+    shown = meant_fields(BILLING) or {}
     assert shown["state"] is State.degraded and type(shown["used"]) is Percent
-    assert (record_fields(Probe("db", "down")) or {})["state"] is State.down  # ty: ignore[invalid-argument-type]
+    assert (meant_fields(Probe("db", "down")) or {})["state"] is State.down  # ty: ignore[invalid-argument-type]
 
 
 def test_painting_it_changes_nothing_in_it() -> None:
@@ -117,3 +120,129 @@ def test_a_data_class_says_what_it_means_without_loading_a_renderer() -> None:
         "painted.core.errors",
         "painted.meaning",
     ]
+
+
+# --- What an annotation can be ----------------------------------------------------------
+
+ran: list[str] = []
+
+
+def tick() -> type:
+    ran.append("tick")
+    return int
+
+
+Size = Bytes
+Maybe = State | None
+
+
+class Holder:
+    class Inner(Words):
+        up = good
+        gone = bad
+
+
+@dataclass
+class Odd:
+    alias: Size
+    maybe: Maybe
+    nested: Holder.Inner
+    dotted: meaning.Bytes
+    old: Optional[Bytes]  # noqa: UP045
+    quoted: "Bytes"  # noqa: UP037
+    ran: tick()  # ty: ignore[invalid-type-form]
+    fails: 1 / 0  # ty: ignore[invalid-type-form]
+    missing: Unknowable.Thing
+    either: Bytes | Percent
+    many: list[Bytes]
+    last: Bytes
+
+
+ODD = Odd(5000, "down", "gone", 5000, 5000, 5000, 5000, 5000, 5000, 5000, [5000], 5000)  # ty: ignore[invalid-argument-type]
+
+
+def test_an_annotation_is_looked_up_and_never_run() -> None:
+    assert record_kinds(Odd) == {
+        "alias": Bytes,
+        "maybe": State,
+        "nested": Holder.Inner,
+        "dotted": Bytes,
+        "old": Bytes,
+        "quoted": Bytes,
+        "last": Bytes,
+    }
+    paint(ODD)
+    assert not ran
+
+
+def test_a_field_means_what_the_class_that_wrote_it_said() -> None:
+    elsewhere = ModuleType("elsewhere")
+    base = (
+        "from __future__ import annotations\n"
+        "from dataclasses import dataclass\n"
+        "from painted.meaning import Count as State\n"
+        "@dataclass\nclass Base:\n    total: State\n"
+    )
+    with mock.patch.dict(sys.modules, elsewhere=elsewhere):
+        exec(base, elsewhere.__dict__)
+
+        @dataclass
+        class Mine(elsewhere.Base):  # ty: ignore[unsupported-base]
+            state: State
+
+        assert record_kinds(Mine) == {"total": Count, "state": State}
+
+
+def test_a_class_that_cant_be_a_key_is_still_a_record() -> None:
+    class Unhashable(type):
+        __hash__ = None  # ty: ignore[invalid-assignment]
+
+    @dataclass
+    class Record(metaclass=Unhashable):
+        size: Bytes
+
+    class Pairs(tuple):
+        _fields = ("n",)
+
+        def _asdict(self) -> list:
+            return [("n", self[0])]
+
+    assert meant_fields(Record(5000)) == {"size": 5000}  # ty: ignore[invalid-argument-type]
+    assert type((meant_fields(Record(5000)) or {})["size"]) is Bytes  # ty: ignore[invalid-argument-type]
+    assert meant_fields(Pairs((5000,))) == {"n": 5000}
+
+
+# --- An app gets its own values back ----------------------------------------------------
+
+
+def test_what_an_app_is_handed_is_what_it_put_in() -> None:
+    assert [node.value for node in flatten(BILLING)] == list(
+        (record_fields(BILLING) or {}).values()
+    )
+    assert type(flatten(BILLING)[1].value) is str
+
+    given: list[object] = []
+
+    def draw(key: str, value: object, depth: int) -> Block:
+        given.append(value)
+        return Block.text(key)
+
+    tree_lens(BILLING, 2, 40, node_renderer=draw)
+    assert [type(value) for value in given[1:4]] == [str, str, int]
+
+
+def test_an_apps_own_amount_that_changes_a_value_or_refuses_it_is_not_used() -> None:
+    class Rounded(Bytes):
+        def __new__(cls, value: int) -> Rounded:
+            return super().__new__(cls, value // 1000 * 1000)
+
+    class Fussy(Bytes):
+        def __new__(cls, value: int) -> Fussy:
+            raise RuntimeError("no")
+
+    assert understood(5001, Rounded) == 5001 and type(understood(5000, Rounded)) is Rounded
+    assert understood(5001, Fussy) == 5001
+
+
+def test_a_vocabulary_can_have_a_name_of_its_own() -> None:
+    assert Vocabulary.of(State, name="health").name == "health"

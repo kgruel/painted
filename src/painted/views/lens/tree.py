@@ -14,8 +14,7 @@ from ...core.block import Block
 from ...core.cell import EMPTY_CELL, Cell, Style
 from ...core.compose import join_vertical
 from ...core.errors import ContractError
-from ...vocabulary import meant_style
-from ._records import child_items, format_value, styled, text_of
+from ._records import Child, child_items, format_value, styled_words, text_of
 
 if TYPE_CHECKING:
     from ...icon_set import IconSet
@@ -83,7 +82,7 @@ def tree_lens(
         count = len(children) if children else 0
         if count:
             return Block.text(truncate_count(f"{label} [{count}]", width), Style(), width=width)
-        return _tree_truncate(label, width)
+        return _tree_root(label, data, width)
 
     # Build tree rows
     rows: list[Block] = []
@@ -94,9 +93,7 @@ def tree_lens(
         # content-aware fitting as every child — never substitute the label.
         rows.append(_node_row(node_renderer, label, data, 0, "", width, width))
     else:
-        rows.append(
-            styled(_tree_truncate(label, width), 0, display_width(label), meant_style(data))
-        )
+        rows.append(_tree_root(label, data, width))
 
     if children:
         _tree_render_children_themed(
@@ -116,7 +113,7 @@ def tree_lens(
     return join_vertical(*rows) if rows else Block.empty(width, 1)
 
 
-def _tree_extract(data: Any) -> tuple[str | None, list[tuple[str, Any]] | None]:
+def _tree_extract(data: Any) -> tuple[str | None, list[Child] | None]:
     """Extract (label, children); a container that names no label of its own has None."""
     # Tuple form: (label, children)
     if isinstance(data, tuple) and len(data) == 2:
@@ -137,7 +134,7 @@ def _tree_extract(data: Any) -> tuple[str | None, list[tuple[str, Any]] | None]:
 
 
 def _tree_render_children_themed(
-    children: list[tuple[str, Any]],
+    children: list[Child],
     remaining_zoom: int,
     width: int,
     prefix: str,
@@ -164,12 +161,13 @@ def _tree_render_children_themed(
             rows.append(_subtree_drop_evidence(skipped, width))
             skipped = 0
 
-    for i, (key, value) in enumerate(children):
+    for i, child in enumerate(children):
+        key, value = child.key, child.value  # what a node_renderer is given: the app's own value
         is_last = i == len(children) - 1
         branch = tree_last if is_last else tree_branch
         continuation = tree_space if is_last else tree_indent
 
-        own_label, grandchildren = _tree_extract(value)
+        own_label, grandchildren = _tree_extract(child.meant)
         text = key if own_label is None else f"{key}: {own_label}"
 
         # Calculate available width for content
@@ -180,7 +178,7 @@ def _tree_render_children_themed(
             # This node and every descendant the current zoom would render are
             # dropped; count them (no recursion below, so a skip nested in a
             # skipped subtree is folded into this one count, never re-emitted).
-            skipped += _count_visible_nodes([(key, value)], remaining_zoom)
+            skipped += _count_visible_nodes([child], remaining_zoom)
             continue
 
         # A sibling renders — close out any pending dropped run at its position.
@@ -198,9 +196,8 @@ def _tree_render_children_themed(
                     text = truncate_count(f"{text} [{len(grandchildren)}]", content_width)
                 row_text = branch_prefix + truncate_ellipsis(text, content_width)
                 row = Block.text(row_text, Style(), width=width)
-                end = display_width(branch_prefix) + min(display_width(text), content_width)
-                start = display_width(f"{branch_prefix}{key}: ")
-                rows.append(styled(row, start, end, meant_style(value)))
+                pieces = [(f"{branch_prefix}{key}: ", None), (own_label or "", child.meant)]
+                rows.append(styled_words(row, row_text, pieces))
         else:
             # Expand this branch
             if node_renderer is not None:
@@ -313,7 +310,7 @@ def _node_row(
     return Block([row_cells], width, refs=refs)
 
 
-def _count_visible_nodes(children: list[tuple[str, Any]], remaining_zoom: int) -> int:
+def _count_visible_nodes(children: list[Child], remaining_zoom: int) -> int:
     """Count the nodes the current zoom/expansion would render for ``children``.
 
     Mirrors the render exactly: a node is one row, and its children render only
@@ -335,7 +332,7 @@ def _count_visible_nodes(children: list[tuple[str, Any]], remaining_zoom: int) -
     total = 0
     # id(value) -> (value, occurrences) at the current zoom level.
     frontier: dict[int, tuple[Any, int]] = {}
-    for _key, value in children:
+    for _key, value, _declared in children:
         v, m = frontier.get(id(value), (value, 0))
         frontier[id(value)] = (v, m + 1)
     rz = remaining_zoom
@@ -348,7 +345,7 @@ def _count_visible_nodes(children: list[tuple[str, Any]], remaining_zoom: int) -
             _, grandchildren = _tree_extract(value)
             if grandchildren is None:
                 continue
-            for _ck, child in grandchildren:
+            for _key, child, _declared in grandchildren:
                 v, m = nxt.get(id(child), (child, 0))
                 nxt[id(child)] = (v, m + mult)
         frontier = nxt
@@ -370,6 +367,7 @@ def _subtree_drop_evidence(count: int, width: int) -> Block:
     return evidence_row(0, 0, width, label=f"{count} {noun} hidden")
 
 
-def _tree_truncate(text: str, width: int) -> Block:
-    """A one-row block, marked if the text is cut."""
-    return Block.text(truncate_ellipsis(text, width), Style(), width=width)
+def _tree_root(label: str, data: Any, width: int) -> Block:
+    """A one-row block, marked if the label is cut."""
+    text = truncate_ellipsis(label, width)
+    return styled_words(Block.text(text, Style(), width=width), text, [(label, data)])

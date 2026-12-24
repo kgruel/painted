@@ -36,7 +36,8 @@ the rest of painted may read it, and your data classes can use it without loadin
 from __future__ import annotations
 
 from datetime import timedelta
-from enum import Enum
+from enum import Enum, EnumType, StrEnum
+from math import isfinite
 from typing import Any
 
 from .core.errors import DeclarationError
@@ -73,7 +74,28 @@ good, warn, bad = Sense.good, Sense.warn, Sense.bad
 plain, loud, quiet = Sense.plain, Sense.loud, Sense.quiet
 
 
-class Words(Enum):
+class _Said(EnumType):
+    """Gives each word its own name for a value, where the class body says only its sense."""
+
+    def __new__(metacls, cls, bases, classdict, **kwds: Any) -> _Said:
+        for word in classdict._member_names:
+            sense = classdict[word]
+            if not isinstance(sense, Sense):
+                raise DeclarationError(
+                    f"{cls}.{word} = {sense!r} doesn't say how the word is meant: "
+                    "use good, warn, bad, plain, loud or quiet"
+                )
+            if word == "sense":
+                raise DeclarationError(
+                    f"{cls}.sense: a word can't be called that, its own sense is"
+                )
+            dict.__setitem__(
+                classdict, word, (word, sense)
+            )  # past Enum's check for a word said twice
+        return super().__new__(metacls, cls, bases, classdict, **kwds)
+
+
+class Words(StrEnum, metaclass=_Said):
     """The words one field can hold, and how each is meant.
 
         class State(Words):
@@ -84,52 +106,32 @@ class Words(Enum):
     ``good``, ``warn`` and ``bad`` are verdicts. ``plain`` says nothing, ``loud`` stands
     out, and ``quiet`` steps back.
 
-    A word equals the text that names it, so ``state == "down"`` is what you'd think it is.
-    ``State("down")`` finds one by its name, and so does ``State("not-ready")`` for
-    ``not_ready``. Its ``value`` is only its place in the class.
+    Like any ``StrEnum``, a word is the text that names it: ``state == "down"`` is what
+    you'd think it is, JSON and pickle see ``"down"``, and a word of another class with the
+    same name is equal to it. ``State("down")`` finds one, and so does ``State("not-ready")``
+    for ``not_ready``.
     """
 
-    sense: Sense
+    _sense_: Sense
 
-    def __new__(cls, sense: Sense) -> Words:
-        word = object.__new__(cls)
-        # Two words can be meant alike. If the sense were the value, Enum would make the
-        # second an alias of the first.
-        word._value_ = len(cls.__members__)
-        word.sense = sense
+    def __new__(cls, name: str, sense: Sense) -> Words:
+        word = str.__new__(cls, name)
+        word._value_ = name
+        word._sense_ = sense
         return word
 
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        super().__init_subclass__(**kwargs)
-        for word in cls:
-            if not isinstance(word.sense, Sense):
-                raise DeclarationError(
-                    f"{cls.__name__}.{word.name} = {word.sense!r} doesn't say how the word is "
-                    "meant: use good, warn, bad, plain, loud or quiet"
-                )
+    @property
+    def sense(self) -> Sense:
+        return self._sense_
 
     @classmethod
     def _missing_(cls, value: object) -> Words | None:
         if not isinstance(value, str):
             return None
-        return cls.__members__.get(value) or cls.__members__.get(
-            value.replace("-", "_").replace(" ", "_")
-        )
-
-    def __str__(self) -> str:
-        return self.name
+        return cls.__members__.get(value.replace("-", "_").replace(" ", "_"))
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}.{self.name}"
-
-    def __eq__(self, other: object) -> bool:
-        return self.name == (other.name if isinstance(other, Words) else other)
-
-    def __hash__(self) -> int:
-        return hash(self.name)
-
-    def __reduce_ex__(self, proto: object) -> tuple[Any, ...]:
-        return type(self), (self.name,)  # by name: its place can change between versions
 
 
 class Bytes(int):
@@ -150,6 +152,8 @@ def reads(value: object) -> str | None:
     Short, so it rounds. It never rounds to a different claim: a share that isn't nothing
     doesn't read ``0%``, and one that isn't exactly all of it doesn't read ``100%``.
     """
+    if type(value) is str or type(value) is int or type(value) is float:
+        return None  # nearly every value of nearly every table
     if isinstance(value, Words):
         return value.name
     if isinstance(value, Bytes):
@@ -163,27 +167,23 @@ def reads(value: object) -> str | None:
     return None
 
 
-def understood(value: Any, declared: Any) -> Any:
+KINDS = (Words, Bytes, Count, Percent)
+
+
+def understood(value: Any, declared: type | None) -> Any:
     """A plain value as the type its field was declared with, or the value itself.
 
-    It is the value itself whenever reading it as that type would lose something: a word the
-    class doesn't have, a fraction of a byte.
+    It is the value itself whenever that type would lose any of it, or has no reading for
+    it: a word the class doesn't have, a fraction of a byte.
     """
-    if not (isinstance(declared, type) and issubclass(declared, (Words, Bytes, Count, Percent))):
+    if declared is None or isinstance(value, (declared, bool, Enum)):
         return value
-    if isinstance(value, (declared, bool, Enum)):
-        return value
-    if issubclass(declared, Words):
-        fits = isinstance(value, str)
-    elif issubclass(declared, (Bytes, Count)):
-        fits = isinstance(value, int) or (isinstance(value, float) and value.is_integer())
-    else:
-        fits = isinstance(value, (int, float))
-    if not fits:
+    if not isinstance(value, str if issubclass(declared, Words) else (int, float)):
         return value
     try:
-        return declared(value)
-    except Exception:  # an app's own subclass may refuse it in its own way
+        read = declared(value)
+        return read if isinstance(read, Words) or read == value else value
+    except Exception:  # an app's own type can refuse a value in its own way
         return value
 
 
@@ -212,6 +212,10 @@ def _size(size: int) -> str:
 
 
 def _share(share: float) -> str:
+    if share >= 2**53 and isfinite(
+        share
+    ):  # a whole number by now, and a hundred of it can overflow
+        return f"{int(share) * 100}%"
     text = f"{share:.0%}"
     if text == "0%" and share != 0:
         return "<1%"
