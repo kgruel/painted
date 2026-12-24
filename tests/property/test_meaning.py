@@ -56,6 +56,7 @@ class Coined(Words):
     xqz = loud
     zx = quiet
     qx = plain
+    zq4500 = bad  # a number is never cut, so this can leave room behind it
 
 
 states = st.sampled_from(State)
@@ -245,6 +246,7 @@ def saying(block: Block, word: str) -> list[tuple[int, int, int]]:
     width=st.integers(1, 60),
     theme=themes,
 )
+@example(word=Coined.zq4500, before="", key="f", width=13, theme=Theme())  # zq…, then blank
 def test_every_lens_gives_a_word_its_style_and_nothing_else_any(
     lens, word, before, key, width, theme
 ) -> None:

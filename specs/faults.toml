@@ -4120,7 +4120,7 @@ caught_by = ["tests/property/test_text.py::test_either_end_of_a_line_can_be_kept
 [[fault.edits]]
 file = "views/components/_line_ellipsis.py"
 old = '''
-spare = " " * (max_width - display_width(marker) - kept.width)'''
+spare = " " * (max_width - display_width(marker) - kept.width - digits)'''
 new = '''
 spare = ""'''
 
@@ -4669,7 +4669,7 @@ caught_by = ["tests/unit/test_meaning.py::test_a_class_has_its_own_word_for_thin
 [[fault.edits]]
 file = "views/lens/_records.py"
 old = '''
-        if node.id in own and node.id not in own["__dataclass_fields__"]:  # not its default'''
+        if node.id in own:  # also if it's no type: the module's would be a guess'''
 new = '''
         if node.id not in vars(modules[owner.__module__]) and node.id in own:'''
 
@@ -4693,6 +4693,18 @@ caught_by = ["tests/unit/test_meaning.py::test_an_apps_own_container_is_written_
 [[fault.edits]]
 file = "views/lens/shape.py"
 old = '''
-    around = _AROUND.get(type(value))'''
+        if type(value) is kind and value and'''
 new = '''
-    around = _AROUND.get(type(value)) or isinstance(value, list) and ("[", "]")'''
+        if isinstance(value, kind) and value and'''
+
+[[fault]]
+id = "SAY12"
+promise = "what a value means"
+what = "the blank left where a number didn't fit is drawn as the number"
+caught_by = ["tests/property/test_meaning.py::test_every_lens_gives_a_word_its_style_and_nothing_else_any"]
+[[fault.edits]]
+file = "views/components/_line_ellipsis.py"
+old = '''
+ - kept.width - digits)'''
+new = '''
+ - kept.width)'''

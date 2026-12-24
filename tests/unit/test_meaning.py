@@ -244,10 +244,28 @@ def port():
         assert color_of(here.port()) == ("red" if not first else None)
 
 
-def test_a_fields_default_is_not_what_its_name_stands_for() -> None:
-    source = "@dataclass\nclass Drive:\n    Bytes: Bytes = 5000\n    free: Bytes = 0\n"
+@pytest.mark.parametrize("own", ["State = Other", "State: ClassVar = Other", "State: type = Other"])
+@both_ways
+def test_a_name_the_class_has_is_never_looked_for_in_the_module(first, own) -> None:
+    source = f"""
+from typing import ClassVar
+class State(Words):
+    closed = good
+class Other(Words):
+    closed = bad
+@dataclass
+class Port:
+    {own}
+    status: State = "closed"
+"""
+    with written(first, source) as here:
+        assert color_of(here.Port()) == "red"
+
+
+def test_a_name_that_is_no_type_in_the_class_says_nothing() -> None:
+    source = "@dataclass\nclass Drive:\n    Bytes: int = 5000\n    free: Bytes = 0\n"
     with written(POSTPONED, source) as here:
-        assert record_kinds(here.Drive) == {"Bytes": Bytes, "free": Bytes}
+        assert record_kinds(here.Drive) == {}
 
 
 class Unhashable(type):
@@ -266,9 +284,10 @@ def test_a_class_that_cant_be_a_key_is_still_a_record() -> None:
         def _asdict(self) -> list:
             return [("n", self[0])]
 
-    assert meant_fields(Record(5000)) == {"size": 5000}  # ty: ignore[invalid-argument-type]
-    assert type((meant_fields(Record(5000)) or {})["size"]) is Bytes  # ty: ignore[invalid-argument-type]
+    record = Record(5000)  # ty: ignore[invalid-argument-type]
+    assert type((meant_fields(record) or {})["size"]) is Bytes
     assert meant_fields(Pairs((5000,))) == {"n": 5000}
+    assert row_text(transcribe({"r": record}, 1, None), 0) == "r: Record(size=5000)"
 
 
 # --- An app gets its own values back ----------------------------------------------------

@@ -234,7 +234,7 @@ def _only(given: Sequence[ast.expr], owner: type) -> type | None:
 def _look_up(node: ast.expr, owner: type) -> Any:
     if isinstance(node, ast.Name):
         own = vars(owner)
-        if node.id in own and node.id not in own["__dataclass_fields__"]:  # not its default
+        if node.id in own:  # also if it's no type: the module's would be a guess
             return own[node.id]
         module = modules.get(owner.__module__)
         if module is not None and "<locals>" not in owner.__qualname__:

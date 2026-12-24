@@ -561,7 +561,7 @@ def _fits(value: Any, fidelity: Fidelity, level: int = 0, seen: dict | None = No
 
 
 # How Python writes each container around what's in it.
-_AROUND = {list: ("[", "]"), tuple: ("(", ")"), set: ("{", "}")}
+_AROUND = ((list, "[", "]"), (tuple, "(", ")"), (set, "{", "}"))
 
 
 def _inline(value: Any, fidelity: Fidelity | None) -> list[Span]:
@@ -573,11 +573,12 @@ def _inline(value: Any, fidelity: Fidelity | None) -> list[Span]:
     limited = fidelity is not None and (fidelity.has_char_limit or fidelity.has_line_limit)
     if fidelity is not None and limited and not _fits(value, fidelity):
         return [Span(f"{type(value).__name__}[{child_count(value)}]")]
-    around = _AROUND.get(type(value))
-    if around and value and all(isinstance(item, Words) for item in value):
-        words = sorted(value) if isinstance(value, set) else value
-        comma = "," if isinstance(value, tuple) and len(value) == 1 else ""
-        return [Span(around[0]), *_joined([said(word) for word in words]), Span(comma + around[1])]
+    for kind, start, end in _AROUND:
+        # `is`, because an app's own class can refuse to be a key, or be read at all.
+        if type(value) is kind and value and all(isinstance(item, Words) for item in value):
+            words = sorted(value) if kind is set else value
+            end = f",{end}" if kind is tuple and len(value) == 1 else end
+            return [Span(start), *_joined([said(word) for word in words]), Span(end)]
     return [said(value)]
 
 
