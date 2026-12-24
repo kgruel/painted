@@ -130,7 +130,15 @@ vs structure:
 | `list` / `tuple` | the items, as themselves | it declares order |
 | `dataclass` / `NamedTuple` | its declared fields, as themselves | the type declares named fields |
 | `Enum` | `Type.MEMBER` | a named member of a named type |
+| one of an app's `Words` ‡ | the word, in the style of how it's meant | its class says what it is |
+| `Bytes`, `Count`, `Percent`, `timedelta` ‡ | `1.8G`, `48,210`, `83%`, `340ms` | the type says what is being measured |
 | `set` / `frozenset` | its members, as tags (`[a] [b] [c]`) | it declares membership, not order — `frozenset` joins `set` in this cut |
+
+‡ `painted.meaning` (amended 2026-12-24). A dataclass or NamedTuple field declared with one of
+its types is read as that type even when it holds a plain value: `state: State` declares what
+`"degraded"` is. This stays on the transcription side of the line, because the author of the
+class said it. A value the type has no reading for is shown as it is, unstyled. These readings
+round, so they're only ever a way of showing: `str()` and `--json` have the whole value.
 
 A **lens** is required only for *interpretation* — arrangement that
 reinterprets the subject as something other than itself: `paint([1,2,3],

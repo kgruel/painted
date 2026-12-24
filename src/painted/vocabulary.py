@@ -39,6 +39,7 @@ reapplies per-emit (the ``PaintedHandler`` precedent).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from contextlib import AbstractContextManager
 from contextvars import ContextVar, Token
@@ -49,6 +50,7 @@ from typing import Any
 from .core._names import is_kebab_case
 from .core.cell import Style
 from .core.errors import ContractError, DeclarationError
+from .meaning import Sense, Words
 from .palette import CORE_ROLE_NAMES, current_palette, series_index
 
 
@@ -192,6 +194,31 @@ class Vocabulary:
         object.__setattr__(self, "roles", MappingProxyType(dict(self.roles)))
         object.__setattr__(self, "_binding", MappingProxyType(binding))
         object.__setattr__(self, "_app_roles", tuple(app_roles))
+
+    @classmethod
+    def of(cls, words: type[Words], *, ordered: bool = False) -> Vocabulary:
+        """The words of a class as a vocabulary, for whatever takes one: gutters,
+        ``Thresholds``, ``mark_style``.
+
+            class DiskState(Words):
+                fine = good
+                tight = warn
+
+            Vocabulary.of(DiskState, ordered=True)   # named "disk-state"
+
+        Each word has the role its sense stands for, so a value looks the same marked by
+        hand and shown by a lens. The worse end pulls the attention, whichever end it is.
+        """
+        name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "-", words.__name__)
+        worse = {Sense.good: 1, Sense.warn: 2, Sense.bad: 3}
+        weights = [worse.get(word.sense, 0) for word in words] or [0]
+        return cls(
+            name.lower(),
+            tuple(word.name for word in words),
+            roles={word.name: _SENSE_ROLES[word.sense] for word in words},
+            ordered=ordered,
+            attention="first" if weights[0] > weights[-1] else "last",
+        )
 
     def index(self, value: str) -> int:
         """Declaration-order index of ``value``. Requires ``ordered=True``."""
@@ -500,6 +527,31 @@ def vocab_style(vocab: Vocabulary, value: str) -> Style:
         )
     role_name, role = vocab._binding[value]
     return _role_style(role_name, role)
+
+
+# How each sense of a word looks: a role, so the palette and the theme decide.
+_SENSE_ROLES: Mapping[Sense, str | Role] = MappingProxyType(
+    {
+        Sense.good: "success",
+        Sense.warn: "warning",
+        Sense.bad: "error",
+        Sense.plain: "text",
+        Sense.loud: Role("loud", Style(bold=True)),
+        Sense.quiet: "muted",
+    }
+)
+
+
+def meant_style(value: object) -> Style:
+    """The style a value declares for itself: a word's, or none.
+
+    Public-named and unexported, like ``vocab_style``: a lens draws with it, and
+    ``Vocabulary.of`` binds the same roles, so the two can't differ.
+    """
+    if not isinstance(value, Words):
+        return Style()
+    role = _SENSE_ROLES[value.sense]
+    return _role_style(role.name, role) if isinstance(role, Role) else _role_style(role, None)
 
 
 def _lookup_vocabulary(name: str) -> Vocabulary:

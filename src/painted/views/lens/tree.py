@@ -14,7 +14,8 @@ from ...core.block import Block
 from ...core.cell import EMPTY_CELL, Cell, Style
 from ...core.compose import join_vertical
 from ...core.errors import ContractError
-from ._records import child_items, format_value, text_of
+from ...vocabulary import meant_style
+from ._records import child_items, format_value, styled, text_of
 
 if TYPE_CHECKING:
     from ...icon_set import IconSet
@@ -93,7 +94,9 @@ def tree_lens(
         # content-aware fitting as every child — never substitute the label.
         rows.append(_node_row(node_renderer, label, data, 0, "", width, width))
     else:
-        rows.append(_tree_truncate(label, width))
+        rows.append(
+            styled(_tree_truncate(label, width), 0, display_width(label), meant_style(data))
+        )
 
     if children:
         _tree_render_children_themed(
@@ -194,7 +197,10 @@ def _tree_render_children_themed(
                 if grandchildren:
                     text = truncate_count(f"{text} [{len(grandchildren)}]", content_width)
                 row_text = branch_prefix + truncate_ellipsis(text, content_width)
-                rows.append(Block.text(row_text, Style(), width=width))
+                row = Block.text(row_text, Style(), width=width)
+                end = display_width(branch_prefix) + min(display_width(text), content_width)
+                start = display_width(f"{branch_prefix}{key}: ")
+                rows.append(styled(row, start, end, meant_style(value)))
         else:
             # Expand this branch
             if node_renderer is not None:

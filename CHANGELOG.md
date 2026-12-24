@@ -22,8 +22,17 @@ breaking changes.
   block has none.
   ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 
+- **Say what your data means, on your own classes.** `painted.meaning` has `Words` (each
+  `good`, `warn`, `bad`, `plain`, `loud` or `quiet`), `Bytes`, `Count` and `Percent`.
+  `paint()`, `table_lens`, `tree_lens` and `data_explorer` show such a field as `degraded` in
+  the warning color, `1.8G`, `48,210` or `83%`; `--json` and `str()` keep the whole value.
+  `Vocabulary.of(State)` makes a vocabulary of one. ([MEANING](https://github.com/kgruel/painted/commit/MEANING))
+
 ### Changed
 
+- **`paint()` and the lenses show a `timedelta` as `340ms`, `1m 5s` or `2d 3h`**, not
+  `0:00:00.340000`, and it lines up on the right in a table. It rounds; format it yourself
+  where every digit matters. ([MEANING](https://github.com/kgruel/painted/commit/MEANING))
 - **Breaking: the CLI names live only in `painted.cli`.** `run_cli`, `run_app`, `Tag`,
   `CliContext`, `OutputMode`, `AppCommand` and eleven more no longer import from the
   `painted` root. Migrate: `from painted.cli import run_cli`. In return the root is the

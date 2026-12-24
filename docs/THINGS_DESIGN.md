@@ -1,6 +1,7 @@
 # Things — one front door
 
-**Status: PLANNED (drafted 2026-12-23, not ratified).** Nothing here ships today. What it
+**Status: PLANNED (drafted 2026-12-23, not ratified), except slice 0 of §10, which is built.**
+Nothing else here ships today. What it
 says about "the spike" was measured on a throwaway engine outside this repo; everything
 else is a proposal.
 
@@ -144,7 +145,7 @@ or is retired, is a 1.0 question and not this one.
 In two places, because it's two ideas (ruled, §9):
 
 - **`painted.meaning`, at the very bottom.** What your data is: `Words`, `good`, `warn`,
-  `bad`, `Name`, `Bytes`, unknown. It imports nothing else from painted, so everything in
+  `bad`, `Name`, `Bytes`, unknown. It imports nothing of painted but its errors, so everything in
   painted may read it, and so may an app's data classes without pulling in a renderer.
 - **`run`, in `painted.cli`, beside `run_cli`.**
 
@@ -234,7 +235,12 @@ Keeping that kind of promise is the point.
 ## 10. If it's ratified
 
 0. `painted.meaning`, read by `paint()`, the lenses and `Vocabulary`. Useful by itself, before
-   there is a `run`.
+   there is a `run`. **Built** (go-ahead: Kyle, 2026-12-24). It has only what something in
+   painted reads today: `Words` and the six senses, `Bytes`, `Count`, `Percent`, and lengths
+   of time. Held back, each until its reader exists:
+   - `Name`, `Text`, `Money` and deadlines, which only `run` tells apart.
+   - *Unknown*, because what it is in JSON and what it does to a verdict belong to slice 1.
+   - "3h ago", because drawing may not look at the clock (§6, law 1).
 1. The words, one answer, unknowns, JSON and pictures.
 2. Live, waiting, and `-q`/`-v`/`-vv`.
 3. Verbs: looking, planning, approving, steps and receipts.

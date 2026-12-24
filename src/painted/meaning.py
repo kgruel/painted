@@ -1,0 +1,244 @@
+"""What your data is, said once, on your own classes.
+
+    from dataclasses import dataclass
+    from datetime import timedelta
+
+    from painted import paint
+    from painted.meaning import Bytes, Words, bad, good, warn
+
+    class State(Words):
+        ok = good
+        degraded = warn
+        down = bad
+
+    @dataclass
+    class Service:
+        name: str
+        state: State
+        memory: Bytes
+        latency: timedelta
+
+    paint(Service("billing", "degraded", 1_900_000_000, timedelta(milliseconds=340)))
+
+prints ``degraded`` in the warning colour, ``1.8G`` and ``340ms``. Nothing here says how
+anything looks: ``warn`` is how a word is meant, and the palette decides the rest.
+
+A field can hold a plain value. The class says what it is, so ``"degraded"`` is read as
+``State.degraded``. A value the class has no reading for is shown as it is.
+
+The types change how painted *shows* a value and nothing else. ``Bytes(1_900_000_000)`` is
+that ``int`` to everything else: ``str()``, ``json`` and arithmetic see all of it.
+
+This module knows nothing about terminals and imports nothing of painted but its errors, so
+the rest of painted may read it, and your data classes can use it without loading a renderer.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from enum import Enum
+from typing import Any
+
+from .core.errors import DeclarationError
+
+__all__ = [
+    "Bytes",
+    "Count",
+    "Percent",
+    "Words",
+    "bad",
+    "good",
+    "loud",
+    "plain",
+    "quiet",
+    "warn",
+]
+
+
+class Sense(Enum):
+    """How a word is meant. The first three are verdicts; the others only weigh it."""
+
+    good = "good"
+    warn = "warn"
+    bad = "bad"
+    plain = "plain"
+    loud = "loud"
+    quiet = "quiet"
+
+    def __repr__(self) -> str:
+        return self.name
+
+
+good, warn, bad = Sense.good, Sense.warn, Sense.bad
+plain, loud, quiet = Sense.plain, Sense.loud, Sense.quiet
+
+
+class Words(Enum):
+    """The words one field can hold, and how each is meant.
+
+        class State(Words):
+            ok = good
+            degraded = warn
+            down = bad
+
+    ``good``, ``warn`` and ``bad`` are verdicts. ``plain`` says nothing, ``loud`` stands
+    out, and ``quiet`` steps back.
+
+    A word equals the text that names it, so ``state == "down"`` is what you'd think it is.
+    ``State("down")`` finds one by its name, and so does ``State("not-ready")`` for
+    ``not_ready``. Its ``value`` is only its place in the class.
+    """
+
+    sense: Sense
+
+    def __new__(cls, sense: Sense) -> Words:
+        word = object.__new__(cls)
+        # Two words can be meant alike. If the sense were the value, Enum would make the
+        # second an alias of the first.
+        word._value_ = len(cls.__members__)
+        word.sense = sense
+        return word
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        for word in cls:
+            if not isinstance(word.sense, Sense):
+                raise DeclarationError(
+                    f"{cls.__name__}.{word.name} = {word.sense!r} doesn't say how the word is "
+                    "meant: use good, warn, bad, plain, loud or quiet"
+                )
+
+    @classmethod
+    def _missing_(cls, value: object) -> Words | None:
+        if not isinstance(value, str):
+            return None
+        return cls.__members__.get(value) or cls.__members__.get(
+            value.replace("-", "_").replace(" ", "_")
+        )
+
+    def __str__(self) -> str:
+        return self.name
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}.{self.name}"
+
+    def __eq__(self, other: object) -> bool:
+        return self.name == (other.name if isinstance(other, Words) else other)
+
+    def __hash__(self) -> int:
+        return hash(self.name)
+
+    def __reduce_ex__(self, proto: object) -> tuple[Any, ...]:
+        return type(self), (self.name,)  # by name: its place can change between versions
+
+
+class Bytes(int):
+    """A size: ``1.8G``. Units are powers of 1024, as in ``ls -h``."""
+
+
+class Count(int):
+    """So many of something: ``48,210``. A port or a year is not one, and stays an ``int``."""
+
+
+class Percent(float):
+    """A share of a whole, where 1.0 is all of it: ``83%``."""
+
+
+def reads(value: object) -> str | None:
+    """How a value that says what it is gets read, or None if painted has no reading for it.
+
+    Short, so it rounds. It never rounds to a different claim: a share that isn't nothing
+    doesn't read ``0%``, and one that isn't exactly all of it doesn't read ``100%``.
+    """
+    if isinstance(value, Words):
+        return value.name
+    if isinstance(value, Bytes):
+        return _sign(value) + _size(abs(int(value)))
+    if isinstance(value, Count):
+        return f"{int(value):,}"
+    if isinstance(value, Percent):
+        return _sign(value) + _share(abs(float(value)))
+    if isinstance(value, timedelta):
+        return _sign(value // _MICROSECOND) + _length(abs(value) // _MICROSECOND)
+    return None
+
+
+def understood(value: Any, declared: Any) -> Any:
+    """A plain value as the type its field was declared with, or the value itself.
+
+    It is the value itself whenever reading it as that type would lose something: a word the
+    class doesn't have, a fraction of a byte.
+    """
+    if not (isinstance(declared, type) and issubclass(declared, (Words, Bytes, Count, Percent))):
+        return value
+    if isinstance(value, (declared, bool, Enum)):
+        return value
+    if issubclass(declared, Words):
+        fits = isinstance(value, str)
+    elif issubclass(declared, (Bytes, Count)):
+        fits = isinstance(value, int) or (isinstance(value, float) and value.is_integer())
+    else:
+        fits = isinstance(value, (int, float))
+    if not fits:
+        return value
+    try:
+        return declared(value)
+    except Exception:  # an app's own subclass may refuse it in its own way
+        return value
+
+
+# --- Reading ----------------------------------------------------------------------------
+
+_MICROSECOND = timedelta(microseconds=1)
+
+
+def _sign(amount: float) -> str:
+    return "-" if amount < 0 else ""
+
+
+def _short(amount: float) -> str:
+    """Two digits or more: ``1.8``, ``3``, ``340``."""
+    return f"{amount:.1f}".removesuffix(".0") if amount < 9.95 else f"{amount:.0f}"
+
+
+def _size(size: int) -> str:
+    for power, unit in enumerate("BKMGTPE"):
+        # Whole numbers first: a float can't hold every int, and the last unit has no end.
+        whole = size >> (10 * power)
+        text = _short(size / (1 << 10 * power)) if whole < 1024 else ""
+        if text and text != "1024":
+            return text + unit
+    return f"{whole:,}{unit}"
+
+
+def _share(share: float) -> str:
+    text = f"{share:.0%}"
+    if text == "0%" and share != 0:
+        return "<1%"
+    if text == "100%" and share != 1:
+        return ">99%" if share < 1 else ">100%"
+    return text
+
+
+def _length(us: int) -> str:
+    """``340ms``, ``1.2s``, ``1m 5s``, ``2d 3h``: a unit, and the next one down if it adds something."""
+    if us < 1_000:
+        return f"{us / 1_000:g}ms" if us else "0s"
+    if us < 1_000_000 and (text := _short(us / 1_000)) != "1000":
+        return f"{text}ms"
+    if us < 60_000_000 and (text := _short(us / 1_000_000)) != "60":
+        return f"{text}s"
+    if (seconds := _nearest(us, 1_000_000)) < 3_600:
+        return _two(seconds, 60, "m", "s")
+    if (minutes := _nearest(us, 60_000_000)) < 1_440:
+        return _two(minutes, 60, "h", "m")
+    return _two(_nearest(us, 3_600_000_000), 24, "d", "h")
+
+
+def _nearest(amount: int, unit: int) -> int:
+    return (amount + unit // 2) // unit
+
+
+def _two(amount: int, size: int, unit: str, less: str) -> str:
+    whole, rest = divmod(amount, size)
+    return f"{whole}{unit} {rest}{less}" if rest else f"{whole}{unit}"

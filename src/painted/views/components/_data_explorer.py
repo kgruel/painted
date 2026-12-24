@@ -7,14 +7,15 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ...core._normalize import freeze_fields
-from ...core._text_width import truncate_count, truncate_ellipsis
+from ...core._text_width import display_width, truncate_count, truncate_ellipsis
 from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import join_vertical
 from ...cursor import Cursor
 from ...viewport import Viewport, _scroll_into_capacity, frame_capacity
+from ...vocabulary import meant_style
 from .._frame import evidence_row
-from ..lens._records import child_count, child_items, format_value
+from ..lens._records import child_count, child_items, format_value, styled
 
 _MAX_CHILDREN = 50
 
@@ -257,7 +258,9 @@ def data_explorer(
         line_text = truncate_count(" ".join(line_text.splitlines()), width)
 
         row_style = cursor_style if is_cursor else Style()
-        rows.append(Block.text(line_text, row_style, width=width))
+        row = Block.text(line_text, row_style, width=width)
+        value_at = display_width(f"{indent}{indicator}{node.key}: ")
+        rows.append(styled(row, value_at, display_width(line_text), meant_style(node.value)))
 
     # Law-6 scroll evidence: the last row marks the nodes the window omits (counts
     # rows, matches the width so it never perturbs it). Waived at height 0 above.

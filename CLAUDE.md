@@ -100,6 +100,7 @@ Surface + Layer             # alt-screen TUI with keyboard + diff rendering
 | Renderer | `keyboard.py` | KeyboardInput, cbreak_supported, read_key — the delivery layer's key-reading primitive (root; `tui/` re-exports) |
 | Renderer | `mouse.py` | MouseEvent — mouse protocol primitives (root; `tui/` re-exports) |
 | Framework | `cli/_prompt_cell.py` | CELL rung: raw-mode prompt rendering via `ListState`/`TextInputState` (imported lazily) |
+| Meaning | `meaning.py` | Words and their senses, Bytes, Count, Percent; `reads`/`understood` — what a value is, said on the app's own classes. Imports only `core/errors.py`; the lenses and `vocabulary.py` read it |
 | Renderer | `palette.py` | Palette (5 semantic Style roles + `series` categorical ramp), presets |
 | Renderer | `refs.py` | RefScheme, use_refs, resolve_ref (the denotation channel's resolver seam) |
 | Renderer | `icon_set.py` | IconSet (glyph vocabulary), ASCII fallback |
@@ -204,7 +205,7 @@ Agent-private memory holds nothing painted needs: if losing it would hurt the pr
 All state types are frozen; update with `dataclasses.replace()` (which returns new state), and render is a pure function `render_fn(state, ...) → Block`.
 <!-- docgen:end -->
 <!-- docgen:begin frag:stability-tiers#summary -->
-`painted.core` + `painted.views` + `painted.display` + `painted.publish` are the **semver-stable** library surface (removing or renaming an `__all__` name is semver-MAJOR, guarded by `tests/unit/test_public_api.py`); `painted.cli` + `painted.tui` are the **evolving** framework surface that may change across minor versions.
+`painted.core` + `painted.views` + `painted.display` + `painted.publish` are the **semver-stable** library surface (removing or renaming an `__all__` name is semver-MAJOR, guarded by `tests/unit/test_public_api.py`); `painted.cli` + `painted.tui` are the **evolving** framework surface that may change across minor versions, and so may `painted.meaning` while it is new.
 <!-- docgen:end -->
 - **Semantic renderer**: rendering decisions (fidelity, delivery, format, the flag surface) derive from declared meaning. The honesty rule is its enforcement: a surface element (flag, candidate, mode) exists only because a capability was declared, and a declared capability must change output. Inference (`shape_lens`; `show()` is its deprecated wrapper, removed at 1.0) is the exploration fallback, never the spine. The umbrella design of record is docs/RENDER_MODEL.md — don't state unshipped selection behavior (lens choice from declared meaning) as present tense.
 - Surface diff-renders: only changed cells written to terminal.
@@ -237,7 +238,7 @@ docs/
   PAINT_DESIGN.md     # paint(): the single entry, transcription base case (declared-not-invented, recursive + wide), closed kwarg surface, show() warn-and-narrow alias (implemented)
   PROMPTS_DESIGN.md   # Inline prompts: the parser's fourth reflection — stdin-TTY gate, /dev/tty refusal, prompt fidelity ladder, declared answers (implemented)
   RENDERER_CONTRACT_DESIGN.md  # The framework-seam renderer boundary: (data, fidelity, width) → Block, renderer= seam, transcription default, width-at-the-offer, ref_schemes declaration (RATIFIED 2026-07-12 — 0.11/M4)
-  THINGS_DESIGN.md    # One front door: a dataclass and a finder are the declaration, the command line is their words (PLANNED, drafted 2026-12-23; ships nothing)
+  THINGS_DESIGN.md    # One front door: a dataclass and a finder are the declaration, the command line is their words (PLANNED, drafted 2026-12-23; slice 0, `painted.meaning`, built)
   RENDER_MODEL.md     # The umbrella: semantic-renderer ladder, dual allocation contract, the eight laws, the interaction boundary (RATIFIED 2026-07-10 — design of record; amendments go against its laws)
   RENDER_MODEL_AUDIT.md  # Full evidence tables for the render-model law audit — commit-pinned, reproducible (companion to RENDER_MODEL.md §8)
 ```

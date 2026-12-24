@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Collection
-from dataclasses import fields, is_dataclass
+from datetime import timedelta
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
@@ -19,7 +19,9 @@ from ._records import (
     child_items,
     counted_items,
     format_value,
-    is_namedtuple,
+    record_fields,
+    styled,
+    styled_items,
     text_of,
 )
 
@@ -29,6 +31,7 @@ from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import fit_to_width, join_horizontal, join_vertical
 from ...icon_set import current_icons
+from ...vocabulary import meant_style
 
 # Sampling limits for large data at zoom >= 2
 _MAX_DICT_ITEMS = 20
@@ -44,11 +47,6 @@ _MAX_DEPTH = 6
 # Container markers, rendered in the palette's muted role.
 _CYCLE_MARKER = "↻ <cycle>"
 _DEPTH_MARKER = "…"
-
-
-# The declared-schema vocabulary lives in `_records` so the table lens answers
-# "what fields does this declare?" exactly as transcription does.
-_is_namedtuple = is_namedtuple
 
 
 def _muted_marker(text: str, width: int | None) -> Block:
@@ -161,7 +159,7 @@ def _shape_lens(
         # Check bool before int since bool is subclass of int
         return _render_scalar(content, zoom, width, fidelity)
 
-    if isinstance(content, (str, int, float)):
+    if isinstance(content, (str, int, float, timedelta)):
         return _render_scalar(content, zoom, width, fidelity)
 
     # From here down every branch recurses into children. A self-referential or
@@ -204,18 +202,10 @@ def _shape_lens(
 
         return _render_dict(content, zoom, width, fidelity, seen, depth, infer=infer)
 
-    # Declared schema: a dataclass instance renders its fields through the dict
-    # machinery. `repr=False` is declared suppression — honor it by dropping the
-    # field. Every value routes back through the budgeted recursive path.
-    if is_dataclass(content) and not isinstance(content, type):
-        rendered = {f.name: getattr(content, f.name) for f in fields(content) if f.repr}
-        return _render_dict(rendered, zoom, width, fidelity, seen, depth, infer=infer)
-
-    # Declared schema: a NamedTuple renders its `_asdict()` through the dict path.
-    if _is_namedtuple(content):
-        return _render_dict(
-            dict(content._asdict()), zoom, width, fidelity, seen, depth, infer=infer
-        )
+    # Declared schema: a dataclass instance or a NamedTuple renders its fields through
+    # the dict machinery. Every value routes back through the budgeted recursive path.
+    if (declared := record_fields(content)) is not None:
+        return _render_dict(declared, zoom, width, fidelity, seen, depth, infer=infer)
 
     # Auto-dispatch: numeric sequences -> chart (only when inferring and a width
     # is offered — see the dict stanza above; a None width transcribes as items).
@@ -244,17 +234,19 @@ def _shape_lens(
 
 def _render_enum(value: Enum, width: int | None) -> Block:
     """Render an Enum member as the scalar `TypeName.MEMBER`, width-exact when a
-    width is offered and natural when it is ``None``.
+    width is offered and natural when it is ``None``. One of an app's ``Words`` is
+    the word itself, in the style it declares.
 
     Named Flag combinations retain their name; values with `.name is None`
     fall back to the enum's own str() — never the misleading `TypeName.None`.
     The shared leaf formatter owns spelling; zoom and clipping remain here.
     """
     label = format_value(value)
-    style = Style()
+    style = meant_style(value)
     if width is not None and display_width(label) > width:
         label = truncate_ellipsis(label, width)
-    return Block.text(label, style, width=width)
+    # The word has the style, and the room after it doesn't.
+    return styled(Block.text(label, width=width), 0, display_width(label), style)
 
 
 def _render_scalar(
@@ -313,12 +305,11 @@ def _render_dict(
     if zoom == 1:
         # Compact key: value pairs, comma-separated
         if not d:
-            text = "{}"
-        else:
-            shown, more = _within_lines(d.items(), fidelity)
-            pairs = ", ".join(f"{text_of(k)}: {_inline(v, fidelity)}" for k, v in shown)
-            text = _with_count(pairs, more, width)
-        return Block.text(text, style, width=width)
+            return Block.text("{}", style, width=width)
+        shown, more = _within_lines(d.items(), fidelity)
+        pairs = [(f"{text_of(k)}: {_inline(v, fidelity)}", v) for k, v in shown]
+        text = _with_count(", ".join(pair for pair, _ in pairs), more, width)
+        return styled_items(Block.text(text, style, width=width), text, pairs, ", ")
 
     # zoom >= 2: key-value table
     if not d:
@@ -412,20 +403,20 @@ def _render_list(
     if zoom == 1:
         # First N items inline, comma-separated
         if not lst:
-            text = "[]"
+            return Block.text("[]", style, width=width)
+        shown, more = _within_lines(lst, fidelity)
+        items: list[str] = []
+        columns = 0
+        for item in shown:
+            items.append(_summarize_item(item, fidelity))
+            columns += display_width(items[-1]) + 2 * (len(items) > 1)  # ", "
+            if width is not None and columns > width:
+                text = _whole_items(items, width)
+                break
         else:
-            shown, more = _within_lines(lst, fidelity)
-            items: list[str] = []
-            columns = 0
-            for item in shown:
-                items.append(_summarize_item(item, fidelity))
-                columns += display_width(items[-1]) + 2 * (len(items) > 1)  # ", "
-                if width is not None and columns > width:
-                    text = _whole_items(items, width)
-                    break
-            else:
-                text = _with_count(", ".join(items), more, width)
-        return Block.text(text, style, width=width)
+            text = _with_count(", ".join(items), more, width)
+        row = Block.text(text, style, width=width)
+        return styled_items(row, text, list(zip(items, shown)), ", ")
 
     # zoom >= 2: vertical list
     if not lst:
@@ -493,13 +484,15 @@ def _render_set(
     if not s:
         return Block.text("{}", style, width=width)
 
-    tags = [f"[{_inline(item, fidelity)}]" for item in sorted(s, key=text_of)]
+    members = sorted(s, key=text_of)
+    tags = [f"[{_inline(item, fidelity)}]" for item in members]
     shown, more = _within_lines(tags, fidelity)
     text = " ".join(shown) + more
     if width is not None and display_width(text) > width:
         text = counted_items(shown, " ", width, len(s) - len(shown))
         text = text or truncate_count(f"set[{len(s)}]", width)
-    return Block.text(text, style, width=width)
+    row = Block.text(text, style, width=width)
+    return styled_items(row, text, list(zip(tags, members)), " ")
 
 
 def _cut(text: str, fidelity: Fidelity | None) -> str:
@@ -578,7 +571,7 @@ def _inline(value: Any, fidelity: Fidelity | None) -> str:
 
 def _summarize_item(item: Any, fidelity: Fidelity | None) -> str:
     """Create a short summary string for a list item."""
-    if item is None or isinstance(item, (Enum, int, float)):
+    if item is None or isinstance(item, (Enum, int, float, timedelta)):
         return format_value(item)
     if isinstance(item, str):
         if fidelity is not None and fidelity.has_char_limit:

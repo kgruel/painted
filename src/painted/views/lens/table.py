@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import timedelta
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
@@ -12,6 +13,7 @@ from ...core.cell import Style
 from ...core.compose import Align, fit_to_width
 from ...core.errors import ContractError
 from ...core.span import Line
+from ...vocabulary import meant_style
 from ..components._table import AUTO, Column, TableState, table
 from ._records import format_value, record_fields
 
@@ -22,8 +24,8 @@ __all__ = ["table_lens"]
 
 
 def _is_numeric(value: Any) -> bool:
-    """Numbers declare numeric alignment; bool and Enum declare other meanings."""
-    return isinstance(value, (int, float)) and not isinstance(value, (bool, Enum))
+    """Amounts declare numeric alignment; bool and Enum declare other meanings."""
+    return isinstance(value, (int, float, timedelta)) and not isinstance(value, (bool, Enum))
 
 
 def _single_line(text: str, location: str) -> str:
@@ -69,7 +71,8 @@ def table_lens(
     Formatted cells and derived/explicit headers must be single-line (no LF or
     CR), validated even at count zoom or when clipped. Other C0/C1 controls,
     including DEL, become one space each, as in all text. Enum leaves preserve
-    transcription's named spelling and unnamed fallback. Cells do not recurse.
+    transcription's named spelling and unnamed fallback, and a value that says what
+    it means (``painted.meaning``) is read and colored that way. Cells do not recurse.
 
     **Zoom is deliberately two-rung**: ``0`` is the count line (``3 rows x 4
     columns``), ``>= 1`` is the table with every declared column. There is no
@@ -80,7 +83,7 @@ def table_lens(
     it dropped through the ``+Nc`` badge (law 6).
 
     Alignment is derived, not guessed: a column whose every present value is
-    an int/float (excluding bool and all Enum values) aligns right; otherwise it
+    an int, float or timedelta (excluding bool and all Enum values) aligns right; otherwise it
     aligns left. Explicit columns retain their alignment. The type *is* the declaration.
 
     Args:
@@ -155,7 +158,10 @@ def table_lens(
             )
     rows = [
         [
-            Line.plain(_single_line(format_value(record[name]), f"row {index}, field {name!r}"))
+            Line.plain(
+                _single_line(format_value(record[name]), f"row {index}, field {name!r}"),
+                meant_style(record[name]),
+            )
             if name in record
             else Line.plain("")
             for name in names
