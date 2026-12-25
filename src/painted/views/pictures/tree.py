@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Any, NamedTuple
 
 from ...core._row_ops import ellipsized, row_prefix
 from ...core._text_width import display_width, truncate_count
 from ...core.block import Block
 from ...core.cell import EMPTY_CELL, Cell, Style
-from ...core.compose import join_vertical
+from ...core.compose import join_vertical, pad
 from ...core.errors import ContractError
 from ...core.fidelity import Fidelity
 from ...core.span import Line, Span
@@ -18,8 +18,10 @@ from ...core.zoom import Zoom
 from ...icon_set import current_icons
 from ...meaning import Words
 from ...palette import current_palette
+from ...viewport import frame_capacity
 from .._frame import evidence_row
 from ..components._line_ellipsis import ellipsize_line
+from ..components._list_view import ListState
 from ._picture import Picture
 from ._records import (
     Child,
@@ -33,6 +35,18 @@ from ._records import (
 )
 
 NodeRenderer = Callable[[str, Any, int], Block]
+
+
+# Which child of which child: the way to a node.
+Way = tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class TreeState(ListState):
+    """Where someone is in a ``Tree``, and the nodes they opened or closed since it was drawn.
+    It moves as a ``ListState`` does, and ``Tree.toggled`` opens and closes."""
+
+    changed: frozenset[Way] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -59,25 +73,90 @@ class Tree(Picture):
     data: Any
     name: str | None = None
     node: NodeRenderer | None = None
+    _drawn: dict[Any, _Drawing] = field(default_factory=dict, init=False, repr=False, compare=False)
 
     def block(self, width: int | None = None, fidelity: Fidelity = Fidelity()) -> Block:
         if width is not None and width <= 0:
             return Block.empty(0, 1)
+        return join_vertical(*self._draw(width, fidelity).rows)
+
+    def window(
+        self,
+        state: TreeState,
+        width: int,
+        height: int,
+        fidelity: Fidelity = Fidelity(),
+        *,
+        selected_style: Style = Style(reverse=True),
+    ) -> Block:
+        """The part of the tree that ``state`` is at, its node in ``selected_style``, exactly
+        ``width`` by ``height``. For an app of your own that has the keys: keep the ``Tree`` for
+        as long as the data is the same, and the state that ``scrolled`` gives you."""
+        if width <= 0 or height <= 0:
+            return Block.empty(max(width, 0), max(height, 0))
+        rows = self._kept(width, fidelity, state.changed).rows
+        state = self.scrolled(state, height, fidelity)
+        start, shown = state.scroll_offset, frame_capacity(height, len(rows))
+        part = [
+            _restyled(row, selected_style) if start + n == state.selected else row
+            for n, row in enumerate(rows[start : start + shown])
+        ]
+        if len(rows) > height:
+            part.append(evidence_row(start, len(rows) - start - shown, width))
+        block = join_vertical(*part)
+        return pad(block, bottom=height - block.height)
+
+    def scrolled(self, state: TreeState, height: int, fidelity: Fidelity = Fidelity()) -> TreeState:
+        """``state`` over the rows there are now, with its node in a ``window`` this high."""
+        rows = self._kept(None, fidelity, state.changed).rows
+        return state.with_count(len(rows)).with_visible(max(0, height))
+
+    def toggled(self, state: TreeState, fidelity: Fidelity = Fidelity()) -> TreeState:
+        """``state`` with its node opened, or closed if it was open. One with nothing in it
+        stays as it is."""
+        found = self._selected(state, fidelity)
+        if found is None or not found[1].inside:
+            return state
+        return replace(state, changed=state.changed ^ {found[0]})
+
+    def selected(self, state: TreeState, fidelity: Fidelity = Fidelity()) -> Any:
+        """The value ``state`` is at, None where that is only a count of what isn't drawn."""
+        found = self._selected(state, fidelity)
+        return None if found is None else found[1].child.value
+
+    def _selected(self, state: TreeState, fidelity: Fidelity) -> tuple[Way, _Node] | None:
+        nodes = self._kept(None, fidelity, state.changed).nodes
+        return nodes[state.selected] if 0 <= state.selected < len(nodes) else None
+
+    def _kept(self, width: int | None, fidelity: Fidelity, changed: frozenset[Way]) -> _Drawing:
+        # Moving asks for the same rows again and again. What is said about a value can change
+        # with the palette and the icons.
+        asked = (width, fidelity, changed, current_palette(), current_icons())
+        if asked not in self._drawn:
+            if len(self._drawn) > 3:
+                self._drawn.clear()
+            self._drawn[asked] = self._draw(width, fidelity, changed)
+        return self._drawn[asked]
+
+    def _draw(
+        self, width: int | None, fidelity: Fidelity, changed: frozenset[Way] | None = None
+    ) -> _Drawing:
         levels = fidelity.depth + 1 if fidelity.depth > 0 else 0
         if fidelity.depth >= Zoom.FULL:
             # A few lists, each in the next one twice, are more nodes than there is room for.
             levels = _EVERY_LEVEL if values_in(self.data, {}) < _MOST_NODES else fidelity.depth
         root = _read(Child(self.name or "", self.data), (), None if self.node else fidelity)
-        drawing = _Drawing(width, fidelity, self.node)
+        drawing = _Drawing(width, fidelity, self.node, changed)
         if root.label:
-            drawing.add(root, "", "", levels, 0, ())
+            drawing.add(root, "", "", levels, 0, (), ())
         elif levels <= 0:
             n = len(root.inside)
             text = truncate_count("1 node" if n == 1 else f"{n} nodes", width)
-            return Block.text(text, Style(), width=width)
+            drawing.rows.append(Block.text(text, Style(), width=width))
+            drawing.nodes.append(None)
         else:
-            drawing.add_inside(root, None, levels + 1, 0, ())
-        return join_vertical(*drawing.rows)
+            drawing.add_inside(root, None, levels + 1, 0, (), ())
+        return drawing
 
 
 # Deeper than any tree that can be read. One that is inside itself ends sooner.
@@ -134,12 +213,27 @@ def _read(child: Child, above: tuple[int, ...], fidelity: Fidelity | None) -> _N
     return node(written(value if fidelity is None else child.meant), children)
 
 
+def _restyled(row: Block, style: Style) -> Block:
+    cells = [Cell(cell.char, style.merge(cell.style)) for cell in row.row(0)]
+    refs = row.ref_row(0)
+    return Block([cells], row.width, refs=None if refs is None else [refs])
+
+
 class _Drawing:
     def __init__(
-        self, width: int | None, fidelity: Fidelity, own_node: NodeRenderer | None
+        self,
+        width: int | None,
+        fidelity: Fidelity,
+        own_node: NodeRenderer | None,
+        changed: frozenset[Way] | None,
     ) -> None:
         self.width, self.fidelity, self.own_node = width, fidelity, own_node
+        # In a window every node has its row, however narrow it is, so that the rows are the
+        # same ones at any width.
+        self.keeps_all = changed is not None
+        self.changed = changed or frozenset()
         self.rows: list[Block] = []
+        self.nodes: list[tuple[Way, _Node] | None] = []  # what each row is of
 
     def read(self, child: Child, above: tuple[int, ...]) -> _Node:
         return _read(child, above, None if self.own_node else self.fidelity)
@@ -152,14 +246,24 @@ class _Drawing:
         levels: int,
         depth: int,
         above: tuple[int, ...],
+        way: Way,
     ) -> None:
         """Draw ``node`` after ``branch``, and what is inside it after ``below``."""
+        if way in self.changed:
+            levels = 1 if levels <= 0 else 0
         self.rows.append(self._row(node, branch, depth, closed=levels <= 0))
+        self.nodes.append((way, node))
         if levels > 0:
-            self.add_inside(node, below, levels, depth + 1, above)
+            self.add_inside(node, below, levels, depth + 1, above, way)
 
     def add_inside(
-        self, node: _Node, below: str | None, levels: int, depth: int, above: tuple[int, ...]
+        self,
+        node: _Node,
+        below: str | None,
+        levels: int,
+        depth: int,
+        above: tuple[int, ...],
+        way: Way,
     ) -> None:
         """The nodes inside ``node``, on branches after ``below``, or on none if it's None."""
         icons = current_icons()
@@ -173,16 +277,18 @@ class _Drawing:
                 branch = below + (icons.tree_last if last else icons.tree_branch)
                 indent = below + (icons.tree_space if last else icons.tree_indent)
             read = self.read(child, above)
-            if self.width is not None and display_width(branch) >= self.width:
+            no_room = self.width is not None and display_width(branch) >= self.width
+            if no_room and not self.keeps_all:
                 hidden += self._nodes(read, levels - 1, above)
                 continue
             hidden = self._note(hidden)
-            self.add(read, branch, indent, levels - 1, depth, above)
+            self.add(read, branch, indent, levels - 1, depth, above, (*way, n))
         self._note(hidden)
         if left_out := len(node.inside) - len(shown):
             start = "" if below is None else below + icons.tree_last
             line = Line((Span(f"{start}... +{left_out} more", current_palette().muted),))
             self.rows.append(self._fitted(line).to_block(self.width))
+            self.nodes.append(None)
 
     def _fitted(self, line: Line, *, count: bool = False) -> Line:
         if self.width is None:
@@ -198,6 +304,8 @@ class _Drawing:
         room = None if self.width is None else self.width - display_width(branch)
         if room is None:
             return Line(tuple(spans)).to_block(None)
+        if room <= 0:
+            return ellipsize_line(Line(tuple(spans)), self.width or 0).to_block(self.width)
         label = Line(tuple(spans[1:] if branch else spans))
         label = ellipsize_line(label, room, whole_numbers=closed and bool(node.inside))
         return Line((Span(branch), *label.spans)).to_block(self.width)
@@ -213,6 +321,8 @@ class _Drawing:
                 "For more of it, put it inside the node"
             )
         room = None if self.width is None else self.width - display_width(branch)
+        if room is not None and room <= 0:
+            return ellipsize_line(Line.plain(branch), self.width or 0).to_block(self.width)
         cells, refs = _fit_callback_row(content, room)
         branch_cells = Block.text(branch, Style(), width=display_width(branch)).row(0)
         cells = [*branch_cells, *cells]
@@ -236,6 +346,7 @@ class _Drawing:
         if hidden and self.width is not None:
             noun = "node" if hidden == 1 else "nodes"
             self.rows.append(evidence_row(0, 0, self.width, label=f"{hidden} {noun} hidden"))
+            self.nodes.append(None)
         return 0
 
 

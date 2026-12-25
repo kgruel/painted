@@ -742,7 +742,7 @@ class ViewportAdapter:
 # Rows a scroll-wheel notch moves the viewport. A small constant, not a page
 # (page_up/page_down own that) — the "a few lines per notch" feel every terminal
 # scroll has.
-_WHEEL_ROWS = 3
+WHEEL_ROWS = 3
 
 
 def _scroll_for_key(adapter: ViewportAdapter, key: str) -> ViewportAdapter | None:
@@ -765,11 +765,55 @@ def _scroll_for_key(adapter: ViewportAdapter, key: str) -> ViewportAdapter | Non
 
 
 # What those keys and the wheel do, for someone who presses ``?``.
-_SCROLL_KEYS = (
+SCROLL_KEYS = (
     ("up, down, j, k", "a row"),
     ("page up, page down", "a page"),
     ("home, end, g, G", "the first row, the last"),
 )
+
+
+def key_hints(quit_key: str | None) -> list[str]:
+    """How to say where the keys are, the first that fits."""
+    return [*([f"{quit_key} quit  ? keys"] if quit_key else []), "? keys"]
+
+
+def keys_over(
+    frame: Block, keys: Sequence[tuple[str, str]], hints: Sequence[str], *, listed: bool, full: bool
+) -> list[tuple[Block, int, int]]:
+    """What is drawn on top of ``frame``, each with its ``x`` and ``y``: the keys once ``?`` is
+    pressed, and until then where to find them. That goes at the end of the last row, and only
+    if there's nothing in it but how much more there is, so not where the content fills the
+    frame exactly (``full``)."""
+    from .core.block import Block
+    from .core.borders import ASCII, current_borders
+    from .core.cell import Style
+    from .core.compose import border, join_horizontal, pad, vslice
+    from .icon_set import ASCII_ICONS, current_icons
+    from .palette import current_palette
+
+    width, height, muted = frame.width, frame.height, current_palette().muted
+    if listed:
+        names = Block.text("\n".join(name for name, _ in keys), Style(bold=True))
+        does = Block.text("\n".join(what for _, what in keys), Style())
+        inside = pad(join_horizontal(names, does, gap=3), left=1, right=1)
+        lines = ASCII if current_icons() is ASCII_ICONS else current_borders()
+        card = border(inside, lines, muted)
+        if card.height > height:
+            card = vslice(inside, 0, height)
+        x, y = (width - card.width) // 2, (height - card.height) // 2
+        return [(card, max(0, x), max(0, y))]
+    if full or not height:
+        return []
+    blank = 0
+    for cell in reversed(frame.row(height - 1)):
+        if cell.char != " ":
+            break
+        blank += 1
+    for text in hints:
+        hint = Block.text(text, muted)
+        if hint.width + 2 <= blank:
+            return [(hint, width - hint.width, height - 1)]
+    return []
 
 
 class HostViewport:
@@ -820,11 +864,10 @@ class HostViewport:
         quit_keys: Sequence[str] = (),
     ) -> None:
         # The surface's own keys, and what each does. ``?`` shows them.
-        self._keys = (*_SCROLL_KEYS, *keys)
-        self._hints = ["? keys"]  # the first that fits
+        self._keys = (*SCROLL_KEYS, *keys)
+        self._hints = key_hints(quit_keys[0] if quit_keys else None)
         if quit_keys:
             self._keys += ((", ".join(quit_keys), "quit"),)
-            self._hints.insert(0, f"{quit_keys[0]} quit  ? keys")
         self._keys_open = False
         # ``follow_start`` seeds the tail-follow intent so a stream tracks the
         # bottom from its first overflow (the ``follow`` shape); a single-fetch
@@ -931,9 +974,9 @@ class HostViewport:
         is not the vertical viewport's), minting the event. Returns whether the
         wheel was ours."""
         if button is MouseButton.SCROLL_UP:
-            delta = -_WHEEL_ROWS
+            delta = -WHEEL_ROWS
         elif button is MouseButton.SCROLL_DOWN:
-            delta = _WHEEL_ROWS
+            delta = WHEEL_ROWS
         else:
             return False
         self._apply_scroll(self.adapter.scroll(delta))
@@ -995,41 +1038,10 @@ class HostViewport:
         return frame
 
     def over(self, frame: Block) -> list[tuple[Block, int, int]]:
-        """What the surface draws on top of ``frame``, each with its ``x`` and ``y``: the
-        keys once ``?`` is pressed, and until then where to find them. That goes at the end
-        of the last row, and only if there's nothing in it but how much more there is."""
-        from .core.block import Block
-        from .core.borders import ASCII, current_borders
-        from .core.cell import Style
-        from .core.compose import border, join_horizontal, pad, vslice
-        from .icon_set import ASCII_ICONS, current_icons
-        from .palette import current_palette
-
-        muted = current_palette().muted
-        if self._keys_open:
-            names = Block.text("\n".join(name for name, _ in self._keys), Style(bold=True))
-            does = Block.text("\n".join(what for _, what in self._keys), Style())
-            inside = pad(join_horizontal(names, does, gap=3), left=1, right=1)
-            lines = ASCII if current_icons() is ASCII_ICONS else current_borders()
-            card = border(inside, lines, muted)
-            if card.height > self._height:
-                card = vslice(inside, 0, self._height)
-            x, y = (self._width - card.width) // 2, (self._height - card.height) // 2
-            return [(card, max(0, x), max(0, y))]
+        """What the surface draws on top of ``frame``, each with its ``x`` and ``y``."""
         content = self.adapter.content
-        if content is None or content.height == self._height or not frame.height:
-            return []
-        last = self._height - 1
-        blank = 0
-        for cell in reversed(frame.row(last)):
-            if cell.char != " ":
-                break
-            blank += 1
-        for text in self._hints:
-            hint = Block.text(text, muted)
-            if hint.width + 2 <= blank:
-                return [(hint, self._width - hint.width, last)]
-        return []
+        full = content is None or content.height == self._height
+        return keys_over(frame, self._keys, self._hints, listed=self._keys_open, full=full)
 
     # --- Event minting ---------------------------------------------------------
 

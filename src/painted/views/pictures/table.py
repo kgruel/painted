@@ -177,11 +177,25 @@ class Table(Picture):
         """``state`` over these rows, with the one it's at in a ``window`` of this height."""
         return state.with_count(len(self.data)).with_visible(max(0, height - 2))
 
+    def selected(self, state: ListState) -> Any:
+        """The record ``state`` is at, None if there are no rows. A row that is only values has
+        them by the names of its columns."""
+        if not self.data:
+            return None
+        value = self.data[state.with_count(len(self.data)).selected]
+        if meant_fields(value) is not None:
+            return value
+        return dict(zip(self._order(), value))
+
+    def _order(self) -> list[Any]:
+        """The names that ``columns`` and ``more`` give the values of a row, in order."""
+        return [_column(c).name for c in (*(self.columns or ()), *self.more)]
+
     def _read(self, fidelity: Fidelity) -> tuple[list[Column], list[dict[Any, Any]]]:
         """The columns to show, and each row by the names of its fields."""
         given = None if self.columns is None else [_column(c) for c in self.columns]
         more = [_column(c) for c in self.more]
-        order = [c.name for c in (*(given or ()), *more)]
+        order = self._order()
         records: list[dict[Any, Any]] = []
         for index, row in enumerate(self.data):
             record = meant_fields(row)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 from ...core.block import Block
 from ...core.buffer import Buffer
@@ -43,30 +43,30 @@ class ListState:
     def scroll_offset(self) -> int:
         return self.viewport.offset
 
-    def move_up(self) -> ListState:
+    def move_up(self) -> Self:
         """Move selection up, clamping to 0."""
         return replace(self, cursor=self.cursor.prev())
 
-    def move_down(self) -> ListState:
+    def move_down(self) -> Self:
         """Move selection down, clamping to last item."""
         return replace(self, cursor=self.cursor.next())
 
-    def move_to(self, index: int) -> ListState:
+    def move_to(self, index: int) -> Self:
         """Move selection to a specific index, clamped to valid range."""
         return replace(self, cursor=self.cursor.move_to(index))
 
-    def with_count(self, count: int) -> ListState:
+    def with_count(self, count: int) -> Self:
         """Update item_count, clamping selection + scroll offset."""
         cursor = self.cursor.with_count(count)
         viewport = self.viewport.with_content(cursor.count)
         return replace(self, cursor=cursor, viewport=viewport)
 
-    def with_visible(self, height: int) -> ListState:
+    def with_visible(self, height: int) -> Self:
         """Update the frame height, keeping the selected item visible.
 
         A resize reconciles through ``_scroll_into_capacity`` and re-scrolls the
         cursor into the resulting capacity (the same shape as ``scroll_into_view``
-        and ``DataExplorerState.with_visible``): shrinking the frame so the
+        and ``Tree.scrolled``): shrinking the frame so the
         selection would fall behind the reserved evidence row scrolls it back into
         view, rather than clamping the offset against the raw allocation.
         """
@@ -74,7 +74,7 @@ class ListState:
         vp = _scroll_into_capacity(vp, self.cursor.index)
         return replace(self, viewport=vp)
 
-    def scroll_into_view(self, visible_height: int) -> ListState:
+    def scroll_into_view(self, visible_height: int) -> Self:
         """Adjust viewport so the selected item is visible above any evidence row.
 
         Goes through the shared ``_scroll_into_capacity`` — ``visible`` stays the

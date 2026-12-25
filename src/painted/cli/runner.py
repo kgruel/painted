@@ -81,6 +81,19 @@ def _legacy_render_stacklevel() -> int:
     return level
 
 
+def _pictured(picture: Callable[[T], object] | None, data: T) -> object:
+    """What painted is to draw of the data: what ``picture`` makes of it, or the data."""
+    if picture is None:
+        return data
+    made = picture(data)
+    if made is None:
+        raise ContractError(
+            f"picture= returned None; {getattr(picture, '__name__', 'it')} has to return "
+            "what to show: a Table or another picture, a Block, or a value"
+        )
+    return made
+
+
 def _drawn(picture: Callable[[T], object] | None) -> Renderer[T]:
     """The renderer for data that painted draws itself, as ``picture`` or as what it is."""
 
@@ -88,15 +101,7 @@ def _drawn(picture: Callable[[T], object] | None) -> Renderer[T]:
         # Lazy, so `import painted.cli` loads no views until a command has something to show.
         from ..views.pictures._default import draw
 
-        if picture is None:
-            return draw(data, width, fidelity)
-        made = picture(data)
-        if made is None:
-            raise ContractError(
-                f"picture= returned None; {getattr(picture, '__name__', 'it')} has to return "
-                "what to show: a Table or another picture, a Block, or a value"
-            )
-        return draw(made, width, fidelity)
+        return draw(_pictured(picture, data), width, fidelity)
 
     return renderer
 
@@ -287,6 +292,9 @@ class CliRunner(Generic[T]):
     # callable, which evaluates fresh per fetch and has nothing to freeze.
     _ref_schemes_static: tuple[RefScheme, ...] | None = field(default=None, init=False, repr=False)
 
+    # Whether painted draws the data itself, as ``picture`` or as what it is.
+    _draws_itself: bool = field(default=False, init=False, repr=False)
+
     # Internal parser cache for repeated invocations
     _parser_cache: argparse.ArgumentParser | None = field(default=None, init=False, repr=False)
 
@@ -356,6 +364,7 @@ class CliRunner(Generic[T]):
                     "(docs/RENDERER_CONTRACT_DESIGN.md §4)"
                 )
             self.renderer = _drawn(self.picture)
+            self._draws_itself = True
 
         # Normalize the four forms into the one record dispatch consults (§3–4).
         # Order mirrors the declaration precedence: an explicit height_renderer=
@@ -1305,6 +1314,20 @@ class CliRunner(Generic[T]):
         except Exception as exc:
             self._emit_error(ctx, self._render_error_block(ctx, exc), exc)
             return 2
+
+        # A table and a tree have a row someone is at. An app that listens to its viewport has
+        # the viewport it was promised, and so does anything else.
+        if self._draws_itself and self.on_host_event is None and ctx.fidelity.depth > 0:
+            from .stream_surface import run_browser
+
+            try:
+                with self._ref_scope(schemes):
+                    shown = _pictured(self.picture, state)
+                    if run_browser(shown, ctx.fidelity, no_color=self._delivery_no_color):
+                        return 0
+            except Exception as exc:
+                self._emit_error(ctx, self._render_error_block(ctx, exc), exc)
+                return 2
 
         binding = self._binding
         fault: Exception | None = None

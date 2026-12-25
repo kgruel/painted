@@ -48,6 +48,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
 
     from ..core.block import Block
+    from ..core.fidelity import Fidelity
     from ..host import HostEventSink
     from ..refs import RefScheme
     from ..tui.surface import HostRender
@@ -471,3 +472,24 @@ def run_host_surface(
     except KeyboardInterrupt:
         pass  # Ctrl-C is a clean interactive exit, like the live paths
     return 0
+
+
+def run_browser(value: object, fidelity: Fidelity, *, no_color: bool | None = None) -> bool:
+    """Browse a value that is a table or a tree, until someone quits. False for one that is
+    neither, with nothing done."""
+    import asyncio
+
+    from ..tui._browse import BrowseSurface
+    from ..views.pictures._default import arranged
+    from ..views.pictures._picture import Picture
+    from ..views.pictures.table import Table
+    from ..views.pictures.tree import Tree
+
+    picture = value if isinstance(value, Picture) else arranged(value)
+    if not isinstance(picture, (Table, Tree)):
+        return False
+    try:
+        asyncio.run(BrowseSurface(picture, fidelity, no_color=no_color).run())
+    except KeyboardInterrupt:
+        pass  # Ctrl-C is a clean exit here too
+    return True
