@@ -66,5 +66,4 @@ npm run preview   # serve ./dist/ locally
 
 ## Not yet built
 
-API tables, search. What the redesign planned and hasn't done is Wave 5 in
-`../docs/WEB_REDESIGN_PLAN.md`.
+API tables, search, and what `../ROADMAP_1.0.0.md` lists for the site.
