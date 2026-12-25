@@ -748,14 +748,15 @@ class PromptSession:
 
     def _refusal(self, p: Prompt[Any]) -> PromptContractError:
         """The terraform-shaped rule-3 refusal (design §3, §8), stderr-routed."""
+        why = "stdin is not a terminal" if not self._stdin_tty else "--no-input was given"
         if p.name in self._declared:
             flags = " / ".join(f"`{s}`" for s in p.flag_spellings())
             return PromptContractError(
-                f"stdin is not a terminal and no answer was provided for {p.name!r} — pass {flags}"
+                f"{why} and no answer was provided for {p.name!r} — pass {flags}"
             )
         # A runtime declaration has no flag; name the channel that does exist.
         return PromptContractError(
-            f"stdin is not a terminal and no answer was provided for {p.name!r}; "
+            f"{why} and no answer was provided for {p.name!r}; "
             "it was declared at runtime, so no flag exists — supply a default= at "
             "the ctx.ask call site for non-interactive use"
         )

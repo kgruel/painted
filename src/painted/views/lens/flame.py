@@ -33,7 +33,7 @@ def _flame_color_for_label(label: str, prev_idx: int, palette: tuple[Style, ...]
 def flame_lens(
     data: Any,
     zoom: int,
-    width: int,
+    width: int | None = None,
     *,
     height: int | None = None,
     colors: tuple[str, ...] | None = None,
@@ -59,7 +59,7 @@ def flame_lens(
     Args:
         data: Hierarchical dict with numeric leaf values.
         zoom: Zoom level (0+).
-        width: Available width in characters.
+        width: Columns to fill exactly. A chart has no width of its own, so None is 80.
         height: When set, render vertical columns with this total height.
         colors: Optional per-call ramp as color strings (wrapped to Styles);
             defaults to the ambient palette's ``series`` categorical ramp.
@@ -78,6 +78,7 @@ def flame_lens(
     # Palette.series_for, never an IndexError from indexing into ().
     if not palette:
         palette = (Style(),)
+    width = 80 if width is None else width
     if width <= 0:
         return Block.empty(0, 1)
 

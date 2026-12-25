@@ -30,7 +30,7 @@ def _get_chart_icons(icons: IconSet | None) -> tuple[str | tuple[str, ...], str,
 def chart_lens(
     data: Any,
     zoom: int,
-    width: int,
+    width: int | None = None,
     *,
     icons: IconSet | None = None,
     fidelity: Fidelity | None = None,
@@ -61,12 +61,13 @@ def chart_lens(
     Args:
         data: Numeric data in supported format.
         zoom: Zoom level (0-3).
-        width: Available width in characters.
+        width: Columns to fill exactly. A chart has no width of its own, so None is 80.
         icons: Optional IconSet override (uses ambient if None).
 
     Returns:
         Block with rendered chart.
     """
+    width = 80 if width is None else width
     if width <= 0:
         return Block.empty(0, 1)
 

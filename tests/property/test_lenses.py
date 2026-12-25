@@ -510,6 +510,26 @@ def test_a_cycle_ends_in_a_mark_and_depth_in_one_row() -> None:
         assert lines(lens(deep, 99, 40)) == ["- - - - - - [[[[[[['leaf']]]]]]]"]
 
 
+@given(data=nested_data, zoom=st.integers(0, 5))
+def test_a_lens_without_a_width_leaves_nothing_out(data, zoom: int) -> None:
+    """As in a pipe. A tree is as wide as its widest row, and a chart is 80 columns."""
+    tree = tree_lens(data, zoom, None)
+    assert lines(tree) == [line.rstrip() for line in lines(tree_lens(data, zoom, 500))]
+    assert tree.width == max(map(display_width, lines(tree)))
+    for chart in (chart_lens, flame_lens):
+        numbers = {"a": 3, "b": 5}
+        assert lines(chart(numbers, zoom, None)) == lines(chart(numbers, zoom, 80))
+
+
+def test_a_callback_in_a_tree_without_a_width_is_whole() -> None:
+    def own(key: str, value: Any, depth: int) -> Block:
+        return Block.text(f"<{key}>", Style(), width=9)
+
+    drawn = tree_lens({"a": {"b": 1}}, 2, None, node_renderer=own)
+    assert (drawn.width, drawn.height) == (15, 3)
+    assert lines(drawn)[1:] == ["└─ <a>", "   └─ <b>"]
+
+
 @pytest.mark.parametrize("lens", [transcribe, shape_lens, tree_lens, chart_lens, flame_lens])
 def test_no_width_is_one_empty_row(lens) -> None:
     for width in (0, -1):

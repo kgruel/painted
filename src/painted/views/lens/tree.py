@@ -38,7 +38,7 @@ def _get_tree_icons(icons: IconSet | None) -> tuple[str, str, str, str]:
 def tree_lens(
     data: Any,
     zoom: int,
-    width: int,
+    width: int | None = None,
     *,
     node_renderer: NodeRenderer | None = None,
     icons: IconSet | None = None,
@@ -62,7 +62,7 @@ def tree_lens(
     Args:
         data: Tree data in supported format.
         zoom: Zoom level (0-4).
-        width: Available width in characters.
+        width: Columns to fill exactly, or None for as many as the tree takes.
         node_renderer: Optional (key, value, depth) -> Block for custom node formatting.
             Branch characters are added automatically; return content only. The
             returned Block must be exactly one row (height 1) — a node slot is an
@@ -74,7 +74,7 @@ def tree_lens(
     Returns:
         Block with rendered tree.
     """
-    if width <= 0:
+    if width is not None and width <= 0:
         return Block.empty(0, 1)
 
     own_label, children = _tree_extract(data)
@@ -114,7 +114,7 @@ def tree_lens(
             node_renderer,
         )
 
-    return join_vertical(*rows) if rows else Block.empty(width, 1)
+    return join_vertical(*rows)
 
 
 def _tree_extract(data: Any) -> tuple[str | None, list[Child] | None]:
@@ -140,7 +140,7 @@ def _tree_extract(data: Any) -> tuple[str | None, list[Child] | None]:
 def _tree_render_children_themed(
     children: list[Child],
     remaining_zoom: int,
-    width: int,
+    width: int | None,
     prefix: str,
     rows: list[Block],
     depth: int,
@@ -161,7 +161,7 @@ def _tree_render_children_themed(
 
     def flush_dropped() -> None:
         nonlocal skipped
-        if skipped:
+        if skipped and width is not None:
             rows.append(_subtree_drop_evidence(skipped, width))
             skipped = 0
 
@@ -175,9 +175,9 @@ def _tree_render_children_themed(
 
         # Calculate available width for content
         branch_prefix = prefix + branch
-        content_width = width - display_width(branch_prefix)
+        content_width = None if width is None else width - display_width(branch_prefix)
 
-        if content_width <= 0:
+        if content_width is not None and content_width <= 0:
             # This node and every descendant the current zoom would render are
             # dropped; count them (no recursion below, so a skip nested in a
             # skipped subtree is folded into this one count, never re-emitted).
@@ -202,9 +202,9 @@ def _tree_render_children_themed(
                     spans += [Span(": "), Span(own_label, meant_style(meant))]
                 if grandchildren:
                     spans.append(Span(f" [{len(grandchildren)}]"))
-                line = ellipsize_line(
-                    Line(tuple(spans)), content_width, whole_numbers=bool(grandchildren)
-                )
+                line = Line(tuple(spans))
+                if content_width is not None:
+                    line = ellipsize_line(line, content_width, whole_numbers=bool(grandchildren))
                 rows.append(Line((Span(branch_prefix), *line.spans)).to_block(width))
         else:
             # Expand this branch
@@ -214,8 +214,9 @@ def _tree_render_children_themed(
                 )
             else:
                 text = key if own_label is None else f"{key}: {own_label}"
-                row_text = branch_prefix + truncate_ellipsis(text, content_width)
-                rows.append(Block.text(row_text, Style(), width=width))
+                if content_width is not None:
+                    text = truncate_ellipsis(text, content_width)
+                rows.append(Block.text(branch_prefix + text, Style(), width=width))
 
             _tree_render_children_themed(
                 grandchildren,
@@ -254,7 +255,7 @@ def _render_node(node_renderer: NodeRenderer, key: str, value: Any, depth: int) 
     return block
 
 
-def _fit_callback_row(content: Block, budget: int) -> tuple[list[Cell], list[str | None]]:
+def _fit_callback_row(content: Block, budget: int | None) -> tuple[list[Cell], list[str | None]]:
     """Fit a callback's one-row content to ``budget`` columns (law 6).
 
     The callback owns its cells — we render them, never substitute the label —
@@ -275,7 +276,7 @@ def _fit_callback_row(content: Block, budget: int) -> tuple[list[Cell], list[str
     # block ref and a per-cell grid into the same read. Kept cells slice their
     # refs from it (a prefix stays a prefix), so refs travel with their cells.
     refs = [content.cell_ref(x, 0) for x in range(content.width)]
-    if content.width <= budget:
+    if budget is None or content.width <= budget:
         return list(row), refs  # fits — nothing discarded
 
     kept = row_prefix(row, budget)
@@ -296,8 +297,8 @@ def _node_row(
     value: Any,
     depth: int,
     branch_prefix: str,
-    content_width: int,
-    width: int,
+    content_width: int | None,
+    width: int | None,
 ) -> Block:
     """Assemble one node row: branch prefix + fitted callback content, padded to
     ``width``. Shared by the root (empty prefix, full width) and every child, so
@@ -312,11 +313,11 @@ def _node_row(
     fitted_cells, fitted_refs = _fit_callback_row(content, content_width)
     row_cells = branch_cells + fitted_cells
     row_refs: list[str | None] = [None] * len(branch_cells) + fitted_refs
-    while len(row_cells) < width:
+    while width is not None and len(row_cells) < width:
         row_cells.append(EMPTY_CELL)
         row_refs.append(None)
     refs = [row_refs] if any(r is not None for r in row_refs) else None
-    return Block([row_cells], width, refs=refs)
+    return Block([row_cells], len(row_cells), refs=refs)
 
 
 def _count_visible_nodes(children: list[Child], remaining_zoom: int) -> int:
@@ -376,7 +377,7 @@ def _subtree_drop_evidence(count: int, width: int) -> Block:
     return evidence_row(0, 0, width, label=f"{count} {noun} hidden")
 
 
-def _tree_root(label: str, data: Any, width: int) -> Block:
+def _tree_root(label: str, data: Any, width: int | None) -> Block:
     """A one-row block, marked if the label is cut."""
     line = Line((Span(label, meant_style(data)),))
-    return ellipsize_line(line, width).to_block(width)
+    return (line if width is None else ellipsize_line(line, width)).to_block(width)

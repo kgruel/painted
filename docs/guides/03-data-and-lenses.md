@@ -159,8 +159,8 @@ a list of numbers stays a list. A lens is how you ask for an arrangement.
 | something you don't know yet | `shape_lens` |
 
 Each is `lens(data, zoom, width) → Block`. Hand it to `paint()`, or call it from your
-renderer. `tree_lens` and `chart_lens` need a real width, so a renderer passes
-`width or 80`: off a terminal `width` is `None`.
+renderer. Off a terminal `width` is `None`: a table and a tree are then as wide as they need
+to be, and a chart is 80 columns.
 
 ### `table_lens`: records
 
