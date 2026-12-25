@@ -28,6 +28,9 @@ breaking changes.
   the warning color, `1.8G`, `48,210` or `83%`; `--json` and `str()` keep the whole value. A
   dataclass field can also hold the plain value, such as `"degraded"` from JSON.
   `Vocabulary.of(State)` makes a vocabulary of one. ([bcd4a1b](https://github.com/kgruel/painted/commit/bcd4a1b))
+- **`painted.core` has `truncate_ellipsis`**, beside `display_width`, so an app can cut text to
+  columns without importing a private module.
+  ([COMMIT4](https://github.com/kgruel/painted/commit/COMMIT4))
 
 ### Changed
 
