@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
+from itertools import accumulate
 from math import isfinite
 from typing import TYPE_CHECKING, Any
 
@@ -69,7 +70,9 @@ class Column:
 
     ``name`` is the field it shows. ``title`` heads it, if that's to be something else.
     ``width`` is ``AUTO``, ``Fill()`` or a number of columns, and ``min_width`` and
-    ``max_width`` limit it. Amounts align right unless ``align`` says otherwise.
+    ``max_width`` limit it. ``min_width=AUTO`` is for text that says nothing in part, such as
+    an id: like an amount it's shown whole, or its column is left out. Amounts align right
+    unless ``align`` says otherwise.
     ``ellipsis_side`` is the end that is cut when there isn't room: ``START`` keeps the end
     of a path.
     """
@@ -78,7 +81,7 @@ class Column:
     title: str | Line | None = None
     width: int | _Auto | Fill = AUTO
     align: Align | None = None
-    min_width: int | None = None
+    min_width: int | _Auto | None = None
     max_width: int | None = None
     ellipsis_side: EllipsisSide = EllipsisSide.END
 
@@ -93,7 +96,7 @@ class Column:
     def clamped(self, width: int) -> int:
         if self.max_width is not None:
             width = min(width, self.max_width)
-        return max(width, self.min_width or 0, 0)
+        return max(width, self.min_width if isinstance(self.min_width, int) else 0)
 
 
 @dataclass(frozen=True)
@@ -301,6 +304,24 @@ class _Grid:
         )
         return cls(tuple(columns), heads, cells, amounts)
 
+    def whole(self, column: int) -> bool:
+        """Whether part of what a column holds says nothing."""
+        return self.amounts[column] or self.columns[column].min_width is AUTO
+
+    @cached_property
+    def least(self) -> list[int]:
+        """Each column's width when there's no room to spare: text gives way, and an amount or
+        what is to be whole doesn't."""
+
+        def of(i: int, column: Column, natural: int) -> int:
+            if isinstance(column.width, int) or self.whole(i):
+                return natural
+            if isinstance(column.min_width, int):
+                return min(natural, column.min_width)
+            return min(natural, max(_LEAST, self.heads[i].width))
+
+        return [of(i, c, w) for i, (c, w) in enumerate(zip(self.columns, self.natural))]
+
     @cached_property
     def natural(self) -> list[int]:
         """Each column's width with all the room there is."""
@@ -323,53 +344,45 @@ class _Grid:
     def laid_out(self, width: int | None) -> tuple[list[int], str]:
         """The widths of the columns there is room for, and how to say that others are gone.
         The last one shown can be cut, if it's text: part of an amount says nothing."""
+        if width is None:
+            return self.natural, ""
         gap = display_width(current_borders().vertical)
-        gaps = gap * (len(self.columns) - 1)
-        widths = self.widths(None if width is None else width - gaps)
-        if width is None or sum(widths) + gaps <= width:
-            return widths, ""
-        ellipsis, last = current_icons().ellipsis, len(widths)
+        ellipsis, last = current_icons().ellipsis, len(self.columns)
+        starts = accumulate((w + gap for w in self.least[:-1]), initial=0)
+        most = sum(start <= width for start in starts)  # more than these can't have a place
         # A column with no count of the others says more than a count of all of them.
         for counted in (True, False):
-            for shown in range(last, 0, -1):
+            for shown in range(most, 0, -1):
                 gone = last - shown
                 marker = f"{ellipsis} +{gone}c" if counted and gone else ellipsis if gone else ""
-                before = sum(widths[: shown - 1]) + gap * (shown - 1)
-                room = width - display_width(marker) - (1 if gone else 0) - before
-                if room >= widths[shown - 1]:
-                    return widths[:shown], marker
-                if not self.amounts[shown - 1] and room >= (1 if last == 1 else _LEAST_CUT):
-                    return [*widths[: shown - 1], room], marker
+                room = width - gap * (shown - 1) - display_width(marker) - (1 if gone else 0)
+                widths = self.widths(room, shown)
+                if (over := sum(widths) - room) <= 0:
+                    return widths, marker
+                cut = widths[-1] - over
+                if not self.whole(shown - 1) and cut >= (1 if last == 1 else _LEAST_CUT):
+                    return [*widths[:-1], cut], marker
         marker = f"{ellipsis} +{last}c"
         return [], marker if display_width(marker) <= width else core_truncate(ellipsis, width)
 
-    def widths(self, available: int | None) -> list[int]:
-        """Each column's width: what is in it, with what's left over for ``Fill``. Too wide,
-        the widest text gives way first."""
-        widths = list(self.natural)
-        if available is None:
-            return widths
-        room = available - sum(widths)
-        if room >= 0:
-            fills = {
-                i: c.width.weight for i, c in enumerate(self.columns) if isinstance(c.width, Fill)
-            }
+    def widths(self, room: int, shown: int) -> list[int]:
+        """How wide the first ``shown`` columns are: what is in them, with what's left over for
+        ``Fill``. Too wide, the widest text gives way first, as far as it can."""
+        widths, least = self.natural[:shown], self.least[:shown]
+        spare = room - sum(widths)
+        if spare >= 0:
+            columns = self.columns[:shown]
+            fills = {i: c.width.weight for i, c in enumerate(columns) if isinstance(c.width, Fill)}
             total = sum(fills.values())
             for i, weight in fills.items():
-                part = room if weight == total else int(room * weight / total)
-                widths[i] = self.columns[i].clamped(widths[i] + part)
-                room, total = room - part, total - weight
+                part = spare if weight == total else int(spare * weight / total)
+                widths[i] = columns[i].clamped(widths[i] + part)
+                spare, total = spare - part, total - weight
             return widths
-        least = [
-            w
-            if isinstance(c.width, int) or self.amounts[i]
-            else min(w, max(_LEAST, self.heads[i].width) if c.min_width is None else c.min_width)
-            for i, (c, w) in enumerate(zip(self.columns, widths))
-        ]
         low, high = 0, max(widths)  # the width that no column of text goes over
         while low < high:
             most = (low + high + 1) // 2
-            if sum(min(w, max(most, m)) for w, m in zip(widths, least)) <= available:
+            if sum(min(w, max(most, m)) for w, m in zip(widths, least)) <= room:
                 low = most
             else:
                 high = most - 1
@@ -400,7 +413,9 @@ class _Grid:
                     buf.put_text(x - gap, y, bar, style)
                 buf.fill(x, y, wide, 1, " ", style)
                 if cell.width > wide:
-                    cell = ellipsize_line(cell, wide, self.columns[i].ellipsis_side)
+                    # A heading is a name, whichever end of the values is kept.
+                    side = EllipsisSide.END if y == 0 else self.columns[i].ellipsis_side
+                    cell = ellipsize_line(cell, wide, side)
                 align = self.columns[i].align or (Align.END if self.amounts[i] else Align.START)
                 free = wide - cell.width
                 left = {Align.START: 0, Align.END: free}.get(align, free // 2)

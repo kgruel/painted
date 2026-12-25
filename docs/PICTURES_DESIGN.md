@@ -83,6 +83,9 @@ name in its annotation.
   still be read; half a number is another number. So a number, and a count such as `[12]`, is
   drawn whole or as `…`, in every picture. In a table that is too narrow, the columns that
   are shown are chosen before any is drawn, and the edge says how many are gone.
+- **What is to be whole is said with the width.** Text can be a number the app has already
+  written, or an id: nothing in it says so, and part of it is as wrong as part of an amount.
+  `min_width=AUTO` is the least that column may be: what's in it.
 - **A flame's widths are its shares, whatever the labels.** A part too small for a column is in
   the `+3` at the end, and so is one that is no amount, such as `nan`. Parts are added up, so
   sizes beside lengths of time are an error.
@@ -113,7 +116,7 @@ name in its annotation.
 | `table(TableState(), columns, rows, n, width=w)` | `Table(rows, columns=…).block(w)` |
 | `table(state, …)` with a cursor | `Table(…).window(state, width, height)`, and `state` is a `ListState`; the height has the two rows of heading in it |
 | `Column(Line.plain("CPU"), width=9)` | `Column("cpu", "CPU", 9)`: the field first |
-| `Overflow.FIT`, `Column(ellipsis=True)` | how it always is |
+| `Overflow.FIT`, `Column(ellipsis=True)` | how it always is; `min_width=AUTO` on a column that isn't to be cut |
 | a table wider than its width on purpose | `Table(…).block()`, and your own viewport over it |
 | `data_explorer(DataExplorerState(x), w, h)` | `Tree(x).window(TreeState(), w, h)`, with `Fidelity(0)` to start closed |
 | `state.toggle_expand()` | `tree.toggled(state)` |

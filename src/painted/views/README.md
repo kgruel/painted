@@ -23,7 +23,9 @@ same in every picture: see `painted.meaning`. `fidelity.depth` is how much to sh
   its fields instead. `-q` is the number of rows.
 - **`Column(name, title=None, width=AUTO, align=None, min_width=None, max_width=None,
   ellipsis_side=EllipsisSide.END)`**: for where a field name isn't enough. `width` is `AUTO`,
-  `Fill()` or a number of columns. Amounts align right.
+  `Fill()` or a number of columns. Amounts align right. Where there isn't room, text is cut and
+  an amount isn't: its column is left out, and the edge says so. `min_width=AUTO` does the same
+  for text that says nothing in part, such as an id.
 - **`Tree(data, name=None, node=None)`**: things inside things. Dicts, records, lists, sets,
   `(label, children)` tuples and objects with `.children`. The default opens two levels, `-v`
   three, `-vv` all; a node left closed says how many are inside. `node=` draws a node yourself:

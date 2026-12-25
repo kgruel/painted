@@ -101,7 +101,8 @@ breaking changes.
   order of the columns, and a cell can be a `Span` or a `Line`. With a cursor it's
   `.window(state, width, height)`, and the state is a `ListState`. `Column` takes the field
   first and then its title: `Column("cpu", "CPU", 9)`. Text is cut with a mark and gives way
-  before a column is lost, so `Overflow.FIT` and `ellipsis=` are how it always is. The height
+  before a column is lost, so `Overflow.FIT` and `ellipsis=` are how it always is; a column of
+  ids or of numbers you wrote as text says `min_width=AUTO` to be whole or left out. The height
   of a window has its two rows of heading in it, so `n` rows is `n + 2`. Nothing draws a table
   wider than it's told: for that, take `.block()` and move a `vslice` or a `Buffer` over it.
   ([428f79e](https://github.com/kgruel/painted/commit/428f79e))

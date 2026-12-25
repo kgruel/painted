@@ -4605,11 +4605,9 @@ caught_by = ["tests/property/test_tables.py::test_the_widest_text_gives_way_firs
 [[fault.edits]]
 file = "views/pictures/table.py"
 old = '''
-if isinstance(c.width, int) or self.amounts[i]
-            else min'''
+if isinstance(column.width, int) or self.whole(i):'''
 new = '''
-if isinstance(c.width, int)
-            else min'''
+if isinstance(column.width, int):'''
 
 [[fault]]
 id = "PI2"
@@ -4619,7 +4617,7 @@ caught_by = ["tests/property/test_tables.py::test_fill_columns_share_what_is_lef
 [[fault.edits]]
 file = "views/pictures/table.py"
 old = '''
-room, total = room - part, total - weight'''
+spare, total = spare - part, total - weight'''
 new = '''
 total -= 0'''
 
@@ -4742,9 +4740,9 @@ caught_by = ["tests/property/test_tables.py::test_an_amount_is_whole_or_its_colu
 [[fault.edits]]
 file = "views/pictures/table.py"
 old = '''
-if not self.amounts[shown - 1] and room'''
+if not self.whole(shown - 1) and cut'''
 new = '''
-if room'''
+if cut'''
 
 [[fault]]
 id = "PI13"
@@ -4869,3 +4867,39 @@ old = '''
 new = '''
     if len(said_so) == 1 and fields.get(said_so[0]):
 '''
+
+[[fault]]
+id = "PI23"
+promise = "what is to be whole is whole or left out"
+what = "min_width=AUTO is only for amounts"
+caught_by = ["tests/property/test_tables.py::test_text_that_says_nothing_in_part_is_whole_or_its_column_is_gone"]
+[[fault.edits]]
+file = "views/pictures/table.py"
+old = '''
+return self.amounts[column] or self.columns[column].min_width is AUTO'''
+new = '''
+return self.amounts[column]'''
+
+[[fault]]
+id = "PI24"
+promise = "a heading is a name"
+what = "the start of a heading is cut because the start of its values is"
+caught_by = ["tests/property/test_tables.py::test_a_heading_is_cut_at_its_end_whichever_end_of_the_values_is_kept"]
+[[fault.edits]]
+file = "views/pictures/table.py"
+old = '''
+side = EllipsisSide.END if y == 0 else self.columns[i].ellipsis_side'''
+new = '''
+side = self.columns[i].ellipsis_side'''
+
+[[fault]]
+id = "PI25"
+promise = "the widest text gives way first"
+what = "the room of the columns that are gone is left empty"
+caught_by = ["tests/property/test_tables.py::test_text_has_the_room_of_the_columns_that_are_gone"]
+[[fault.edits]]
+file = "views/pictures/table.py"
+old = '''
+widths = self.widths(room, shown)'''
+new = '''
+widths = self.least[:shown]'''

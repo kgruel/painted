@@ -174,6 +174,7 @@ Rome│   0
 A `Column` says what the name of a field can't: a title, a `width`, how it's aligned, which end
 is cut. A list of values needs a column for each. Where there isn't room, text gives way first
 and amounts never do. If it still doesn't fit, the last columns go and the edge says how many. `-v` then shows every row as its fields.
+`Column("id", min_width=AUTO)` keeps text whole too, where part of it says nothing.
 
 ### Tree
 
