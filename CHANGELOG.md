@@ -103,6 +103,11 @@ breaking changes.
 
 ### Fixed
 
+- **`tree_lens`, `chart_lens` and `flame_lens` take `width=None`**, which is what a renderer
+  gets in a pipe. They raised a `TypeError`. A tree is as wide as it needs to be, a chart 80
+  columns. ([0484393](https://github.com/kgruel/painted/commit/0484393))
+- **A prompt refused because of `--no-input` says so**, not that stdin isn't a terminal.
+  ([0484393](https://github.com/kgruel/painted/commit/0484393))
 - **`-h` expands `%(default)s` and `%%` in the help strings of `add_args`**, as argparse
   does, instead of printing them raw.
   ([4161e2d](https://github.com/kgruel/painted/commit/4161e2d))
