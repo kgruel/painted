@@ -108,3 +108,23 @@ def test_a_limited_row_still_fits_the_terminal():
         for width in (1, 5, 12, 20, 40):
             block = transcribe(fetch(), 1, width, fidelity=budget)
             assert (block.width, block.height) == (width, 1), row_text(block, 0)
+
+
+class Records(list):
+    """An app's own list."""
+
+
+@pytest.mark.parametrize(
+    ("data", "row"),
+    [
+        ([{"n": 1}, {"n": 2}], "list[2]"),
+        (Records([{"n": 1}, {"n": 2}]), "list[2]"),
+        ({"n": 1, "tags": ["a", "b"]}, "n: 1, tags: ['a', 'b']"),
+        ({"error": "one\ntwo"}, "error: one two"),
+        ("one\ntwo", "one two"),
+        (Point("here"), "label: here"),
+        (None, "None"),
+    ],
+)
+def test_q_is_one_row(data, row, capsys):
+    assert _output(["-q"], lambda: data, capsys) == f"{row}\n"

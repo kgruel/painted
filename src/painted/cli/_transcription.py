@@ -38,11 +38,11 @@ def transcription_renderer(state: object, fidelity: Fidelity, width: int | None)
     offer (a pipe) transcribes natural. The import is lazy so ``import painted.cli``
     never pays for the views layer on this account."""
     from ..core.zoom import Zoom
-    from ..views.lens.shape import EVERY_LEVEL, transcribe
+    from ..views.lens.shape import EVERY_LEVEL, one_row, transcribe
 
     if fidelity.depth <= Zoom.MINIMAL:
-        zoom = 0 if type(state) in (list, tuple, set, frozenset) else 1
-    elif fidelity.depth < Zoom.FULL:
+        return one_row(state, width, fidelity)
+    if fidelity.depth < Zoom.FULL:
         zoom = fidelity.depth + 1
     else:
         zoom = max(fidelity.depth, EVERY_LEVEL)

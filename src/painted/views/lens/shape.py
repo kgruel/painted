@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Collection, Sequence
 from datetime import timedelta
 from enum import Enum
-from typing import Any
+from typing import Any, TypeGuard
 
 from ...core._text_width import (
     display_width,
@@ -19,12 +19,13 @@ from ._records import (
     child_items,
     format_value,
     meant_fields,
+    record_fields,
     said,
     text_of,
     whole_items,
 )
 
-from ...core.block import Block
+from ...core.block import Block, Wrap
 from ...core.cell import Style
 from ...core.compose import fit_to_width, join_horizontal, join_vertical
 from ...core.fidelity import Fidelity
@@ -41,16 +42,20 @@ from ..components._line_ellipsis import ellipsize_line
 _SAMPLE_ITEMS = 20
 _SAMPLE_CHARS = 200
 
+# The most values one row writes out, and the most cells a list is drawn with before its long
+# rows are folded. Every row of a block is as wide as the widest.
+_ROW_VALUES = 10_000
+_LIST_CELLS = 20_000_000
+_FOLDED = 200
+
 # Absolute recursion floor for the built-in path. Zoom-decrement already bounds
 # recursion for well-behaved data, but a high zoom on a deep (or cyclic) structure
-# defeats it — this is the hard stop. At the floor we emit a muted `…` instead of
-# descending.
+# defeats it — this is the hard stop. What is below it is written on one row.
 _MAX_DEPTH = 6
 EVERY_LEVEL = _MAX_DEPTH + 1  # the zoom that opens all of them
 
 # Container markers, rendered in the palette's muted role.
 _CYCLE_MARKER = "↻ <cycle>"
-_DEPTH_MARKER = "…"
 
 
 def _muted_marker(text: str, width: int | None) -> Block:
@@ -132,7 +137,16 @@ def _asked(zoom: int, fidelity: Fidelity | None) -> Fidelity | None:
     return Fidelity(depth=zoom) if fidelity is None and zoom >= Zoom.FULL else fidelity
 
 
-def _asked_for_all(fidelity: Fidelity | None) -> bool:
+def one_row(content: Any, width: int | None, fidelity: Fidelity | None) -> Block:
+    """All that ``-q`` leaves: how many there are in a collection, anything else on its row."""
+    if isinstance(content, (list, tuple, set, frozenset)) and record_fields(content) is None:
+        return transcribe(content, 0, width, fidelity=fidelity)
+    if isinstance(content, str) and not isinstance(content, Enum):
+        content = " ".join(content.splitlines())
+    return transcribe(content, 1, width, fidelity=fidelity)
+
+
+def _asked_for_all(fidelity: Fidelity | None) -> TypeGuard[Fidelity]:
     return fidelity is not None and fidelity.depth >= Zoom.FULL
 
 
@@ -183,7 +197,8 @@ def _shape_lens(
     if id(content) in seen:
         return _muted_marker(_CYCLE_MARKER, width)
     if depth >= _MAX_DEPTH:
-        return _muted_marker(_DEPTH_MARKER, width)
+        line = Line(tuple(_inline(content, fidelity)))
+        return (line if width is None else ellipsize_line(line, width)).to_block(width)
     seen = seen | {id(content)}
     depth += 1
 
@@ -271,9 +286,11 @@ def _render_scalar(
         type_name = type(value).__name__
         return Block.text(type_name, style, width=width)
 
-    if _asked_for_all(fidelity) and exactly(value) is not None:
+    if _asked_for_all(fidelity) and not (isinstance(value, str) and fidelity.has_char_limit):
+        if isinstance(value, str):
+            return Block.text(value, style, width=width, wrap=Wrap.WORD)
         line = Line(tuple(_inline(value, fidelity)))
-        return (line if width is None else ellipsize_line(line, width)).to_block(width)
+        return line.to_block(None) if width is None else line.wrap(width, wrap=Wrap.WORD)
 
     if zoom == 1:
         # Truncated value
@@ -471,8 +488,32 @@ def _render_list(
     # widths; this clamps every row (and, via recursion, nested lists) to the
     # contract. Natural sizing has no width to fit to — rows already size to
     # content, so join and return them as-is.
-    joined = join_vertical(*rows)
-    return joined if width is None else fit_to_width(joined, width)
+    if width is None:
+        return join_vertical(*_folded(rows))
+    return fit_to_width(join_vertical(*rows), width)
+
+
+def _folded(rows: list[Block]) -> list[Block]:
+    """The rows, the longest of them on several, if as they are they'd fill the memory: one
+    value of 20,000 characters would make each of 100,000 rows that wide."""
+    height = sum(row.height for row in rows)
+    if height * max(row.width for row in rows) <= _LIST_CELLS:
+        return rows
+    most = max(_FOLDED, _LIST_CELLS // height)
+    folded: list[Block] = []
+    for block in rows:
+        if block.width <= most:
+            folded.append(block)
+            continue
+        for y in range(block.height):
+            cells = block.row(y)
+            while cells:
+                end = most
+                while 0 < end < len(cells) and not cells[end].char:  # half of a wide one
+                    end -= 1
+                folded.append(Block([cells[:end]], len(cells[:end])))
+                cells = cells[end:]
+    return folded
 
 
 def _render_set(
@@ -582,6 +623,28 @@ def _fits(value: Any, fidelity: Fidelity, level: int = 0, seen: dict | None = No
     return all([_fits(child.meant, fidelity, level + 1, seen) for child in child_items(value)])
 
 
+def _values_in(value: Any, known: dict[int, int]) -> int:
+    """How many values it takes to write all of ``value``. A list in two places is written
+    twice, so a small one can take more than there is room for."""
+    if not any(type(value) is kind for kind in (dict, list, tuple, set, frozenset)):
+        return 1  # an app's own is written by itself
+    if id(value) not in known:
+        known[id(value)] = 1  # for one that is inside itself
+        try:
+            inside = [_values_in(child.value, known) for child in child_items(value)]
+            known[id(value)] = 1 + sum(inside)
+        except RecursionError:
+            pass
+    return known[id(value)]
+
+
+def _whole_amount(value: Any) -> str | None:
+    try:
+        return exactly(value)
+    except Exception:  # an int too long to write in decimal
+        return None
+
+
 # How Python writes each container around what's in it.
 _AROUND = ((list, "[", "]"), (tuple, "(", ")"), (set, "{", "}"))
 
@@ -591,7 +654,7 @@ def _inline(value: Any, fidelity: Fidelity | None) -> list[Span]:
     to cut, so one that goes over a budget becomes its count, and one that doesn't is written
     as Python writes it, except that words in it are the words and not ``State.ok``."""
     if isinstance(value, str) and not isinstance(value, Enum):
-        return [Span(_cut(value, fidelity))]
+        return [Span(_cut(" ".join(value.splitlines()) if "\n" in value else value, fidelity))]
     limited = fidelity is not None and (fidelity.has_char_limit or fidelity.has_line_limit)
     if fidelity is not None and limited and not _fits(value, fidelity):
         return [Span(f"{type(value).__name__}[{child_count(value)}]")]
@@ -601,6 +664,8 @@ def _inline(value: Any, fidelity: Fidelity | None) -> list[Span]:
             words = sorted(value) if kind is set else value
             end = f",{end}" if kind is tuple and len(value) == 1 else end
             return [Span(start), *_joined([said(word) for word in words]), Span(end)]
-    if _asked_for_all(fidelity) and (exact := exactly(value)) is not None:
+    if _values_in(value, {}) > _ROW_VALUES:
+        return [Span(f"{type(value).__name__}[{child_count(value)}]")]
+    if _asked_for_all(fidelity) and (exact := _whole_amount(value)) is not None:
         return [said(value), Span(f" ({exact})", current_palette().muted)]
     return [said(value)]

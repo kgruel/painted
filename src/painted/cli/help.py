@@ -27,6 +27,7 @@ import argparse
 import re
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import islice
 from typing import TYPE_CHECKING, Any
 
 from ..core.zoom import Zoom
@@ -103,14 +104,53 @@ def _notes(action: argparse.Action, said: str) -> list[str]:
     notes = []
     if action.option_strings and action.required and "required" not in said.lower():
         notes.append("required")
-    choices = [str(choice) for choice in action.choices or ()]
-    if not all(choice in said for choice in choices):
-        *most, last = choices
-        notes.append(f"{', '.join(most)} or {last}" if most else f"only {last}")
-    unsaid = "default" not in (action.help or "").lower()  # `%(default)s` says it too
-    if unsaid and action.default not in (None, argparse.SUPPRESS, "", [], ()):
-        notes.append(f"default: {action.default}")
+    written = action.help or ""
+    if action.choices is not None and "%(choices)" not in written:
+        if choices := _choices(action, said):
+            notes.append(choices)
+    default = action.default
+    # By identity and type: an app's own value may refuse to be compared.
+    if (
+        default is None
+        or default is False
+        or default is argparse.SUPPRESS
+        or "%(default)" in written
+    ):
+        return notes
+    if isinstance(default, (str, list, tuple, dict, set)) and not default:
+        return notes
+    if not ("default" in said.lower() and _is_said(_text(default), said)):
+        notes.append(f"default: {_text(default)}")
     return notes
+
+
+_FEW = 12  # choices worth listing
+
+
+def _choices(action: argparse.Action, said: str) -> str:
+    """``a, b or c``, or nothing if the argument is headed by them or its help has them."""
+    choices = action.choices
+    if isinstance(action, argparse._SubParsersAction) or choices is None:
+        return ""
+    if isinstance(choices, range) and choices.step == 1 and len(choices) > 2:
+        return f"{choices[0]} to {choices[-1]}"
+    some = [_text(choice) for choice in islice(choices, _FEW + 1)]
+    if len(some) > _FEW:
+        return f"{', '.join(some[:_FEW])}, ..."
+    if not some or all(_is_said(choice, said) for choice in some):
+        return ""
+    return f"{', '.join(some[:-1])} or {some[-1]}" if some[1:] else f"only {some[0]}"
+
+
+def _text(value: object) -> str:
+    try:
+        return str(value)
+    except Exception:
+        return "<unrepresentable>"
+
+
+def _is_said(word: str, said: str) -> bool:
+    return re.search(rf"(?<!\w){re.escape(word)}(?!\w)", said) is not None
 
 
 def command_nodes(

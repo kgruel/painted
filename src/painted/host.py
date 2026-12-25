@@ -911,14 +911,20 @@ class HostViewport:
         either side of the transition, else ``ScrollChange``) — even for a clamped
         move (its ``current`` equals ``observed`` only when it installed no change
         relative to the displayed frame; mid-batch it may still differ)."""
-        if self._keys_open or key == "?":  # any key closes them, and does only that
-            self._keys_open = not self._keys_open
+        if key == "?":
+            self._keys_open = True
             return True
         moved = _scroll_for_key(self.adapter, key)
         if moved is None:
             return False
         self._apply_scroll(moved)
         return True
+
+    def close_keys(self) -> bool:
+        """Close the list of keys, if it's open. Whatever closes it does only that, so a
+        surface asks this first about a key, a click or the wheel."""
+        was_open, self._keys_open = self._keys_open, False
+        return was_open
 
     def route_wheel(self, button: MouseButton) -> bool:
         """Route a wheel button to a vertical viewport delta (a horizontal wheel
@@ -995,7 +1001,7 @@ class HostViewport:
         from .core.block import Block
         from .core.borders import ASCII, current_borders
         from .core.cell import Style
-        from .core.compose import border, join_horizontal, pad
+        from .core.compose import border, join_horizontal, pad, vslice
         from .icon_set import ASCII_ICONS, current_icons
         from .palette import current_palette
 
@@ -1006,16 +1012,23 @@ class HostViewport:
             inside = pad(join_horizontal(names, does, gap=3), left=1, right=1)
             lines = ASCII if current_icons() is ASCII_ICONS else current_borders()
             card = border(inside, lines, muted)
+            if card.height > self._height:
+                card = vslice(inside, 0, self._height)
             x, y = (self._width - card.width) // 2, (self._height - card.height) // 2
             return [(card, max(0, x), max(0, y))]
         content = self.adapter.content
         if content is None or content.height == self._height or not frame.height:
             return []
         last = self._height - 1
-        free = self._width - len("".join(c.char or " " for c in frame.row(last)).rstrip()) - 2
-        for hint in self._hints:
-            if len(hint) <= free:
-                return [(Block.text(hint, muted), self._width - len(hint), last)]
+        blank = 0
+        for cell in reversed(frame.row(last)):
+            if cell.char != " ":
+                break
+            blank += 1
+        for text in self._hints:
+            hint = Block.text(text, muted)
+            if hint.width + 2 <= blank:
+                return [(hint, self._width - hint.width, last)]
         return []
 
     # --- Event minting ---------------------------------------------------------

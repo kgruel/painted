@@ -687,6 +687,9 @@ class HostSurface(Surface):
     # --- Input routing (through the shared controller) -------------------------
 
     def on_key(self, key: str) -> None:
+        if self._vp is not None and self._vp.close_keys():
+            self.mark_dirty()
+            return
         if key in self._quit_keys:
             if self._vp is not None:  # omitted arm only — offered arm fires nothing
                 self._vp.route_quit()
@@ -699,6 +702,9 @@ class HostSurface(Surface):
 
     def on_mouse(self, event: MouseEvent) -> None:
         if self._accepts_height or self._vp is None:
+            return
+        if (event.is_scroll or event.is_click) and self._vp.close_keys():
+            self.mark_dirty()
             return
         if event.is_scroll:
             # The controller maps the wheel button to a vertical delta (a

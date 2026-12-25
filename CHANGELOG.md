@@ -97,7 +97,7 @@ breaking changes.
 - **`run_app` answers an unknown command with what to type instead:** `Did you mean ops ls?`,
   or the commands there are, and no longer the whole help page.
   ([82c8e06](https://github.com/kgruel/painted/commit/82c8e06))
-- **`-i` shows its keys.** `q quit  ? keys` is at the end of the last row where there's room,
+- **The full screen of `-i` shows its keys.** `q quit  ? keys` is at the end of the last row where there's room,
   and `?` lists them. Escape quits a full-screen stream too.
   ([82c8e06](https://github.com/kgruel/painted/commit/82c8e06))
 

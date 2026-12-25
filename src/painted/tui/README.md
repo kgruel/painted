@@ -131,7 +131,8 @@ Actions: `Stay` | `Pop(result)` | `Push(layer)` | `Quit`. Base layer never pops.
 ## An app with layers
 
 The app owns the stack as a field of its frozen state, and hands `handle_key` and
-`render_layers` two functions that read and write it:
+`render_layers` two functions that read and write it. (This goes on from the two examples
+above, with their imports.)
 
 ```python
 from dataclasses import dataclass, replace

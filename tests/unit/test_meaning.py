@@ -555,6 +555,7 @@ def test_only_a_mark_left_of_a_word_has_its_style() -> None:
         (Bytes(-1537), "-1.5K", "-1,537 bytes"),
         (Bytes(1536), "1.5K", None),
         (Bytes(5 * 1024**7), "5,120E", None),
+        (Bytes(10_491_585_691_922_307_072), "9.1E", "10,491,585,691,922,307,072 bytes"),
         (timedelta(microseconds=340_217), "340ms", "0:00:00.340217"),
         (timedelta(seconds=65.4), "1m 5s", "0:01:05.400000"),
         (timedelta(seconds=1.2), "1.2s", None),

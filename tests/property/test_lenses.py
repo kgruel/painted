@@ -459,6 +459,35 @@ def test_full_leaves_nothing_out() -> None:
     assert len(lines(transcribe(many, 3, None, fidelity=Fidelity(3, lines=5)))) == 6
 
 
+def test_deep_data_is_all_there_on_the_last_row() -> None:
+    deep: object = {"leaf": "found"}
+    for _ in range(12):
+        deep = {"a": deep, "b": 2}
+    for zoom in (2, 3, 9):
+        assert "found" in text(transcribe(deep, zoom, None))
+
+
+def test_a_list_in_itself_many_times_is_counted_and_not_written() -> None:
+    node: list = []
+    for _ in range(40):
+        node = [node, node]
+    assert lines(transcribe([{"value": node}], 2, None)) == ["- value: list[2]"]
+    assert len(text(transcribe([{"value": node}], 9, None))) < 100_000
+
+
+def test_one_long_value_does_not_widen_a_hundred_thousand_rows() -> None:
+    long = "x" * 3_000 + "界" * 2_000
+    rows = transcribe([{"n": 1}] * 9_999 + [{"n": long}], 2, None, fidelity=Fidelity(2))
+    assert rows.width == 2_000 and rows.height == 10_003
+    last = "".join(line.rstrip() for line in lines(rows)[9_999:])
+    assert last == f"- n: {long}"
+
+
+def test_full_wraps_what_it_has_no_room_for() -> None:
+    said = lines(transcribe({"id": "one two three four", "n": 1}, 3, 12))
+    assert [line.rstrip() for line in said] == ["id: one two", "    three", "    four", "n:  1"]
+
+
 def test_only_shape_lens_guesses() -> None:
     numbers, tree = [1, 5, 9], {"a": {"b": "c"}}
     assert lines(shape_lens(numbers, 3, 30)) == lines(chart_lens(numbers, 3, 30))
@@ -470,7 +499,7 @@ def test_only_shape_lens_guesses() -> None:
         assert lines(shape_lens(plain, 2, 30)) == lines(transcribe(plain, 2, 30))
 
 
-def test_a_deep_or_cyclic_value_ends_in_a_mark() -> None:
+def test_a_cycle_ends_in_a_mark_and_depth_in_one_row() -> None:
     loop: list = []
     loop.append(loop)
     deep: Sequence = ["leaf"]
@@ -478,7 +507,7 @@ def test_a_deep_or_cyclic_value_ends_in_a_mark() -> None:
         deep = [deep]
     for lens in (transcribe, shape_lens):
         assert lines(lens(loop, 99, 40)) == ["- ↻ <cycle>"]
-        assert lines(lens(deep, 99, 40)) == ["- - - - - - …"]
+        assert lines(lens(deep, 99, 40)) == ["- - - - - - [[[[[[['leaf']]]]]]]"]
 
 
 @pytest.mark.parametrize("lens", [transcribe, shape_lens, tree_lens, chart_lens, flame_lens])

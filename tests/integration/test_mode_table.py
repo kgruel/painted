@@ -96,7 +96,7 @@ def _observed(asked, fmt, flags, stdout, keys, stream, default) -> tuple:
     if fmt == "--json":
         data = json.loads(ran.out)
         return (data["from"], "json", asked != "-i" and data["mode"])
-    source, mode = text(ran.out).split()[-2:]
+    source, mode = text(ran.out).replace("q quit  ? keys", "").split()[-2:]
     return (source, ran.delivery, asked != "-i" and mode, bool(colours(ran.out)))
 
 

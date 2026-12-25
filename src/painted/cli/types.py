@@ -579,7 +579,7 @@ def build_parser(
         prompts=prompts,
         modes=modes,
     )
-    if add_args is not None and (own := own_actions(parser)):
+    if add_args is not None and parser.usage is None and (own := own_actions(parser)):
         # What argparse prints with a mistake: the arguments it can be in, not every flag
         # that painted adds.
         parser.usage = usage(parser, own).replace("%", "%%")
@@ -593,12 +593,15 @@ class _ByName(argparse.HelpFormatter):
         super().__init__(prog, width=10_000)  # one row, for whoever prints it to wrap
 
     def _metavar_formatter(self, action: argparse.Action, default_metavar: str) -> Any:
-        if action.choices is not None and action.metavar is None:
+        named = default_metavar != argparse.SUPPRESS  # subcommands may have no name
+        if action.choices is not None and action.metavar is None and named:
             return lambda count: (default_metavar,) * count
         return super()._metavar_formatter(action, default_metavar)
 
     def term(self, action: argparse.Action) -> str:
         if not action.option_strings:
+            if isinstance(action.metavar, tuple):
+                return " ".join(action.metavar)
             return str(self._metavar_formatter(action, action.dest)(1)[0])
         flags = ", ".join(action.option_strings)
         if action.nargs == 0:
@@ -625,7 +628,7 @@ def usage(parser: argparse.ArgumentParser, actions: list[argparse.Action]) -> st
     set_color: Any = getattr(formatter, "_set_color", None)  # Python 3.14
     if set_color is not None:
         set_color(False)
-    formatter.add_usage(None, actions, parser._mutually_exclusive_groups, prefix="")
+    formatter.add_usage(parser.usage, actions, parser._mutually_exclusive_groups, prefix="")
     return formatter.format_help().strip()
 
 
@@ -767,11 +770,12 @@ def add_cli_args(
     if has_live or has_interactive:
         mode_group = parser.add_argument_group("Mode").add_mutually_exclusive_group()
         if has_interactive:
+            streams = modes is not None and has_live
             mode_group.add_argument(
                 "-i",
                 "--interactive",
                 action="store_true",
-                help="Full screen, to scroll through",
+                help="The same as --live" if streams else "Full screen, to scroll through",
             )
         # --static is the "force no animation" escape hatch
         mode_group.add_argument(

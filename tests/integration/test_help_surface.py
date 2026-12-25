@@ -199,3 +199,50 @@ def test_help_is_cut_at_no_width(columns, monkeypatch, capsys):
     _, out = _help(["-h"], capsys, add_args=lambda p: p.add_argument("--size", help=words))
     assert " ".join(words.split()) in " ".join(out.split())
     assert max(map(len, out.splitlines())) <= columns
+
+
+class Uncomparable:
+    def __eq__(self, other):
+        raise TypeError("ask me something else")
+
+    def __str__(self):
+        return "whatever it was"
+
+
+def _odd_args(parser):
+    parser.add_argument("route", nargs=2, metavar=("FROM", "TO"))
+    parser.add_argument("--n", type=int, choices=range(10**9), metavar="N")
+    parser.add_argument("--code", choices=[str(n) for n in range(99)])
+    parser.add_argument("--mode", default=Uncomparable())
+    parser.add_argument("--timeout", default=5, help="Override the default timeout")
+    parser.add_argument("--only", choices=["a", "e", "h"], help="Choose what to enable")
+
+
+def test_help_can_say_any_argument_argparse_takes(capsys):
+    _, out = _help(["-h", "--json"], capsys, add_args=_odd_args)
+    assert {row["term"]: row["summary"] for row in json.loads(out)["body"][1]["items"]} == {
+        "FROM TO": "",
+        "--n N": "(0 to 999999999)",
+        "--code CODE": "(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, ...)",
+        "--mode MODE": "(default: whatever it was)",
+        "--timeout TIMEOUT": "Override the default timeout (default: 5)",
+        "--only ONLY": "Choose what to enable (a, e or h)",
+    }
+
+
+def test_subcommands_and_an_apps_own_usage_are_as_argparse_has_them(capsys):
+    def nested(parser):
+        sub = parser.add_subparsers(required=True)
+        sub.add_parser("start")
+        sub.add_parser("stop")
+
+    def own(parser):
+        parser.usage = "%(prog)s [custom]"
+        parser.add_argument("--n")
+
+    for add_args, usage in ((nested, "tool {start,stop} ..."), (own, "tool [custom]")):
+        _, out = _help(["-h"], capsys, add_args=add_args)
+        assert f"Usage: {usage}\n" in out.replace("\n\n", "\n") + "\n" and "SUPPRESS" not in out
+        with pytest.raises(SystemExit):
+            _help(["--nope"], capsys, add_args=add_args)
+        assert capsys.readouterr().err.startswith(f"usage: {usage}\n")

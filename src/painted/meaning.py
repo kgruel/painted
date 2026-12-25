@@ -179,14 +179,15 @@ def exactly(value: object) -> str | None:
     if isinstance(value, Bytes):
         size, number = abs(int(value)), said.strip("-")[:-1].replace(",", "")
         unit = 1 << 10 * _SIZES.index(said[-1])
-        whole = (float(number) if "." in number else int(number)) * unit == size
+        tenths = int(number.replace(".", "")) * (1 if "." in number else 10)
+        whole = tenths * unit == size * 10
         return None if whole else f"{int(value):,} bytes"
     if isinstance(value, timedelta):
         us = abs(value) // _MICROSECOND
         parts = findall(r"([\d.]+)([a-z]+)", said)
         whole = us < 1_000 or us == sum(round(float(n) * _LENGTHS[unit]) for n, unit in parts)
         return None if whole else timedelta.__str__(value)
-    if isinstance(value, Percent) and isfinite(value):
+    if isinstance(value, Percent) and isfinite(100 * float(value)):
         share = float(value)
         text = f"{100 * share:.15g}"  # 0.07 is 7%, and a hundred times the float is not
         text = text if float(text) / 100 == share else repr(100 * share)

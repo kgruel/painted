@@ -3197,7 +3197,7 @@ new = '''
 id = "V23"
 promise = "hostile values"
 what = "a list that holds itself is followed to the depth limit"
-caught_by = ["tests/property/test_lenses.py::test_a_deep_or_cyclic_value_ends_in_a_mark"]
+caught_by = ["tests/property/test_lenses.py::test_a_cycle_ends_in_a_mark_and_depth_in_one_row"]
 [[fault.edits]]
 file = "views/lens/shape.py"
 old = '''
@@ -4715,7 +4715,7 @@ caught_by = ["tests/integration/test_help_surface.py::test_help_says_what_the_pa
 [[fault.edits]]
 file = "cli/help.py"
 old = '''
-        notes.append(f"default: {action.default}")'''
+        notes.append(f"default: {_text(default)}")'''
 new = '''
         pass'''
 
@@ -4739,10 +4739,11 @@ caught_by = ["tests/property/test_host_events.py::test_the_keys_are_shown_until_
 [[fault.edits]]
 file = "host.py"
 old = '''
-            self._keys_open = not self._keys_open
-            return True'''
+        was_open, self._keys_open = self._keys_open, False
+        return was_open'''
 new = '''
-            self._keys_open = not self._keys_open'''
+        self._keys_open = False
+        return False'''
 
 [[fault]]
 id = "KEY2"

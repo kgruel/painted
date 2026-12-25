@@ -187,8 +187,13 @@ def test_the_keys_are_shown_until_the_next_one() -> None:
     shown = screen(app, harness)
     assert [line for line in shown if "a page" in line] and "? keys" not in shown[-1]
     assert [line for line in shown if "q, escape" in line and "quit" in line]
-    app.on_key("j")  # closes them, and scrolls nothing
-    assert screen(app, harness) == before
+    app.on_key("?")
+    wheel = MouseEvent(MouseAction.SCROLL, MouseButton.SCROLL_DOWN, 30, 5)
+    for close in ("j", "q", "escape", "?", click(30, 5), wheel):  # and does nothing else
+        app.on_key("?")
+        app.on_key(close) if isinstance(close, str) else app.on_mouse(close)
+        assert screen(app, harness) == before
+    assert not app.hits and not told
     app.on_key("j")
     assert screen(app, harness) != before
     assert len(told) == 1

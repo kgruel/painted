@@ -391,6 +391,9 @@ class StreamSurface(Surface, Generic[T]):
         self.meter.stop()
 
     def on_key(self, key: str) -> None:
+        if key != "\x03" and self._vp.close_keys():
+            self.mark_dirty()
+            return
         if key in (*_QUIT_KEYS, "\x03"):
             self._vp.route_quit()  # inward HostQuitEvent (§7) before the loop exits
             self.quit()
@@ -405,6 +408,9 @@ class StreamSurface(Surface, Generic[T]):
             self.mark_dirty()
 
     def on_mouse(self, event: MouseEvent) -> None:
+        if (event.is_scroll or event.is_click) and self._vp.close_keys():
+            self.mark_dirty()
+            return
         if event.is_scroll:
             if self._vp.route_wheel(event.button):
                 self.mark_dirty()
