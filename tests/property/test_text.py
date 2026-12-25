@@ -12,7 +12,7 @@ import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from painted import Block, IconSet, Line, Span, Style, Wrap, border, use_icons
+from painted import Block, Column, IconSet, Line, Span, Style, Table, Wrap, border, draw, use_icons
 from painted.core import Buffer, display_width
 from painted.core import truncate as truncate_block
 from painted.core._text_width import (
@@ -22,14 +22,11 @@ from painted.core._text_width import (
     truncate,
     truncate_ellipsis,
 )
-from painted.views.components._line_ellipsis import EllipsisSide as Side, ellipsize_line
+from painted.views.components._line_ellipsis import Amount, ellipsize_line
+from painted.views.components._line_ellipsis import EllipsisSide as Side
 from painted.views import (
-    Column,
     EllipsisSide,
-    TableState,
     TextInputState,
-    shape_lens,
-    table,
     text_input,
 )
 
@@ -149,6 +146,22 @@ def test_either_end_of_a_line_can_be_kept(line: Line, width: int, marker: str) -
     kept = start_that_fits(whole[::-1], room)[::-1] if room > 0 else []
     mark = f"{marker[:width]:>{width - width_of(kept)}}"
     assert end == [(ch, *whole[-len(kept) - 1][1:]) for ch in mark] + kept
+
+
+@pytest.mark.parametrize("side", Side)
+def test_an_amount_in_a_line_is_whole_or_left_out(side: Side) -> None:
+    """And the line ends there, since a blank in its style would look like it."""
+    size = Amount("12345", Style(reverse=True))
+    line = Line((Span("size "), size) if side is Side.END else (size, Span(" size")))
+    for width in range(1, 12):
+        cut = ellipsize_line(line, width, side)
+        said = "".join(span.text for span in cut.spans)
+        if width >= 10:
+            assert cut == line
+        elif width >= 6:
+            assert said == ("size …" if side is Side.END else "… size")
+        else:
+            assert len(said) == width and not set(said) & set("12345")
 
 
 @given(line=lines(), width=widths)
@@ -313,8 +326,8 @@ def _put_text(text: str, width: int) -> Block:
 
 
 def _table_cut_at_start(text: str, width: int) -> Block:
-    column = Column(Line.plain("h"), width=width, ellipsis=True, ellipsis_side=EllipsisSide.START)
-    return table(TableState(), [column], [[Line.plain(text)]], 1)
+    column = Column("h", width=width, ellipsis_side=EllipsisSide.START)
+    return Table([[text]], [column]).block()
 
 
 _TEXT_RENDERERS = {
@@ -329,7 +342,7 @@ _TEXT_RENDERERS = {
     "line-wrap": lambda text, width: Line((Span("ab"), Span(text))).wrap(width),
     "put-text": _put_text,
     "border-title": lambda text, width: border(Block.empty(width, 1), title=text),
-    "lens-ellipsis": lambda text, width: shape_lens(text, 1, width),
+    "draw": lambda text, width: draw(text, width),
     "table-start-ellipsis": _table_cut_at_start,
     "text-input": lambda text, width: text_input(TextInputState(text=text), width),
     "placeholder": lambda text, width: text_input(

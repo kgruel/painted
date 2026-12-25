@@ -158,7 +158,7 @@ function Dot({ color = 'success', glyph = '●', children }) {
   return <span style={{ whiteSpace: 'nowrap' }}><S fg={color}>{glyph}</S> {children}</span>;
 }
 
-/* ── Data views — chart_lens (bars) · tree_lens · list_view ───────────────── */
+/* ── Data views — Chart (bars) · Tree · list_view ───────────────── */
 function BarChart({ data, width = 24 }) {
   const vals = data.map(d => d.value);
   const lo = Math.min(...vals), hi = Math.max(...vals), span = (hi - lo) || 1;
@@ -375,7 +375,7 @@ function ChartsView({ services, regions }) {
   return (
     <Col gap={4} style={{ height: '100%' }}>
       <div>
-        <S fg="muted">requests / region · </S><S fg="accent" bold>chart_lens</S><S fg="muted"> zoom=3</S>
+        <S fg="muted">requests / region · </S><S fg="accent" bold>Chart</S><S fg="muted">(regions)</S>
         <div style={{ marginTop: 10 }}><BarChart data={regions} width={28} /></div>
       </div>
       <div>
@@ -397,7 +397,7 @@ function ChartsView({ services, regions }) {
 function TreeView({ fileTree }) {
   return (
     <Col gap={2}>
-      <S fg="muted">disk usage · <S fg="accent" bold>tree_lens</S> · click a ▶ to drill in</S>
+      <S fg="muted">disk usage · <S fg="accent" bold>Tree</S> · click a ▶ to drill in</S>
       <div style={{ marginTop: 4 }}><Tree root={fileTree} /></div>
     </Col>
   );

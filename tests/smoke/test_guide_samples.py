@@ -1,4 +1,4 @@
-"""The Python in README.md and the guides under ``src/painted`` runs.
+"""The Python in README.md, ``docs/guides`` and the guides under ``src/painted`` runs.
 
 Each guide runs top to bottom as one program, as a reader would paste it, so a sample
 may lean on the ones above it. A sample fails by raising, by warning (it uses something
@@ -28,7 +28,11 @@ from tests.helpers import REPO_ROOT
 
 GUIDES = sorted(
     str(path.relative_to(REPO_ROOT))
-    for path in [REPO_ROOT / "README.md", *(REPO_ROOT / "src/painted").rglob("*.md")]
+    for path in [
+        REPO_ROOT / "README.md",
+        *(REPO_ROOT / "docs/guides").glob("*.md"),
+        *(REPO_ROOT / "src/painted").rglob("*.md"),
+    ]
     if not path.is_symlink()
 )
 
@@ -104,31 +108,53 @@ def test_a_signature_in_prose_is_the_real_one(guide):
     assert wrong == []
 
 
-def _run_deploys(arguments: list[str], capsys, monkeypatch) -> str:
-    monkeypatch.setattr(sys, "argv", ["deploys", *arguments])
-    exec(_samples("README.md")[0][1], {"__name__": "guide"})
-    return capsys.readouterr().out
+def _output(guide: str, line: int, arguments: list[str], capsys, monkeypatch) -> str:
+    """What the last sample above ``line`` prints. It goes on from those before it."""
+    namespace: dict[str, object] = {"__name__": "guide"}
+    out = ""
+    for at, source in _samples(guide):
+        if at < line:
+            monkeypatch.setattr(sys, "argv", ["deploys", *arguments])
+            try:
+                exec(compile(source, guide, "exec", dont_inherit=True), namespace)
+            except SystemExit:
+                pass  # a flag that only a later sample declares
+            out = capsys.readouterr().out
+    return out
 
 
-_SESSIONS = re.findall(
-    r"^```console\n\$ deploys(.*?)\n(.*?)^```",
-    (REPO_ROOT / "README.md").read_text(encoding="utf-8"),
-    re.S | re.M,
-)
+def _shown() -> list[tuple[str, int, str, str]]:
+    """The output these two show under a sample: the guide, its line, what follows ``deploys``
+    if it's a command, and what it says is printed."""
+    found = []
+    for guide in ("README.md", "docs/guides/03-data-and-pictures.md"):
+        text = (REPO_ROOT / guide).read_text(encoding="utf-8")
+        for block in re.finditer(r"^```(?:console|text)\n(.*?)^```", text, re.S | re.M):
+            line = text.count("\n", 0, block.start()) + 1
+            runs = re.split(r"^\$ deploys(.*)\n", "\n" + block[1], flags=re.M)
+            pairs = zip(runs[1::2], runs[2::2]) if len(runs) > 1 else [("", block[1])]
+            found += [(guide, line, command, shown) for command, shown in pairs]
+    return found
+
+
+_SHOWN = _shown()
 
 
 @pytest.mark.parametrize(
-    "command, shown", _SESSIONS, ids=[s[0].strip() or "bare" for s in _SESSIONS]
+    "guide, line, command, shown",
+    _SHOWN,
+    ids=[f"{Path(guide).stem}:{line}{command}" for guide, line, command, _ in _SHOWN],
 )
-def test_the_readmes_terminal_sessions_are_real(command, shown, capsys, monkeypatch):
-    """What README.md says ``deploys`` prints is what its first sample prints."""
+def test_the_output_shown_is_real(guide, line, command, shown, capsys, monkeypatch):
+    """What a guide says is printed is what the sample above it prints."""
+    monkeypatch.setenv("COLUMNS", "80")
     arguments, _, pattern = command.partition(" | grep ")
-    out = _run_deploys(arguments.split(), capsys, monkeypatch)
+    out = _output(guide, line, arguments.split(), capsys, monkeypatch)
     if pattern:
         out = "".join(line for line in out.splitlines(keepends=True) if pattern in line)
-    start = 0
+    out, start = "\n".join(line.rstrip() for line in out.splitlines()), 0
     for piece in shown.split("..."):
-        piece = piece.strip("\n")
+        piece = "\n".join(line.rstrip() for line in piece.strip("\n").splitlines())
         found = out.find(piece, start)
         assert found >= 0, f"not in the output:\n{piece}\n--- output:\n{out}"
         start = found + len(piece)

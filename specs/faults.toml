@@ -65,14 +65,14 @@ new = '''
 [[fault]]
 id = "W6"
 promise = "exact width"
-what = "table_lens skips the final fit_to_width"
-caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
+what = "a table skips the final fit_to_width"
+caught_by = ["tests/property/test_tables.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
-file = "views/lens/table.py"
+file = "views/pictures/table.py"
 old = '''
-    return fit_to_width(block, width)'''
+return block if width is None else fit_to_width(block, width)'''
 new = '''
-    return block'''
+return block'''
 
 [[fault]]
 id = "W7"
@@ -85,20 +85,6 @@ old = '''
         max_width = min(max_width, width)'''
 new = '''
         max_width = max_width'''
-
-[[fault]]
-id = "W8"
-promise = "exact width"
-what = "Fill columns drop the largest-remainder columns"
-caught_by = ["tests/property/test_column_widths.py::test_fill_columns_share_what_the_others_leave"]
-[[fault.edits]]
-file = "views/components/_table.py"
-old = '''
-    for i in by_frac[:remainder]:
-        share[i] += 1
-'''
-new = '''
-'''
 
 [[fault]]
 id = "W9"
@@ -717,28 +703,16 @@ new = '''
 evidence_row(start, n - end - 1, max_width)'''
 
 [[fault]]
-id = "O6"
-promise = "omission evidence"
-what = "table evidence ignores rows above the window"
-caught_by = ["tests/property/test_column_widths.py::test_a_scrolled_table_counts_every_row_it_hides"]
-[[fault.edits]]
-file = "views/components/_table.py"
-old = '''
-evidence_row(start, n - end, total_width)'''
-new = '''
-evidence_row(0, n - end, total_width)'''
-
-[[fault]]
 id = "O7"
 promise = "omission evidence"
-what = "table +Nc badge misses a column that starts exactly at the cut"
-caught_by = ["tests/property/test_table_cells.py::test_a_table_wider_than_asked_counts_the_columns_that_are_gone"]
+what = "a table counts one column less than are gone"
+caught_by = ["tests/property/test_tables.py::test_a_table_wider_than_asked_counts_the_columns_that_are_gone"]
 [[fault.edits]]
-file = "views/components/_table.py"
+file = "views/pictures/table.py"
 old = '''
-if start >= cutoff)'''
+gone = last - shown'''
 new = '''
-if start > cutoff)'''
+gone = max(0, last - shown - 1)'''
 
 [[fault]]
 id = "O8"
@@ -1940,11 +1914,11 @@ promise = "omission evidence"
 what = "flame remainder reserves one cell instead of its merged share"
 caught_by = ["tests/property/test_flame.py::test_every_cost_is_a_segment_under_its_parent_or_counted_in_the_tail"]
 [[fault.edits]]
-file = "views/lens/flame.py"
+file = "views/pictures/flame.py"
 old = '''
-            rem_w = max(1, int(width * rem_value / total)) if total > 0 else 1'''
+rest = min(width, max(1, round(width * (whole.size - shown_size) / whole.size)))'''
 new = '''
-            rem_w = 1'''
+rest = 1'''
 
 [[fault]]
 id = "X7"
@@ -1952,11 +1926,11 @@ promise = "omission evidence"
 what = "flame remainder counts dropped zero segments"
 caught_by = ["tests/property/test_flame.py::test_every_cost_is_a_segment_under_its_parent_or_counted_in_the_tail"]
 [[fault.edits]]
-file = "views/lens/flame.py"
+file = "views/pictures/flame.py"
 old = '''
-if cells[j] <= 0 and values[keep[j]] > 0]'''
+sized = [part for part in whole.parts if part.size]'''
 new = '''
-if cells[j] <= 0]'''
+sized = whole.parts'''
 
 [[fault]]
 id = "X8"
@@ -1964,11 +1938,11 @@ promise = "omission evidence"
 what = "flame remainder count off by one"
 caught_by = ["tests/property/test_flame.py::test_every_cost_is_a_segment_under_its_parent_or_counted_in_the_tail"]
 [[fault.edits]]
-file = "views/lens/flame.py"
+file = "views/pictures/flame.py"
 old = '''
-        remainder = (rem_w, len(merged)) if merged else None'''
+return list(zip(shown, widths)), (rest, others) if others else None'''
 new = '''
-        remainder = (rem_w, len(merged) - 1) if merged else None'''
+return list(zip(shown, widths)), (rest, others - 1) if others else None'''
 
 [[fault]]
 id = "X9"
@@ -2145,198 +2119,106 @@ new = '''
 budget_ms=self._periods[-1]'''
 
 [[fault]]
-id = "L9"
-promise = "table_lens contract"
-what = "CR accepted"
-caught_by = ["tests/property/test_table_lens.py::test_a_line_break_anywhere_is_refused_at_every_depth"]
-[[fault.edits]]
-file = "views/lens/table.py"
-old = '''
-    if "\n" in text or "\r" in text:'''
-new = '''
-    if "\n" in text:'''
-
-[[fault]]
 id = "L10"
-promise = "table_lens contract"
+promise = "a table is its rows"
 what = "bool counts as numeric"
-caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
+caught_by = ["tests/property/test_tables.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
-file = "views/lens/table.py"
+file = "views/pictures/_records.py"
 old = '''
-not isinstance(value, (bool, Enum))'''
+        value, (bool, Enum)
+'''
 new = '''
-not isinstance(value, Enum)'''
+        value, Enum
+'''
 
 [[fault]]
 id = "L11"
-promise = "table_lens contract"
+promise = "a table is its rows"
 what = "IntEnum counts as numeric"
-caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
+caught_by = ["tests/property/test_tables.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
-file = "views/lens/table.py"
+file = "views/pictures/_records.py"
 old = '''
-not isinstance(value, (bool, Enum))'''
+        value, (bool, Enum)
+'''
 new = '''
-not isinstance(value, bool)'''
+        value, bool
+'''
 
 [[fault]]
 id = "L12"
-promise = "table_lens contract"
+promise = "a table is its rows"
 what = "missing field renders 'None'"
-caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
+caught_by = ["tests/property/test_tables.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
-file = "views/lens/table.py"
+file = "views/pictures/table.py"
 old = '''
-            else ""'''
+if c.name in r else nothing for'''
 new = '''
-            else "None"'''
-
-[[fault]]
-id = "L13"
-promise = "table_lens contract"
-what = "negative zoom renders the table"
-caught_by = ["tests/property/test_table_lens.py::test_without_depth_or_fields_a_table_is_its_counts"]
-[[fault.edits]]
-file = "views/lens/table.py"
-old = '''
-    if zoom <= 0 or not names:'''
-new = '''
-    if zoom == 0 or not names:'''
-
-[[fault]]
-id = "L14"
-promise = "table_lens contract"
-what = "zero width falls through to validation"
-caught_by = ["tests/property/test_table_lens.py::test_no_width_shows_nothing_and_checks_nothing"]
-[[fault.edits]]
-file = "views/lens/table.py"
-old = '''
-    if width is not None and width <= 0:'''
-new = '''
-    if width is not None and width < 0:'''
-
-[[fault]]
-id = "L15"
-promise = "table_lens contract"
-what = "column-count mismatch ignored on empty data"
-caught_by = ["tests/property/test_table_lens.py::test_columns_must_match_the_fields_and_the_refusal_is_safe_to_print"]
-[[fault.edits]]
-file = "views/lens/table.py"
-old = '''
-    if columns is not None and len(columns) != len(names):'''
-new = '''
-    if columns is not None and names and len(columns) != len(names):'''
+if c.name in r else _cell(None, fidelity) for'''
 
 [[fault]]
 id = "L16"
-promise = "table_lens contract"
+promise = "a table is its rows"
 what = "row index in the refusal is one-based"
-caught_by = ["tests/property/test_table_lens.py::test_a_row_that_is_not_a_record_is_named"]
+caught_by = ["tests/property/test_tables.py::test_a_row_that_is_not_a_record_is_named"]
 [[fault.edits]]
-file = "views/lens/table.py"
+file = "views/pictures/table.py"
 old = '''
-                f"table_lens row {index} has'''
+f"row {index} of the Table is a'''
 new = '''
-                f"table_lens row {index + 1} has'''
-
-[[fault]]
-id = "L17"
-promise = "table_lens contract"
-what = "static table shows a selected row"
-caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
-[[fault.edits]]
-file = "views/lens/table.py"
-old = '''
-width=width, selected_style=Style()
-'''
-new = '''
-width=width
-'''
-
-[[fault]]
-id = "L18"
-promise = "table_lens contract"
-what = "derived header break accepted when explicit columns given"
-caught_by = ["tests/property/test_table_lens.py::test_a_line_break_anywhere_is_refused_at_every_depth"]
-[[fault.edits]]
-file = "views/lens/table.py"
-old = '''
-        _single_line(str(name), f"derived header at column {index}")
-'''
-new = '''
-        (_single_line(str(name), "derived header") if columns is None else str(name))
-'''
+f"row {index + 1} of the Table is a'''
 
 [[fault]]
 id = "L19"
-promise = "table_lens contract"
+promise = "a table is its rows"
 what = "columns come from the first record only"
-caught_by = ["tests/property/test_table_lens.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
+caught_by = ["tests/property/test_tables.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
-file = "views/lens/table.py"
+file = "views/pictures/table.py"
 old = '''
-        for key in record:
-'''
+for record in records for name in record)'''
 new = '''
-        for key in (record if not names else ()):
-'''
+for record in records[:1] for name in record)'''
 
 [[fault]]
 id = "L20"
-promise = "table_lens contract"
+promise = "a table is its rows"
 what = "singular/plural lost in the count line"
-caught_by = ["tests/property/test_table_lens.py::test_without_depth_or_fields_a_table_is_its_counts"]
+caught_by = ["tests/property/test_tables.py::test_without_depth_or_fields_a_table_is_how_many_rows"]
 [[fault.edits]]
-file = "views/lens/table.py"
+file = "views/pictures/table.py"
 old = '''
-row{'s' if count != 1 else ''}'''
+row{'' if count == 1 else 's'}'''
 new = '''
 rows'''
 
 [[fault]]
 id = "L21"
-promise = "table_lens contract"
+promise = "a table is its rows"
 what = "generators materialized instead of refused"
-caught_by = ["tests/property/test_table_lens.py::test_only_a_sequence_is_a_table"]
+caught_by = ["tests/property/test_tables.py::test_only_a_list_is_a_table"]
 [[fault.edits]]
-file = "views/lens/table.py"
+file = "views/pictures/table.py"
 old = '''
-or not isinstance(data, Sequence):'''
+self.data, Sequence
+        ):'''
 new = '''
-or not hasattr(data, "__iter__"):'''
-
-[[fault]]
-id = "Q1"
-promise = "cost"
-what = "table reads every row though no column needs it"
-caught_by = ["tests/property/test_cost.py::test_a_window_costs_the_window"]
-[[fault.edits]]
-file = "views/components/_table.py"
-old = '''
-    if sized:
-        for row in rows:
-            for i in sized:
-'''
-new = '''
-    if True:
-        for row in rows:
-            for i in range(n):
-'''
+self.data, object
+        ):'''
 
 [[fault]]
 id = "Q2"
 promise = "cost"
-what = "data_explorer flattens its data again on every move"
+what = "a tree reads its data again on every move"
 caught_by = ["tests/property/test_cost.py::test_a_window_costs_the_window"]
 [[fault.edits]]
-file = "views/components/_data_explorer.py"
+file = "views/pictures/tree.py"
 old = '''
-        object.__setattr__(moved, "_nodes", self._nodes)
-'''
+if asked not in self._drawn:'''
 new = '''
-        pass
-'''
+if True:'''
 
 [[fault]]
 id = "Q3"
@@ -2783,44 +2665,6 @@ new = '''
 truncate_ellipsis(title, room - 1))'''
 
 [[fault]]
-id = "W14"
-promise = "exact width"
-what = "a Fill's min_width is left out of the share (CLIP)"
-caught_by = ["tests/property/test_column_widths.py::test_fill_columns_share_what_the_others_leave"]
-[[fault.edits]]
-file = "views/components/_table.py"
-old = '''
-floor = {i: (columns[i].min_width or 0) for i in fill_idx}'''
-new = '''
-floor = {i: 0 for i in fill_idx}'''
-
-[[fault]]
-id = "W15"
-promise = "exact width"
-what = "a Fill shrinks though the table fits (FIT)"
-caught_by = ["tests/property/test_column_widths.py::test_fit_shrinks_only_the_fills_and_never_drops_anything"]
-[[fault.edits]]
-file = "views/components/_table.py"
-old = '''
-        if natural_total <= available or not fill_idx:
-            return widths'''
-new = '''
-        if not fill_idx:
-            return widths'''
-
-[[fault]]
-id = "W16"
-promise = "exact width"
-what = "a shrunk column is wider than its content (FIT)"
-caught_by = ["tests/property/test_column_widths.py::test_fit_shrinks_only_the_fills_and_never_drops_anything"]
-[[fault.edits]]
-file = "views/components/_table.py"
-old = '''
-clamp(min(w, natural[i]) if overflow == Overflow.FIT else w, columns[i])'''
-new = '''
-clamp(w, columns[i])'''
-
-[[fault]]
 id = "B6"
 promise = "composition"
 what = "a callout's detail is not muted"
@@ -2925,15 +2769,14 @@ new = '''
 [[fault]]
 id = "V1"
 promise = "selection in view"
-what = "data_explorer keeps the old window after new data"
-caught_by = ["tests/property/test_windows.py::test_the_selection_is_on_screen_and_what_is_hidden_is_counted"]
+what = "a table keeps the old window after a move"
+caught_by = ["tests/property/test_tables.py::test_a_window_is_part_of_the_table_with_its_row_marked"]
 [[fault.edits]]
-file = "views/components/_data_explorer.py"
+file = "views/pictures/table.py"
 old = '''
-state.viewport.with_visible(height).with_content(n), cursor_index
+        state = self.scrolled(state, height)
 '''
 new = '''
-state.viewport.with_visible(height).with_content(n), 0
 '''
 
 [[fault]]
@@ -2988,14 +2831,14 @@ new = '''
 [[fault]]
 id = "V6"
 promise = "omission evidence"
-what = "data_explorer cuts a wide row silently"
-caught_by = ["tests/property/test_windows.py::test_an_explorer_row_is_whole_or_marked_as_cut"]
+what = "a window of a tree cuts a wide node silently"
+caught_by = ["tests/property/test_windows.py::test_a_node_is_whole_or_marked_as_cut"]
 [[fault.edits]]
-file = "views/components/_data_explorer.py"
+file = "views/pictures/tree.py"
 old = '''
-ellipsize_line(line, width, whole_numbers=True).to_block(width)'''
+label = ellipsize_line(label, room)'''
 new = '''
-line.to_block(width)'''
+label = Line(label.truncate(room).spans) if self.keeps_all else ellipsize_line(label, room)'''
 
 [[fault]]
 id = "V7"
@@ -3015,23 +2858,23 @@ new = '''
 id = "V8"
 promise = "omission evidence"
 what = "a tree counts one node too many as hidden"
-caught_by = ["tests/property/test_lenses.py::test_a_tree_counts_the_nodes_its_width_has_no_room_for"]
+caught_by = ["tests/property/test_trees.py::test_a_tree_counts_the_nodes_its_width_has_no_room_for"]
 [[fault.edits]]
-file = "views/lens/tree.py"
+file = "views/pictures/tree.py"
 old = '''
-label=f"{count} {noun} hidden"'''
+label=f"{hidden} {noun} hidden"'''
 new = '''
-label=f"{count + 1} {noun} hidden"'''
+label=f"{hidden + 1} {noun} hidden"'''
 
 [[fault]]
 id = "V9"
 promise = "omission evidence"
 what = "a list of records is one row that shows nothing of them whole"
-caught_by = ["tests/property/test_lenses.py::test_a_list_of_records_is_a_row_for_each"]
+caught_by = ["tests/property/test_draw.py::test_several_dicts_are_a_row_for_each"]
 [[fault.edits]]
-file = "views/lens/shape.py"
+file = "views/pictures/_default.py"
 old = '''
-    if zoom == 1 and not _holds_records(lst):'''
+    if zoom == 1 and not holds_records(lst):'''
 new = '''
     if zoom == 1:'''
 
@@ -3039,9 +2882,9 @@ new = '''
 id = "V10"
 promise = "omission evidence"
 what = "a list past the item limit counts one too few"
-caught_by = ["tests/property/test_lenses.py::test_items_past_the_limit_are_counted"]
+caught_by = ["tests/property/test_draw.py::test_items_past_the_limit_are_counted"]
 [[fault.edits]]
-file = "views/lens/shape.py"
+file = "views/pictures/_default.py"
 old = '''
 (items[:most], len(items) - most) if'''
 new = '''
@@ -3113,7 +2956,7 @@ promise = "values as given"
 what = "bars of negative values grow from the lowest value, not from zero"
 caught_by = ["tests/property/test_gauges.py::test_a_bar_is_as_long_as_its_value_on_one_scale_from_zero"]
 [[fault.edits]]
-file = "views/lens/chart.py"
+file = "views/pictures/chart.py"
 old = '''
 zero = round(fraction(0.0, lo, hi) * bar_width)'''
 new = '''
@@ -3185,7 +3028,7 @@ promise = "hostile values"
 what = "a value whose __str__ raises stops the render"
 caught_by = ["tests/property/test_hostile_values.py::test_any_value_renders_the_same_twice_at_the_width_asked"]
 [[fault.edits]]
-file = "views/lens/_records.py"
+file = "views/pictures/_records.py"
 old = '''
     except Exception:
         return "<unrepresentable>"'''
@@ -3197,9 +3040,9 @@ new = '''
 id = "V23"
 promise = "hostile values"
 what = "a list that holds itself is followed to the depth limit"
-caught_by = ["tests/property/test_lenses.py::test_a_cycle_ends_in_a_mark_and_depth_in_one_row"]
+caught_by = ["tests/property/test_draw.py::test_a_cycle_ends_in_a_mark_and_depth_in_one_row"]
 [[fault.edits]]
-file = "views/lens/shape.py"
+file = "views/pictures/_default.py"
 old = '''
         return _muted_marker(_CYCLE_MARKER, width)'''
 new = '''
@@ -3209,13 +3052,15 @@ new = '''
 id = "V24"
 promise = "hostile values"
 what = "a huge integer stops a chart"
-caught_by = ["tests/property/test_hostile_values.py::test_any_value_renders_the_same_twice_at_the_width_asked"]
+caught_by = ["tests/property/test_gauges.py::test_a_chart_reads_as_what_its_values_are"]
 [[fault.edits]]
-file = "views/lens/chart.py"
+file = "views/pictures/_records.py"
 old = '''
-except OverflowError:'''
+    except OverflowError:
+        return inf'''
 new = '''
-except ValueError:'''
+    except ValueError:
+        return inf'''
 
 [[fault]]
 id = "V25"
@@ -3434,20 +3279,6 @@ old = '''
 _CONTROLS = re.compile(r"([\x00-\x1f\x7f-\x9f])")'''
 new = '''
 _CONTROLS = re.compile(r"([\x00-\x08\x0a-\x1f\x7f-\x9f])")'''
-
-[[fault]]
-id = "L22"
-promise = "table_lens contract"
-what = "an explicit Column's alignment is overridden"
-caught_by = ["tests/property/test_table_lens.py::test_given_columns_are_used_as_they_are"]
-[[fault.edits]]
-file = "views/lens/table.py"
-old = '''
-        derived = columns
-'''
-new = '''
-        derived = [Column(c.header, c.width, ellipsis=c.ellipsis) for c in columns]
-'''
 
 [[fault]]
 id = "W18"
@@ -3845,9 +3676,9 @@ while False:'''
 id = "CU7"
 promise = "omission evidence"
 what = "the footer of a long list counts too few"
-caught_by = ["tests/property/test_lenses.py::test_a_count_of_what_is_left_out_is_never_cut"]
+caught_by = ["tests/property/test_draw.py::test_a_count_of_what_is_left_out_is_never_cut"]
 [[fault.edits]]
-file = "views/lens/shape.py"
+file = "views/pictures/_default.py"
 old = '''
 text = marker if width is None else fit_marker(marker, width)'''
 new = '''
@@ -3857,9 +3688,9 @@ text = marker'''
 id = "CU8"
 promise = "omission evidence"
 what = "a row of pairs ends in half a count"
-caught_by = ["tests/property/test_lenses.py::test_a_count_of_what_is_left_out_is_never_cut"]
+caught_by = ["tests/property/test_draw.py::test_a_count_of_what_is_left_out_is_never_cut"]
 [[fault.edits]]
-file = "views/lens/shape.py"
+file = "views/pictures/_default.py"
 old = '''
         return line
     if more:
@@ -3886,9 +3717,9 @@ if True else (*marked, *kept.spans)'''
 id = "M10"
 promise = "omission evidence"
 what = "what a line budget leaves out leaves no mark in a narrow row"
-caught_by = ["tests/property/test_lenses.py::test_what_a_budget_leaves_out_leaves_a_mark_at_any_width"]
+caught_by = ["tests/property/test_draw.py::test_what_a_budget_leaves_out_leaves_a_mark_at_any_width"]
 [[fault.edits]]
-file = "views/lens/shape.py"
+file = "views/pictures/_default.py"
 old = '''
         line = Line((*spans, Span(f" {current_icons().ellipsis}")))
 '''
@@ -3900,37 +3731,28 @@ new = '''
 id = "M11"
 promise = "omission evidence"
 what = "the count of a set is cut to a smaller one"
-caught_by = ["tests/property/test_lenses.py::test_what_a_budget_leaves_out_leaves_a_mark_at_any_width"]
+caught_by = ["tests/property/test_draw.py::test_what_a_budget_leaves_out_leaves_a_mark_at_any_width"]
 [[fault.edits]]
-file = "views/lens/shape.py"
+file = "views/pictures/_default.py"
 old = '''
             return Block.text(truncate_count(f"set[{len(s)}]", width), style, width=width)'''
 new = '''
             return Block.text(f"set[{len(s)}]", style, width=width)'''
 
 [[fault]]
-id = "M12"
-promise = "omission evidence"
-what = "the count of labels is cut to a smaller one"
-caught_by = ["tests/property/test_lenses.py::test_labels_that_do_not_fit_are_counted_and_the_count_is_whole_or_marked"]
-[[fault.edits]]
-file = "views/lens/chart.py"
-old = '''
-truncate_count(count, width)'''
-new = '''
-count'''
-
-[[fault]]
 id = "M13"
 promise = "values as given"
 what = "a text budget cuts a number"
-caught_by = ["tests/property/test_lenses.py::test_a_text_budget_is_for_text"]
+caught_by = ["tests/property/test_draw.py::test_a_text_budget_is_for_text"]
 [[fault.edits]]
-file = "views/lens/shape.py"
+file = "views/pictures/_default.py"
 old = '''
-min(width, max_str) if isinstance(value, str) and max_str else width'''
+    if not isinstance(value, str):
+        line'''
 new = '''
-min(width, max_str) if max_str else width'''
+    value = str(value) if fidelity.chars else value
+    if not isinstance(value, str):
+        line'''
 
 [[fault]]
 id = "M14"
@@ -4118,15 +3940,17 @@ caught_by = ["tests/property/test_text.py::test_either_end_of_a_line_can_be_kept
 [[fault.edits]]
 file = "views/components/_line_ellipsis.py"
 old = '''
-spare = " " * (max_width - display_width(marker) - kept.width - digits)'''
+ - kept.width - left_out)
+    mark'''
 new = '''
-spare = ""'''
+)
+    mark'''
 
 [[fault]]
 id = "CU11"
 promise = "omission evidence"
 what = "the count of a set is cut to a smaller one with a mark after it"
-caught_by = ["tests/property/test_lenses.py::test_what_a_budget_leaves_out_leaves_a_mark_at_any_width"]
+caught_by = ["tests/property/test_draw.py::test_what_a_budget_leaves_out_leaves_a_mark_at_any_width"]
 [[fault.edits]]
 file = "core/_text_width.py"
 old = '''
@@ -4138,9 +3962,9 @@ new = '''
 id = "CU12"
 promise = "omission evidence"
 what = "the mark after the items of a list gives way to them"
-caught_by = ["tests/property/test_lenses.py::test_the_items_of_a_list_are_whole_or_marked"]
+caught_by = ["tests/property/test_draw.py::test_the_items_of_a_list_are_whole_or_marked"]
 [[fault.edits]]
-file = "views/lens/shape.py"
+file = "views/pictures/_default.py"
 old = '''
     for n in range(len(items) - 1, 0, -1):'''
 new = '''
@@ -4151,7 +3975,7 @@ new = '''
 id = "CU13"
 promise = "omission evidence"
 what = "a group's count is cut to a smaller one"
-caught_by = ["tests/property/test_lenses.py::test_a_count_is_whole_or_left_out"]
+caught_by = ["tests/property/test_draw.py::test_a_count_is_whole_or_left_out"]
 [[fault.edits]]
 file = "views/record.py"
 old = '''
@@ -4163,19 +3987,19 @@ truncate_ellipsis(f"{name} ({count})", width)'''
 id = "CU14"
 promise = "omission evidence"
 what = "a tree node's count is cut to a smaller one"
-caught_by = ["tests/property/test_lenses.py::test_a_count_is_whole_or_left_out"]
+caught_by = ["tests/property/test_draw.py::test_a_count_is_whole_or_left_out"]
 [[fault.edits]]
-file = "views/lens/tree.py"
+file = "views/pictures/tree.py"
 old = '''
-whole_numbers=bool(grandchildren)'''
+spans.append(Amount(f" [{len(node.inside)}]"))'''
 new = '''
-whole_numbers=False'''
+spans.append(Span(f" [{len(node.inside)}]"))'''
 
 [[fault]]
 id = "CU15"
 promise = "omission evidence"
 what = "the count of folded frames is cut to a smaller one"
-caught_by = ["tests/property/test_lenses.py::test_a_count_is_whole_or_left_out"]
+caught_by = ["tests/property/test_draw.py::test_a_count_is_whole_or_left_out"]
 [[fault.edits]]
 file = "views/_traceback.py"
 old = '''
@@ -4187,9 +4011,9 @@ pass'''
 id = "CU16"
 promise = "omission evidence"
 what = "a list says it has fewer items than it does"
-caught_by = ["tests/property/test_lenses.py::test_a_count_is_whole_or_left_out"]
+caught_by = ["tests/property/test_draw.py::test_a_count_is_whole_or_left_out"]
 [[fault.edits]]
-file = "views/lens/shape.py"
+file = "views/pictures/_default.py"
 old = '''
 truncate_count(f"{label}[{len(lst)}]", width)'''
 new = '''
@@ -4199,9 +4023,9 @@ f"{label}[{len(lst)}]"'''
 id = "CU17"
 promise = "omission evidence"
 what = "a table says it has fewer rows than it does"
-caught_by = ["tests/property/test_lenses.py::test_a_count_is_whole_or_left_out"]
+caught_by = ["tests/property/test_draw.py::test_a_count_is_whole_or_left_out"]
 [[fault.edits]]
-file = "views/lens/table.py"
+file = "views/pictures/table.py"
 old = '''
 Block.text(truncate_count(text, width), Style(), width=width)'''
 new = '''
@@ -4349,7 +4173,7 @@ promise = "exact width"
 what = "a wide bar pushes its number off the row"
 caught_by = ["tests/property/test_gauges.py::test_a_wide_bar_never_cuts_the_number_after_it"]
 [[fault.edits]]
-file = "views/lens/chart.py"
+file = "views/pictures/chart.py"
 old = '''
 row_text(tiled(char, columns, Style()))'''
 new = '''
@@ -4371,9 +4195,9 @@ sum(v / n for v in finite)'''
 id = "AS10"
 promise = "cost"
 what = "one list in many places is looked at again in each"
-caught_by = ["tests/property/test_lenses.py::test_one_list_in_many_places_is_looked_at_once"]
+caught_by = ["tests/property/test_draw.py::test_one_list_in_many_places_is_looked_at_once"]
 [[fault.edits]]
-file = "views/lens/shape.py"
+file = "views/pictures/_records.py"
 old = '''
     if (id(value), level) in seen:
 '''
@@ -4385,9 +4209,9 @@ new = '''
 id = "AS11"
 promise = "omission evidence"
 what = "what a budget left out of a set comes back"
-caught_by = ["tests/property/test_lenses.py::test_what_a_budget_left_out_never_comes_back"]
+caught_by = ["tests/property/test_draw.py::test_what_a_budget_left_out_never_comes_back"]
 [[fault.edits]]
-file = "views/lens/shape.py"
+file = "views/pictures/_default.py"
 old = '''
  for tag in shown]
         fit = whole_items(texts, " ", width, len(s) - len(shown))'''
@@ -4400,9 +4224,9 @@ new = '''
 id = "AS12"
 promise = "omission evidence"
 what = "what is too deep to look at counts as inside the budget"
-caught_by = ["tests/property/test_lenses.py::test_what_a_budget_left_out_never_comes_back"]
+caught_by = ["tests/property/test_draw.py::test_what_a_budget_left_out_never_comes_back"]
 [[fault.edits]]
-file = "views/lens/shape.py"
+file = "views/pictures/_records.py"
 old = '''
     if level >= _MAX_DEPTH:
         return False
@@ -4469,13 +4293,11 @@ promise = "values as given"
 what = "nothing has a bar"
 caught_by = ["tests/property/test_flame.py::test_nothing_has_no_bar_and_a_label_is_one_row"]
 [[fault.edits]]
-file = "views/lens/flame.py"
+file = "views/pictures/flame.py"
 old = '''
- if val > 0 else 0
-        bar_height'''
+ if part.size and height > 1 else 0'''
 new = '''
-
-        bar_height'''
+ if height > 1 else 0'''
 
 [[fault]]
 id = "AS18"
@@ -4555,7 +4377,7 @@ clusters("".join(texts))'''
 id = "HT1"
 promise = "refs"
 what = "table and list_view leave the refs in the buffer they paint into"
-caught_by = ["tests/property/test_table_cells.py::test_each_cell_of_a_table_keeps_the_refs_of_its_line", "tests/property/test_table_cells.py::test_each_row_of_a_list_keeps_the_refs_of_its_line"]
+caught_by = ["tests/property/test_tables.py::test_each_cell_of_a_table_keeps_the_refs_of_its_line", "tests/property/test_windows.py::test_each_row_of_a_list_keeps_the_refs_of_its_line"]
 [[fault.edits]]
 file = "core/block.py"
 old = '''
@@ -4615,7 +4437,7 @@ new = '''
 id = "SAY5"
 promise = "what a value means"
 what = "a word cut to the width loses its style"
-caught_by = ["tests/property/test_meaning.py::test_every_lens_gives_a_word_its_style_and_nothing_else_any"]
+caught_by = ["tests/property/test_meaning.py::test_every_view_gives_a_word_its_style_and_nothing_else_any"]
 [[fault.edits]]
 file = "views/components/_line_ellipsis.py"
 old = '''
@@ -4629,11 +4451,11 @@ promise = "what a value means"
 what = "a node_renderer is given a value the app never put in"
 caught_by = ["tests/unit/test_meaning.py::test_what_an_app_is_handed_is_what_it_put_in"]
 [[fault.edits]]
-file = "views/lens/tree.py"
+file = "views/pictures/tree.py"
 old = '''
-        key, value = child.key, child.value  # what a node_renderer is given: the app's own value'''
+self.own_node(key, node.child.value, depth)'''
 new = '''
-        key, value = child.key, child.meant'''
+self.own_node(key, node.child.meant, depth)'''
 
 [[fault]]
 id = "SAY7"
@@ -4641,7 +4463,7 @@ promise = "what a value means"
 what = "an inherited field's type is looked up in the wrong module"
 caught_by = ["tests/unit/test_meaning.py::test_a_field_means_what_the_class_that_wrote_it_said"]
 [[fault.edits]]
-file = "views/lens/_records.py"
+file = "views/pictures/_records.py"
 old = '''
     for base in reversed(cls.__mro__):'''
 new = '''
@@ -4653,11 +4475,11 @@ promise = "what a value means"
 what = "a word and what goes with it are taken for a label and its children"
 caught_by = ["tests/unit/test_meaning.py::test_a_word_and_what_goes_with_it_are_not_a_label_and_its_children"]
 [[fault.edits]]
-file = "views/lens/tree.py"
+file = "views/pictures/tree.py"
 old = '''
-    if isinstance(data, tuple) and len(data) == 2 and not isinstance(data[0], Words):'''
+if is_pair and not isinstance(value[0], Words):'''
 new = '''
-    if isinstance(data, tuple) and len(data) == 2:'''
+if is_pair:'''
 
 [[fault]]
 id = "SAY9"
@@ -4665,7 +4487,7 @@ promise = "what a value means"
 what = "a module's word is taken for the one the class has itself"
 caught_by = ["tests/unit/test_meaning.py::test_a_class_has_its_own_word_for_things_before_its_module"]
 [[fault.edits]]
-file = "views/lens/_records.py"
+file = "views/pictures/_records.py"
 old = '''
         if node.id in own:  # also if it's no type: the module's would be a guess'''
 new = '''
@@ -4689,21 +4511,27 @@ promise = "what a value means"
 what = "a container of an app's own is read, where it's only written"
 caught_by = ["tests/unit/test_meaning.py::test_an_apps_own_container_is_written_and_not_read"]
 [[fault.edits]]
-file = "views/lens/shape.py"
+file = "views/pictures/_records.py"
 old = '''
-        if type(value) is kind and value and'''
+    around = next(((a, b) for kind, a, b in _AROUND if type(value) is kind), None)'''
 new = '''
-        if isinstance(value, kind) and value and'''
+    around = next(((a, b) for kind, a, b in _AROUND if isinstance(value, kind)), None)'''
+[[fault.edits]]
+file = "views/pictures/_records.py"
+old = '''
+any(type(value) is kind for kind, _, _ in _AROUND)'''
+new = '''
+any(isinstance(value, kind) for kind, _, _ in _AROUND)'''
 
 [[fault]]
 id = "SAY12"
 promise = "what a value means"
 what = "the blank left where a number didn't fit is drawn as the number"
-caught_by = ["tests/property/test_meaning.py::test_every_lens_gives_a_word_its_style_and_nothing_else_any"]
+caught_by = ["tests/property/test_text.py::test_an_amount_in_a_line_is_whole_or_left_out"]
 [[fault.edits]]
 file = "views/components/_line_ellipsis.py"
 old = '''
- - kept.width - digits)'''
+ - kept.width - left_out)'''
 new = '''
  - kept.width)'''
 
@@ -4753,9 +4581,9 @@ caught_by = ["tests/property/test_host_events.py::test_the_hint_takes_only_room_
 [[fault.edits]]
 file = "host.py"
 old = '''
-        if content is None or content.height == self._height or not frame.height:'''
+    if full or not height:'''
 new = '''
-        if content is None or not frame.height:'''
+    if not height:'''
 
 [[fault]]
 id = "SAY13"
@@ -4763,20 +4591,281 @@ promise = "what a value means"
 what = "asked for everything, a rounded amount is only that"
 caught_by = ["tests/unit/test_meaning.py::test_full_says_all_of_an_amount_that_was_rounded"]
 [[fault.edits]]
-file = "views/lens/shape.py"
+file = "views/pictures/_records.py"
 old = '''
-    return fidelity is not None and fidelity.depth >= Zoom.FULL'''
+return fidelity.depth >= Zoom.FULL'''
 new = '''
-    return fidelity is not None and fidelity.depth > Zoom.FULL'''
+return fidelity.depth > Zoom.FULL'''
 
 [[fault]]
-id = "V29"
-promise = "omission evidence"
-what = "no limit is taken for the sample paint() shows"
-caught_by = ["tests/property/test_lenses.py::test_full_leaves_nothing_out"]
+id = "PI1"
+promise = "the widest text gives way first"
+what = "an amount is squeezed like text"
+caught_by = ["tests/property/test_tables.py::test_the_widest_text_gives_way_first_and_an_amount_never_does"]
 [[fault.edits]]
-file = "views/lens/shape.py"
+file = "views/pictures/table.py"
 old = '''
-    most = _SAMPLE_ITEMS if fidelity is None else fidelity.lines'''
+if isinstance(c.width, int) or self.amounts[i]
+            else min'''
 new = '''
-    most = (fidelity and fidelity.lines) or _SAMPLE_ITEMS'''
+if isinstance(c.width, int)
+            else min'''
+
+[[fault]]
+id = "PI2"
+promise = "fill columns share what is left"
+what = "what rounding leaves over is lost"
+caught_by = ["tests/property/test_tables.py::test_fill_columns_share_what_is_left"]
+[[fault.edits]]
+file = "views/pictures/table.py"
+old = '''
+room, total = room - part, total - weight'''
+new = '''
+total -= 0'''
+
+[[fault]]
+id = "PI3"
+promise = "a table hides nothing from -v"
+what = "a value with rows of its own stays a count"
+caught_by = ["tests/property/test_tables.py::test_what_a_table_hides_is_open_with_more_depth"]
+[[fault.edits]]
+file = "views/pictures/table.py"
+old = '''
+            or any(holds_records(r.get(c.name)) for r in records for c in self.columns)
+'''
+new = '''
+'''
+
+[[fault]]
+id = "PI4"
+promise = "a window costs the window"
+what = "every frame reads every row"
+caught_by = ["tests/property/test_cost.py::test_a_window_costs_the_window"]
+[[fault.edits]]
+file = "views/pictures/table.py"
+old = '''
+(grid := self._grids.get(asked)) is None:'''
+new = '''
+(grid := None) is None:'''
+
+[[fault]]
+id = "PI5"
+promise = "omission evidence"
+what = "a window does not count the rows above it"
+caught_by = ["tests/property/test_windows.py::test_the_selection_is_on_screen_and_what_is_hidden_is_counted"]
+[[fault.edits]]
+file = "views/pictures/table.py"
+old = '''
+evidence_row(start, max(below, 0), width)'''
+new = '''
+evidence_row(0, max(below, 0), width)'''
+
+[[fault]]
+id = "PI6"
+promise = "a tree shows every node or marks it"
+what = "a folder in itself is followed"
+caught_by = ["tests/property/test_trees.py::test_a_tree_that_is_in_itself_ends_in_a_mark"]
+[[fault.edits]]
+file = "views/pictures/tree.py"
+old = '''
+if inside and id(value) in above:'''
+new = '''
+if False:'''
+
+[[fault]]
+id = "PI7"
+promise = "what a value is decides its picture"
+what = "several of a class are written out as rows"
+caught_by = ["tests/property/test_draw.py::test_several_of_a_class_are_a_table_and_of_its_own_kind_a_tree"]
+[[fault.edits]]
+file = "views/pictures/_default.py"
+old = '''
+return Tree(value) if any(map(_has_its_kind, value)) else Table(value)'''
+new = '''
+return Tree(value) if any(map(_has_its_kind, value)) else None'''
+
+[[fault]]
+id = "PI8"
+promise = "amounts have their units"
+what = "a flame adds up sizes to a bare number"
+caught_by = ["tests/property/test_flame.py::test_amounts_have_their_unit_when_they_are_all_the_same"]
+[[fault.edits]]
+file = "views/pictures/flame.py"
+old = '''
+total if unit in (None, timedelta) else unit(total)'''
+new = '''
+total if unit is timedelta else total * 1.0'''
+
+[[fault]]
+id = "PI9"
+promise = "browsing"
+what = "a second click on a row does nothing"
+caught_by = ["tests/property/test_browsing.py::test_a_click_goes_to_a_row_and_a_second_one_opens_it"]
+[[fault.edits]]
+file = "tui/_browse.py"
+old = '''
+        elif self._pages[-1].click(event.y):
+            self._open()'''
+new = '''
+        else:
+            self._pages[-1].click(event.y)'''
+
+[[fault]]
+id = "PI10"
+promise = "browsing"
+what = "escape quits from an open row"
+caught_by = ["tests/property/test_browsing.py::test_enter_opens_a_row_whole_and_escape_goes_back_to_it"]
+[[fault.edits]]
+file = "tui/_browse.py"
+old = '''
+        elif key == "q" or (key == "escape" and len(self._pages) == 1):'''
+new = '''
+        elif key in ("q", "escape"):'''
+
+[[fault]]
+id = "PI11"
+promise = "browsing"
+what = "an app that listens to its viewport has none"
+caught_by = ["tests/property/test_browsing.py::test_a_table_and_a_tree_are_browsed_and_anything_else_is_scrolled"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+                    if self.on_host_event is None and run_browser('''
+new = '''
+                    if run_browser('''
+
+[[fault]]
+id = "PI12"
+promise = "an amount is whole or left out"
+what = "part of an amount stands in a table that is too narrow"
+caught_by = ["tests/property/test_tables.py::test_an_amount_is_whole_or_its_column_is_gone"]
+[[fault.edits]]
+file = "views/pictures/table.py"
+old = '''
+if not self.amounts[shown - 1] and room'''
+new = '''
+if room'''
+
+[[fault]]
+id = "PI13"
+promise = "an amount is whole or left out"
+what = "a sum is cut to a smaller one"
+caught_by = ["tests/property/test_flame.py::test_what_is_nothing_has_no_segment_and_a_huge_amount_is_still_one"]
+[[fault.edits]]
+file = "views/pictures/flame.py"
+old = '''
+ellipsize_line(_summary(amounts, unit, fidelity), width)'''
+new = '''
+ellipsize_line(Line.plain("".join(s.text for s in _summary(amounts, unit, fidelity).spans)), width)'''
+
+[[fault]]
+id = "PI14"
+promise = "a flame's widths are its shares"
+what = "every part is as wide as the others"
+caught_by = ["tests/property/test_flame.py::test_a_segment_is_as_wide_as_its_share"]
+[[fault.edits]]
+file = "views/pictures/flame.py"
+old = '''
+accumulate(part.size for part in shown)'''
+new = '''
+accumulate(shown_size / len(shown) for _ in shown)'''
+
+[[fault]]
+id = "PI15"
+promise = "a flame's widths are its shares"
+what = "sizes and lengths of time are added up"
+caught_by = ["tests/property/test_flame.py::test_amounts_have_their_unit_when_they_are_all_the_same"]
+[[fault.edits]]
+file = "views/pictures/flame.py"
+old = '''
+    if any(unit is not units[0] for unit in units):
+'''
+new = '''
+    if False:
+'''
+
+[[fault]]
+id = "PI16"
+promise = "a chart's range is of its values"
+what = "two amounts that are one float are called the same"
+caught_by = ["tests/property/test_gauges.py::test_a_chart_reads_as_what_its_values_are"]
+[[fault.edits]]
+file = "views/pictures/chart.py"
+old = '''
+if low.value != high.value:'''
+new = '''
+if low.at != high.at:'''
+
+[[fault]]
+id = "PI17"
+promise = "a row is all of its values"
+what = "a value that no column is named for is dropped without a word"
+caught_by = ["tests/property/test_tables.py::test_values_without_a_name_and_impossible_columns_are_refused"]
+[[fault.edits]]
+file = "views/pictures/table.py"
+old = '''
+if len(row) > len(order):'''
+new = '''
+if False:'''
+
+[[fault]]
+id = "PI18"
+promise = "cost"
+what = "what is in many places is drawn in all of them"
+caught_by = ["tests/property/test_cost.py::test_what_is_in_many_places_is_not_drawn_in_all_of_them"]
+[[fault.edits]]
+file = "views/pictures/tree.py"
+old = '''
+> 10_000 + 10 * len(self.values):'''
+new = '''
+> 10**9:'''
+
+[[fault]]
+id = "PI19"
+promise = "browsing"
+what = "a limit on the lines is dropped"
+caught_by = ["tests/property/test_browsing.py::test_a_table_and_a_tree_are_browsed_and_anything_else_is_scrolled"]
+[[fault.edits]]
+file = "cli/stream_surface.py"
+old = '''
+fidelity.depth <= 0 or fidelity.has_line_limit or'''
+new = '''
+fidelity.depth <= 0 or'''
+
+[[fault]]
+id = "PI20"
+promise = "browsing"
+what = "a picture is made for each frame"
+caught_by = ["tests/property/test_browsing.py::test_a_picture_is_made_once_however_often_it_is_drawn"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+return draw(shown, offered, ctx.fidelity)'''
+new = '''
+return draw(_pictured(self.picture, state), offered, ctx.fidelity)'''
+
+[[fault]]
+id = "PI21"
+promise = "browsing"
+what = "a window keeps the colors of the theme before"
+caught_by = ["tests/property/test_tables.py::test_a_window_is_drawn_again_when_the_theme_is_another"]
+[[fault.edits]]
+file = "views/pictures/tree.py"
+old = '''
+current_icons(), tuple(current_role_overrides().items()))'''
+new = '''
+current_icons(), ())'''
+
+[[fault]]
+id = "PI22"
+promise = "a folder of folders is a tree"
+what = "an empty one is a table of one"
+caught_by = ["tests/property/test_draw.py::test_several_of_a_class_are_a_table_and_of_its_own_kind_a_tree"]
+[[fault.edits]]
+file = "views/pictures/_records.py"
+old = '''
+    if len(said_so) == 1:
+'''
+new = '''
+    if len(said_so) == 1 and fields.get(said_so[0]):
+'''

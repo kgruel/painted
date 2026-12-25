@@ -10,7 +10,7 @@ align: center
 
 [spacer]
 
-`TableState` + `table()`
+`Table` + `ListState`
 
 [spacer]
 
@@ -19,9 +19,8 @@ align: center
 [spacer]
 
 ```python
-columns = [Column(header=Line.plain("Name"), width=12)]
-rows = [[Line.plain("Cell")], [Line.plain("Block")]]
-state = TableState(cursor=Cursor(count=len(rows)))
+table = Table(rows, columns=["name", "type"])
+state = ListState().with_count(len(rows))
 
-tbl = table(state, columns, rows, visible_height=3)
+block = table.window(state, width=32, height=5)
 ```

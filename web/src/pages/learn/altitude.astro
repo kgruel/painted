@@ -5,17 +5,17 @@ import PathRail from "../../components/learning/PathRail.astro";
 import Learning from "../../layouts/Learning.astro";
 import { altitudeSteps } from "../../data/learning";
 
-import transcribed from "../../generated/panels/monitor_transcribe.html?raw";
+import painted from "../../generated/panels/monitor_paint.html?raw";
 ---
 
 <Learning
   title="The Painted altitude path"
-  description="Progress from paint() through composition, lenses, CLI delivery, live output, and Surface."
+  description="Progress from paint() through composition, pictures, CLI delivery, live output, and Surface."
   current="learn"
 >
   <PageHeader
     eyebrow="Learn · Altitude"
-    title="paint → compose → lens → CLI → live → Surface"
+    title="paint → compose → picture → CLI → live → Surface"
     summary="The path is monotonic: each rung preserves the meaning below it while adding a capability that simpler output cannot supply."
   >
     <div class="learn-actions">
@@ -31,11 +31,11 @@ import transcribed from "../../generated/panels/monitor_transcribe.html?raw";
       <p class="proto-eyebrow">First proof</p>
       <div class="learn-section-head">
         <h2 id="first-proof-heading">A declared shape is already enough to render.</h2>
-        <p>This committed fragment is generated from the monitor sample through Painted’s transcription path.</p>
+        <p>This committed fragment is generated from the monitor sample by <code>paint()</code> itself.</p>
       </div>
     </div>
     <Specimen label="paint(data)" detail="generated HTML" source="monitor.py">
-      <Fragment set:html={transcribed} />
+      <Fragment set:html={painted} />
     </Specimen>
   </section>
 

@@ -30,7 +30,7 @@ from ..icon_set import current_icons
 from ..palette import CORE_ROLE_NAMES, current_palette
 from ..core._text_width import display_width, truncate_count, truncate_ellipsis
 from ..vocabulary import Thresholds, Vocabulary, vocab_style
-from .lens._records import text_of
+from .pictures._records import text_of
 
 if TYPE_CHECKING:
     from datetime import datetime

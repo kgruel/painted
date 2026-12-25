@@ -4,8 +4,10 @@ This package is the renderer: styled cells, blocks, layout, palettes, delivery.
 
     from painted import Block, Style, border, print_block
 
-For lenses and components, and for full-screen apps:
-    from painted.views import table_lens, spinner, list_view
+To show data you have: ``paint(services)``, or ``Table``, ``Tree``, ``Chart`` and ``Flame``.
+
+For components, and for full-screen apps:
+    from painted.views import spinner, list_view
     from painted.tui import Surface, Layer
 
 For a command line on top of it (flags, help, prompts, dispatch):
@@ -95,6 +97,13 @@ __all__ = [
     # Display
     "paint",
     "show",
+    "draw",
+    "Picture",
+    "Table",
+    "Column",
+    "Tree",
+    "Chart",
+    "Flame",
     # The renderer contract: (data, fidelity, width) -> Block
     "Fidelity",
     "Renderer",
@@ -147,6 +156,13 @@ if TYPE_CHECKING:
     # as Any, erasing the Renderer aliases' shape. Re-import them here so checkers
     # see the real types; runtime stays lazy.
     from .core.renderer import HeightRenderer as HeightRenderer, Renderer as Renderer
+    from .views.pictures._default import draw as draw
+    from .views.pictures._picture import Picture as Picture
+    from .views.pictures.chart import Chart as Chart
+    from .views.pictures.flame import Flame as Flame
+    from .views.pictures.table import Column as Column
+    from .views.pictures.table import Table as Table
+    from .views.pictures.tree import Tree as Tree
 
 _LAZY_IMPORTS: dict[str, tuple[str, str]] = {
     # Errors
@@ -257,6 +273,13 @@ _LAZY_IMPORTS: dict[str, tuple[str, str]] = {
     "resolve_ref": (".refs", "resolve_ref"),
     "paint": (".display", "paint"),
     "show": (".display", "show"),
+    "draw": (".views.pictures._default", "draw"),
+    "Picture": (".views.pictures._picture", "Picture"),
+    "Table": (".views.pictures.table", "Table"),
+    "Column": (".views.pictures.table", "Column"),
+    "Tree": (".views.pictures.tree", "Tree"),
+    "Chart": (".views.pictures.chart", "Chart"),
+    "Flame": (".views.pictures.flame", "Flame"),
 }
 
 

@@ -3,20 +3,33 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
+from datetime import timedelta
 from fractions import Fraction
 from math import inf, isfinite, nan
+from typing import Any
 
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from painted import ASCII_ICONS, IconSet, Style, current_palette, use_icons
+from painted import (
+    ASCII_ICONS,
+    Block,
+    Chart,
+    ContractError,
+    Fidelity,
+    IconSet,
+    Style,
+    current_palette,
+    use_icons,
+)
+from painted.meaning import Bytes
 from painted.palette import MONO_PALETTE, use_palette
 from painted.views import (
     ProgressState,
     SpinnerFrames,
     SpinnerState,
-    chart_lens,
     cost_meter,
     progress_bar,
     sparkline,
@@ -33,6 +46,10 @@ numbers = (
 series = st.lists(numbers, min_size=1, max_size=30)
 icon_sets = st.sampled_from([IconSet(), ASCII_ICONS])
 widths = st.integers(1, 40)
+
+
+def chart(data: Any, depth: int, width: int, *fields: str) -> Block:
+    return Chart(data, *fields).block(width, Fidelity(depth))
 
 
 def place(value: float, lo: float, hi: float) -> Fraction:
@@ -79,16 +96,15 @@ def test_a_sparkline_of_nothing_is_blank(draw) -> None:
 
 
 def test_a_gap_does_not_hide_the_lowest_value() -> None:
-    assert lines(chart_lens([10, 0, 10, 10, 10, None, None, None], 1, 2)) == ["▁?"]
+    assert lines(chart([10, 0, 10, 10, 10, None, None, None], 1, 2))[1:] == ["▁?"]
 
 
 @pytest.mark.parametrize("fill, empty", [("日", "░"), ("█", "日"), ("日", "語")])
 def test_a_wide_bar_never_cuts_the_number_after_it(fill: str, empty: str) -> None:
     for width in range(1, 30):
-        rows = lines(
-            chart_lens([1234, 617], 3, width, icons=IconSet(bar_fill=fill, bar_empty=empty))
-        )
-        plain = lines(chart_lens([1234, 617], 3, width))
+        with use_icons(IconSet(bar_fill=fill, bar_empty=empty)):
+            rows = lines(chart([1234, 617], 2, width))
+        plain = lines(chart([1234, 617], 2, width))
         assert [row.split()[-1] for row in rows] == [row.split()[-1] for row in plain], width
 
 
@@ -101,13 +117,12 @@ def test_a_flat_series_is_drawn_low() -> None:
     width=st.integers(2, 40),
     at=st.integers(0, 89),
     odd=st.sampled_from([(0, 1000, "█"), (1000, 0, "▁"), (1, nan, "?"), (1, inf, "?")]),
-    zoom=st.sampled_from([1, 2]),
 )
-def test_one_odd_value_survives_however_long_the_series(length, width, at, odd, zoom) -> None:
+def test_one_odd_value_survives_however_long_the_series(length, width, at, odd) -> None:
     usual, value, char = odd
     values = [usual] * length
     values[at % length] = value
-    text = rows(chart_lens(values, zoom, width))[-1]
+    text = rows(chart(values, 1, width))[-1]
     assert text.count(char) == 1
     assert len(text) == min(width, length)
 
@@ -124,7 +139,7 @@ def is_label(shown: str, label: str) -> bool:
 @given(data=chart_data, width=st.integers(40, 80))
 def test_a_bar_is_as_long_as_its_value_on_one_scale_from_zero(data, width: int) -> None:
     named = data if isinstance(data, dict) else {str(i): v for i, v in enumerate(data)}
-    block = chart_lens(data, 3, width)
+    block = chart(data, 2, width)
     assert (block.width, block.height) == (width, len(named))
     lo = min([0, *(v for v in named.values() if isfinite(v))])
     hi = max([0, *(v for v in named.values() if isfinite(v))])
@@ -132,7 +147,8 @@ def test_a_bar_is_as_long_as_its_value_on_one_scale_from_zero(data, width: int) 
     for text, (label, value) in zip(rows(block), named.items()):
         shown, bar, number = re.fullmatch(r"(\S+) *?([█░]+|) +(\S+)", text).groups()
         assert is_label(shown, label)
-        assert number == f"{value:.4g}"
+        if abs(value) < 1.79e308:  # the most a float holds, which 4 digits can go over
+            assert float(number) == pytest.approx(value, rel=1e-3)
         if not isfinite(value):
             assert not bar
             continue
@@ -144,49 +160,85 @@ def test_a_bar_is_as_long_as_its_value_on_one_scale_from_zero(data, width: int) 
     assert len(set(zeros)) <= 1
 
 
-@given(data=chart_data, zoom=st.integers(0, 3), width=st.integers(1, 80), icons=icon_sets)
-def test_a_chart_counts_every_value(data, zoom: int, width: int, icons: IconSet) -> None:
+@given(data=chart_data, depth=st.integers(0, 3), width=st.integers(1, 80), icons=icon_sets)
+def test_a_chart_counts_every_value(data, depth: int, width: int, icons: IconSet) -> None:
     with use_icons(icons):
-        block = chart_lens(data, zoom, width)
+        block = chart(data, depth, width)
     values = list(data.values() if isinstance(data, dict) else data)
     finite = [v for v in values if isfinite(v)]
     assert block.width == width
-    if zoom in (0, 2) and width >= 60:
-        stats = rows(block)[0]
-        assert int(re.match(r"\[(\d+) values", stats)[1]) == len(values)
-        odd = re.search(r"(\d+) not finite", stats)
-        assert (
-            int(odd[1])
-            if odd
-            else ("none finite" in stats) * len(values) == len(values) - len(finite)
+    if depth > 1 or (depth and isinstance(data, dict)):
+        assert block.height == len(values)
+    elif width >= 60:
+        said = rows(block)[0]
+        counted = re.match(
+            r"(?:(\d+) of )?(\d+) values?(?: \w+ \w+ \w+:| are numbers:|,) (.*)$", said
         )
-        if finite:
-            ends = re.findall(r"-?[\d.]+(?:e[+-]\d+)?", stats)[1:3]
-            assert {float(e) for e in ends} >= {float(f"{max(finite):.4g}")}
-    if zoom == 2 and isinstance(data, dict):
-        names = rows(block)[-1]
-        if found := re.fullmatch(r"(?:(.+) \.\.\. \+)?(\d+) (?:more|labels)", names):
-            shown = found[1].split(", ") if found[1] else []
-            assert len(shown) + int(found[2]) == len(data)
-            assert shown == list(data)[: len(shown)]
-        elif len(names) < width - 1:
-            assert names == ", ".join(data)
+        assert counted and int(counted[2]) == len(values)
+        if not finite:
+            assert counted[3] == "none of them a number"
+            return
+        assert int(counted[1] or counted[2]) == len(finite)
+        ends = [float(end) for end in counted[3].removeprefix("all ").split(" to ")]
+        assert ends == pytest.approx([min(finite), max(finite)][-len(ends) :], rel=1e-3)
 
 
-def test_a_chart_reads_as_numbers_with_no_unit_added() -> None:
-    assert rows(chart_lens({"down": -10, "flat": 0, "up": 20}, 3, 41)) == [
+@dataclass
+class Probe:
+    host: str
+    took: timedelta | None
+    size: Bytes = Bytes(0)
+
+
+def test_a_chart_reads_as_what_its_values_are() -> None:
+    assert rows(chart({"down": -10, "flat": 0, "up": 20}, 1, 41)) == [
         "down " + "█" * 10 + "░" * 20 + "   -10",
         "flat " + "░" * 30 + "     0",
         "up   " + "░" * 10 + "█" * 20 + "    20",
     ]
-    assert rows(chart_lens({"cpu": 70, "mem": None}, 3, 10)) == ["cpu: 70", "mem: nan"]
-    assert rows(chart_lens([5, 5, 5], 0, 40)) == ["[3 values, all 5]"]
+    assert rows(chart({"cpu": 70, "mem": None}, 1, 10)) == ["cpu: 70", "mem: -"]
+    assert rows(chart([5, 5, 5], 0, 40)) == ["3 values, all 5"]
+    assert rows(chart(5, 0, 40)) == ["1 value, 5"]
+    assert rows(chart([None, 1], 0, 40)) == ["1 of 2 values is a number: 1"]
+    # Compared as what they are, since two of them can be one float.
+    assert rows(chart([2**60, 2**60 + 1], 0, 60)) == [f"2 values, {2**60} to {2**60 + 1}"]
+    narrow = {"memory": 123456}
+    shown = [rows(chart(narrow, 1, width))[0] for width in (5, 6, 8, 9, 10)]
+    assert shown == ["memo…", "123456", "123456", "…: 123456", "m…: 123456"]
+    assert rows(Chart([3, 1, 2]).block(12, Fidelity(2, lines=1)))[1:] == ["... +2 more"]
+    assert rows(chart({"huge": 10**400}, 1, 12)) == ["huge: …"]
+    probes = [
+        Probe("api", timedelta(milliseconds=250), 1_000_000),  # ty: ignore[invalid-argument-type]
+        Probe("db", timedelta(seconds=1)),
+        Probe("mail", None),
+    ]
+    assert rows(chart(probes, 1, 19, "took")) == [
+        "api  ██░░░░░░ 250ms",
+        "db   ████████    1s",
+        "mail              -",
+    ]
+    assert rows(chart(probes, 0, 60, "took")) == ["2 of 3 values are numbers: 250ms to 1s"]
+    assert rows(chart(probes[:1], 3, 60, "size", "took"))[0].split()[0] == "250ms"
+    assert rows(chart(probes[:1], 3, 60, "size"))[0].endswith(" 1,000,000 bytes")
+    assert rows(chart(Probe("api", timedelta(seconds=1)), 1, 30))[0].split() == ["host", "-"]
 
 
-@pytest.mark.parametrize("nothing", [[], {}, "text", None, ["a", "b"]])
-def test_a_chart_of_no_numbers_says_so(nothing) -> None:
-    for zoom in range(4):
-        assert rows(chart_lens(nothing, zoom, 20)) == ["(no data)"]
+@pytest.mark.parametrize("nothing", [[], {}, "text", None])
+def test_a_chart_of_nothing_says_so(nothing) -> None:
+    for depth in range(4):
+        assert rows(chart(nothing, depth, 20)) == ["(no data)"]
+
+
+def test_a_chart_of_records_is_told_which_field() -> None:
+    probes = [Probe("api", None)]
+    with pytest.raises(ContractError, match=r"field to compare.*They have host, took, size"):
+        chart(probes, 1, 20)
+    for fields in (["speed"], ["took", "speed"]):
+        with pytest.raises(ContractError, match="no record has a field 'speed'"):
+            chart(probes, 1, 20, *fields)
+    with pytest.raises(ContractError, match="'took' names a field.*this is a dict"):
+        chart({"a": 1}, 1, 20, "took")
+    assert rows(chart([], 1, 20, "took")) == ["(no data)"]
 
 
 @given(

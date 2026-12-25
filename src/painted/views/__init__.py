@@ -6,7 +6,16 @@ Public namespace for Painted view-layer APIs.
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from .lens.table import table_lens as table_lens
+    from .pictures._default import draw as draw
+    from .pictures._picture import Picture as Picture
+    from .pictures.chart import Chart as Chart
+    from .pictures.flame import Flame as Flame
+    from .pictures.table import AUTO as AUTO
+    from .pictures.table import Column as Column
+    from .pictures.table import Fill as Fill
+    from .pictures.table import Table as Table
+    from .pictures.tree import Tree as Tree
+    from .pictures.tree import TreeState as TreeState
 
 __all__ = [
     # Aesthetic
@@ -55,13 +64,20 @@ __all__ = [
     "current_ref_schemes",
     "reset_refs",
     "resolve_ref",
-    # Stateless views
+    # Pictures
+    "Picture",
+    "Table",
+    "Column",
+    "AUTO",
+    "Fill",
+    "EllipsisSide",
+    "Tree",
+    "TreeState",
     "NodeRenderer",
-    "shape_lens",
-    "tree_lens",
-    "table_lens",
-    "chart_lens",
-    "flame_lens",
+    "Chart",
+    "Flame",
+    "draw",
+    # Stateless views
     "render_traceback",
     "sparkline",
     "sparkline_with_range",
@@ -85,19 +101,8 @@ __all__ = [
     # Stateful views
     "ListState",
     "list_view",
-    "TableState",
-    "Column",
-    "AUTO",
-    "Fill",
-    "Overflow",
-    "EllipsisSide",
-    "table",
     "TextInputState",
     "text_input",
-    "DataExplorerState",
-    "DataNode",
-    "data_explorer",
-    "flatten",
     # Profile bridge
     "ProfileResult",
     "profile",
@@ -169,13 +174,20 @@ _LAZY_IMPORTS: dict[str, tuple[str, str]] = {
     "current_ref_schemes": ("..refs", "current_ref_schemes"),
     "reset_refs": ("..refs", "reset_refs"),
     "resolve_ref": ("..refs", "resolve_ref"),
+    # Pictures
+    "Picture": (".pictures._picture", "Picture"),
+    "Table": (".pictures.table", "Table"),
+    "Column": (".pictures.table", "Column"),
+    "AUTO": (".pictures.table", "AUTO"),
+    "Fill": (".pictures.table", "Fill"),
+    "EllipsisSide": (".components._line_ellipsis", "EllipsisSide"),
+    "Tree": (".pictures.tree", "Tree"),
+    "TreeState": (".pictures.tree", "TreeState"),
+    "NodeRenderer": (".pictures.tree", "NodeRenderer"),
+    "Chart": (".pictures.chart", "Chart"),
+    "Flame": (".pictures.flame", "Flame"),
+    "draw": (".pictures._default", "draw"),
     # Stateless views
-    "NodeRenderer": (".lens", "NodeRenderer"),
-    "shape_lens": (".lens", "shape_lens"),
-    "table_lens": (".lens", "table_lens"),
-    "tree_lens": (".lens", "tree_lens"),
-    "chart_lens": (".lens", "chart_lens"),
-    "flame_lens": (".lens", "flame_lens"),
     "render_traceback": ("._traceback", "render_traceback"),
     "sparkline": (".components._sparkline", "sparkline"),
     "sparkline_with_range": (".components._sparkline", "sparkline_with_range"),
@@ -198,19 +210,8 @@ _LAZY_IMPORTS: dict[str, tuple[str, str]] = {
     # Stateful views
     "ListState": (".components._list_view", "ListState"),
     "list_view": (".components._list_view", "list_view"),
-    "TableState": (".components._table", "TableState"),
-    "Column": (".components._table", "Column"),
-    "AUTO": (".components._table", "AUTO"),
-    "Fill": (".components._table", "Fill"),
-    "Overflow": (".components._table", "Overflow"),
-    "EllipsisSide": (".components._table", "EllipsisSide"),
-    "table": (".components._table", "table"),
     "TextInputState": (".components._text_input", "TextInputState"),
     "text_input": (".components._text_input", "text_input"),
-    "DataExplorerState": (".components._data_explorer", "DataExplorerState"),
-    "DataNode": (".components._data_explorer", "DataNode"),
-    "data_explorer": (".components._data_explorer", "data_explorer"),
-    "flatten": (".components._data_explorer", "flatten"),
     # Profile bridge
     "ProfileResult": ("._profile", "ProfileResult"),
     "profile": ("._profile", "profile"),

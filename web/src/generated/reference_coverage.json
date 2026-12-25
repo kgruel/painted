@@ -41,8 +41,8 @@
           ],
           "mode": "link",
           "specimen_ids": [],
-          "href": "/guides/primitives-and-blocks/",
-          "link_label": "Read the primitives guide",
+          "href": "https://github.com/kgruel/painted/blob/main/docs/PRIMITIVES.md",
+          "link_label": "Read the primitives reference",
           "omission_reason": null
         },
         {
@@ -84,8 +84,8 @@
           ],
           "mode": "link",
           "specimen_ids": [],
-          "href": "/guides/composition-layout/",
-          "link_label": "Read the composition guide",
+          "href": "https://github.com/kgruel/painted/blob/main/docs/PRIMITIVES.md#composition-functions",
+          "link_label": "Read the composition reference",
           "omission_reason": null
         },
         {
@@ -97,28 +97,28 @@
           ],
           "mode": "link",
           "specimen_ids": [],
-          "href": "/guides/primitives-and-blocks/",
-          "link_label": "Read the block text guide",
+          "href": "https://github.com/kgruel/painted/blob/main/docs/PRIMITIVES.md#block",
+          "link_label": "Read the block reference",
           "omission_reason": null
         }
       ]
     },
     {
-      "id": "lenses-and-views",
+      "id": "pictures-and-views",
       "index": 2,
       "title": "Turn data into views",
-      "summary": "Lenses choose a representation from data, detail, and width; views provide reusable render shapes.",
+      "summary": "A picture says how data is arranged, at a given width and depth; views are reusable parts.",
       "capabilities": [
-        "lenses",
+        "pictures",
         "views"
       ],
       "entries": [
         {
-          "id": "lenses-and-views",
-          "title": "Lenses and reusable views",
-          "summary": "Two genuine lenses render a numeric mapping and a hierarchy as terminal blocks.",
+          "id": "pictures-and-views",
+          "title": "Pictures and reusable views",
+          "summary": "A Chart of a numeric mapping and a Tree of a hierarchy, as terminal blocks.",
           "covers": [
-            "lenses",
+            "pictures",
             "views"
           ],
           "mode": "specimen",
@@ -151,7 +151,7 @@
         {
           "id": "tables",
           "title": "Tables",
-          "summary": "Columns, alignment, selection state, and visible rows rendered by table().",
+          "summary": "Columns, alignment, selection state, and visible rows rendered by a Table's window().",
           "covers": [
             "tables"
           ],
@@ -520,7 +520,7 @@
           ],
           "mode": "link",
           "specimen_ids": [],
-          "href": "/guides/tui-core-surface-layers/",
+          "href": "https://github.com/kgruel/painted/blob/main/src/painted/tui/README.md#layer-pattern",
           "link_label": "Read the Surface and layers guide",
           "omission_reason": null
         }

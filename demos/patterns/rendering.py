@@ -1,266 +1,125 @@
 #!/usr/bin/env python3
-"""Rendering patterns — three ways to control how data becomes output.
+"""Pictures — the same records as a table, a chart, a tree, and one of your own.
 
-uv run demos/patterns/rendering.py               # show available patterns
-uv run demos/patterns/rendering.py --explicit     # lens API with zoom
-uv run demos/patterns/rendering.py --custom       # custom render function
-uv run demos/patterns/rendering.py --palette      # palette switching
+The types say how each value reads: ``degraded`` in the warning color, ``488M``, ``12ms``.
+A picture says how they are arranged, and takes the width and the depth it is offered.
+
+    uv run demos/patterns/rendering.py -q     # what there is, a line for each picture
+    uv run demos/patterns/rendering.py        # all four
+    uv run demos/patterns/rendering.py -v     # the table and the cards add latency
+    uv run demos/patterns/rendering.py -vv    # every amount exactly
 """
 
 from __future__ import annotations
 
 import sys
+from dataclasses import dataclass
+from datetime import timedelta
 
 from painted import (
-    Block,
-    DEFAULT_PALETTE,
-    MONO_PALETTE,
-    NORD_PALETTE,
-    Style,
-    Zoom,
-    border,
-    current_palette,
-    join_horizontal,
-    join_vertical,
-    pad,
-    paint,
-    print_block,
-    use_palette,
     ROUNDED,
+    Block,
+    Chart,
+    Fidelity,
+    Picture,
+    Style,
+    Table,
+    Tree,
+    border,
+    draw,
+    join_responsive,
+    join_vertical,
 )
+from painted.cli import run_cli
+from painted.meaning import Bytes, Words, bad, good, warn
 
 
-def header(text: str) -> Block:
-    """Dim section header."""
-    return Block.text(f"  {text}", Style(dim=True))
+class State(Words):
+    ok = good
+    degraded = warn
+    down = bad
 
 
-def spacer() -> Block:
-    return Block.text("", Style())
+@dataclass(frozen=True)
+class Service:
+    name: str
+    region: str
+    state: State
+    memory: Bytes
+    latency: timedelta
 
 
-# --- Sample data ---
-
-SERVICE = {
-    "api-gateway": {
-        "replicas": {"desired": 3, "ready": 2},
-        "endpoints": {
-            "/health": {"status": 200, "latency_ms": 12},
-            "/api/v1/auth": {"status": 503, "latency_ms": 2100},
-        },
-    },
-    "worker": {
-        "replicas": {"desired": 5, "ready": 5},
-        "queue_depth": 142,
-    },
-}
-
-METRICS = {
-    "cpu": 67,
-    "memory": 82,
-    "disk": 45,
-    "network": 23,
-    "gpu": 91,
-}
+SERVICES = [
+    Service("api-gateway", "eu", State.ok, Bytes(512_000_000), timedelta(milliseconds=12)),
+    Service("billing", "eu", State.degraded, Bytes(1_900_000_000), timedelta(milliseconds=340)),
+    Service("search", "us", State.ok, Bytes(910_000_000), timedelta(milliseconds=48)),
+    Service("mailer", "us", State.down, Bytes(64_000_000), timedelta(seconds=72)),
+]
 
 
-# --- --explicit: lens API with zoom control ---
+@dataclass(frozen=True)
+class Cards(Picture):
+    """A picture of your own: a card for each service, as many to a row as fit."""
+
+    data: list[Service]
+
+    def block(self, width: int | None = None, fidelity: Fidelity = Fidelity()) -> Block:
+        if fidelity.depth == 0:
+            up = sum(service.state is State.ok for service in self.data)
+            return Block.text(f"{up} of {len(self.data)} ok", width=width)
+        room = 80 if width is None else width
+        cards = [_card(service, fidelity) for service in self.data]
+        return join_responsive(*cards, available_width=room, gap=1)
 
 
-def demo_explicit():
-    """Call tree_lens / chart_lens directly instead of auto-dispatch."""
-    from painted.views import tree_lens, chart_lens
-
-    print_block(
-        join_vertical(
-            spacer(),
-            header("chart_lens: zoom 0 → stats only"),
-        )
-    )
-    paint(chart_lens(METRICS, zoom=0, width=60))
-
-    print_block(
-        join_vertical(
-            spacer(),
-            header("chart_lens: zoom 1 → sparkline"),
-        )
-    )
-    paint(chart_lens(METRICS, zoom=1, width=60))
-
-    print_block(
-        join_vertical(
-            spacer(),
-            header("chart_lens: zoom 2 → stats, sparkline, labels"),
-        )
-    )
-    paint(chart_lens(METRICS, zoom=2, width=60))
-
-    print_block(
-        join_vertical(
-            spacer(),
-            header("tree_lens: zoom 0 → summary"),
-        )
-    )
-    paint(tree_lens(SERVICE, zoom=0, width=60))
-
-    print_block(
-        join_vertical(
-            spacer(),
-            header("tree_lens: zoom 3 → full expansion"),
-        )
-    )
-    paint(tree_lens(SERVICE, zoom=3, width=60))
+def _card(service: Service, fidelity: Fidelity) -> Block:
+    # draw() gives a value the words, units and colors the other pictures give it.
+    facts = [draw(service.state, fidelity=fidelity), draw(service.memory, fidelity=fidelity)]
+    if fidelity.depth >= 2:
+        facts.append(draw(service.latency, fidelity=fidelity))
+    content = join_vertical(Block.text(service.name, Style(bold=True)), *facts)
+    return border(content, ROUNDED, Style(dim=True))
 
 
-# --- --custom: write your own render function ---
+def _by_region(services: list[Service]) -> Tree:
+    regions: dict[str, dict[str, State]] = {}
+    for service in services:
+        regions.setdefault(service.region, {})[service.name] = service.state
+    return Tree(regions, name="regions")
 
 
-def demo_custom():
-    """Custom (data, zoom, width) -> Block plugs into paint()."""
-
-    def status_card(data: dict, zoom: int, width: int) -> Block:
-        rows = []
-        for name, info in data.items():
-            replicas = info.get("replicas", {})
-            ready = replicas.get("ready", 0)
-            desired = replicas.get("desired", 0)
-            ok = ready == desired
-
-            color = "green" if ok else "red"
-            icon = "+" if ok else "!"
-            row = Block.text(
-                f" {icon} {name} ({ready}/{desired} ready)",
-                Style(fg=color, bold=True),
-            )
-
-            if zoom >= 2:
-                details = []
-                if "endpoints" in info:
-                    for path, ep in info["endpoints"].items():
-                        status = ep.get("status", "?")
-                        latency = ep.get("latency_ms", "?")
-                        ep_color = "green" if status == 200 else "red"
-                        details.append(
-                            Block.text(
-                                f"   {path}: {status} ({latency}ms)",
-                                Style(fg=ep_color),
-                            )
-                        )
-                if "queue_depth" in info:
-                    details.append(
-                        Block.text(
-                            f"   queue: {info['queue_depth']}",
-                            Style(dim=True),
-                        )
-                    )
-                if details:
-                    row = join_vertical(row, *details)
-
-            rows.append(row)
-
-        content = join_vertical(*rows)
-        if zoom >= 1:
-            content = pad(content, left=1, right=1)
-            content = border(content, chars=ROUNDED, style=Style(dim=True))
-        return content
-
-    print_block(
-        join_vertical(
-            spacer(),
-            header("custom lens: zoom 1 → bordered card"),
-        )
-    )
-    paint(SERVICE, lens=status_card, zoom=Zoom.SUMMARY)
-
-    print_block(
-        join_vertical(
-            spacer(),
-            header("custom lens: zoom 2 → card with endpoint details"),
-        )
-    )
-    paint(SERVICE, lens=status_card, zoom=Zoom.DETAILED)
+def _fetch() -> list[Service]:
+    return SERVICES
 
 
-# --- --palette: semantic colors change everywhere ---
-
-
-def _sample_card() -> Block:
-    """A card using palette roles — looks different per palette."""
-    p = current_palette()
-    rows = join_vertical(
-        Block.text("  api-gateway  2/3 ready", p.warning),
-        Block.text("  worker       5/5 ready", p.success),
-        Block.text("  scheduler    0/1 ready", p.error),
-        Block.text("  queue: 142 pending", p.muted),
-    )
-    return border(
-        pad(rows, left=1, right=1),
-        title="Services",
-        chars=ROUNDED,
-        style=p.accent,
-    )
-
-
-def demo_palette():
-    """Same card rendered with three different palettes."""
-    palettes = [
-        ("DEFAULT", DEFAULT_PALETTE),
-        ("NORD", NORD_PALETTE),
-        ("MONO", MONO_PALETTE),
+def _render(data: list[Service], fidelity: Fidelity, width: int | None) -> Block:
+    pictures = [
+        ("Table(services, more=['latency'])", Table(data, more=["latency"])),
+        ("Chart(services, 'memory')", Chart(data, "memory")),
+        ("Tree(by_region, name='regions')", _by_region(data)),
+        ("Cards(services)", Cards(data)),
     ]
-
-    cards = []
-    for name, palette in palettes:
-        use_palette(palette)
-        label = Block.text(f"  {name}", Style(dim=True))
-        cards.append(join_vertical(label, spacer(), _sample_card()))
-
-    use_palette(DEFAULT_PALETTE)
-
-    print_block(
-        join_vertical(
-            spacer(),
-            header("same card, three palettes"),
-            spacer(),
-            join_horizontal(*cards, gap=2),
-        )
+    return join_vertical(
+        *(
+            join_vertical(
+                Block.text(title, Style(dim=True), width=width),
+                picture.block(width, fidelity),
+            )
+            for title, picture in pictures
+        ),
+        gap=1,
     )
 
 
-# --- default: show available patterns ---
-
-
-def demo_help():
-    """Show what's available."""
-    rows = join_vertical(
-        spacer(),
-        Block.text("  rendering patterns", Style(bold=True)),
-        spacer(),
-        Block.text("  --explicit    lens API: call tree_lens / chart_lens directly", Style()),
-        Block.text(
-            "  --custom      custom render: write your own (data, zoom, width) -> Block", Style()
-        ),
-        Block.text(
-            "  --palette     palette switching: change all semantic colors at once", Style()
-        ),
-        spacer(),
-        Block.text("  Run with a flag to see the pattern.", Style(dim=True)),
+def main() -> int:
+    return run_cli(
+        sys.argv[1:],
+        renderer=_render,
+        fetch=_fetch,
+        description=__doc__,
+        prog="rendering.py",
     )
-    print_block(rows)
-
-
-def main():
-    args = set(sys.argv[1:])
-
-    if "--explicit" in args:
-        demo_explicit()
-    elif "--custom" in args:
-        demo_custom()
-    elif "--palette" in args:
-        demo_palette()
-    else:
-        demo_help()
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

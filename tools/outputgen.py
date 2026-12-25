@@ -59,14 +59,6 @@ class OutputSpec:
 
 
 MANIFEST: dict[str, OutputSpec] = {
-    "cell_demo": OutputSpec(
-        name="cell_demo",
-        demo_path="demos/primitives/cell.py",
-        function_or_zoom="<module>",
-        format="html",
-        width=80,
-        data_attr="output",
-    ),
     "fidelity_minimal": OutputSpec(
         name="fidelity_minimal",
         demo_path="demos/patterns/fidelity.py",
@@ -118,11 +110,11 @@ def _module_panel(name: str, demo_path: str) -> OutputSpec:
 
 
 PANELS: dict[str, OutputSpec] = {
-    # Stage 01's zero-config truth: paint(SAMPLE) transcribes the vitals dict to
-    # its key/value pairs — NOT severity bars (those are monitor.py's render / a
-    # lens). The walkthrough reveals the bars from here as the opt-in claim.
-    "monitor_transcribe": OutputSpec(
-        name="monitor_transcribe",
+    # Stage 01's zero-config truth: paint(SAMPLE) writes the vitals dict as its
+    # fields — NOT severity bars (those are monitor.py's render). The walkthrough
+    # reveals the bars from here as the opt-in claim.
+    "monitor_paint": OutputSpec(
+        name="monitor_paint",
         demo_path="demos/patterns/monitor.py",
         function_or_zoom="<paint>",
         format="html",
@@ -293,22 +285,16 @@ def _generate_output(*, repo_root: Path, spec: OutputSpec) -> str:
         return _render_text_as_html(text)
 
     if spec.function_or_zoom == "<paint>":
-        # paint()'s zero-config default: transcription of the *declared* shape.
-        # Renders the real dataset through the same transcribe() paint() calls,
-        # so the walkthrough's "zero config" panel is genuine paint output — a
-        # dict as its key/value pairs, NOT the severity bars (those are the app's
-        # render / an opt-in lens). transcribe is private (paint's default; you
-        # never name it), so reach it directly here as tools already do.
+        # What paint() prints: draw() on the real dataset.
         if spec.data_attr is None:
             raise ValueError(f"panel {spec.name!r} '<paint>' shape requires data_attr")
-        from painted.views.lens.shape import transcribe
+        from painted.views import draw
 
         mod = import_module_by_path(repo_root / spec.demo_path)
         data = getattr(mod, spec.data_attr)
         palette_cm = use_palette(spec.palette) if spec.palette is not None else nullcontext()
         with palette_cm:
-            block = transcribe(data, int(Zoom.DETAILED), spec.width)
-            return render_html(block)
+            return render_html(draw(data, spec.width))
 
     palette_cm = use_palette(spec.palette) if spec.palette is not None else nullcontext()
     refs_cm = use_refs(*spec.refs) if spec.refs is not None else nullcontext()

@@ -7,7 +7,7 @@ A semantic renderer built on cell buffers: rendering decisions derive from decla
 <!-- docgen:begin frag:abstraction-chain -->
 ```
 atoms (data)  →  engine (runtime)  →  painted (surface)  →  apps (CLI)
-Fact, Spec        Tick, Vertex         Block, Lens          loops/hlab/strange-loops
+Fact, Spec        Tick, Vertex         Block, Picture       loops/hlab/strange-loops
 ```
 
 painted is a library of its own: `atoms`, `engine` and the apps (`loops`, `hlab`, `strange-loops`) live outside this repository. painted renders whatever comes out of them — it doesn't know about loops concepts, just declared meaning (roles, tags, severities), zoom levels, and terminal cells.
@@ -49,11 +49,11 @@ What text, painting, wrapping and the frame diff promise is stated and proved in
 
 **Two concerns, one contract.** painted contains two distinct subsystems that share `Block` as their contract:
 
-1. **The Renderer** — cells, styled text, blocks, composition, lenses, writer. Pure library code that turns data into terminal pixels. No knowledge of CLI args, modes, or dispatch.
+1. **The Renderer** — cells, styled text, blocks, composition, pictures, writer. Pure library code that turns data into terminal pixels. No knowledge of CLI args, modes, or dispatch.
 
 2. **The CLI Framework** — argument parsing, context detection, mode dispatch, lifecycle management. Sits on top of the renderer. Connects user intent (`-v`, `--json`, pipe detection) to rendering.
 
-They live in one package because CLI and TUI are fidelity levels of the same lens — not different apps. But the boundary is real: `cli` is the top layer, so it may import anything in painted and nothing in painted may import it (`test_layers_import_only_downward`), and it reaches the renderer through lazy imports so an unused view costs nothing; `core/fidelity.py` holds just the `Fidelity` spec (shared rendering vocabulary), while the grammar that compiles into it lives in `cli/`.
+They live in one package because CLI and TUI are two deliveries of the same pictures — not different apps. But the boundary is real: `cli` is the top layer, so it may import anything in painted and nothing in painted may import it (`test_layers_import_only_downward`), and it reaches the renderer through lazy imports so an unused view costs nothing; `core/fidelity.py` holds just the `Fidelity` spec (shared rendering vocabulary), while the grammar that compiles into it lives in `cli/`.
 
 **The Renderer** (bottom to top):
 
@@ -64,60 +64,14 @@ compose / border / pad      # layout operations on Blocks
 writer / InPlaceRenderer    # delivery: dump to stdout or cursor-controlled rewrite
 ```
 
-**The CLI Framework** (on top of the renderer):
-
-```
-core/fidelity.py            # Fidelity — the compiled disclosure spec
-cli/types.py                # Tag, depth aliases, CliContext — the grammar + context detection
-cli/runner.py               # CliRunner / run_cli — compile flags, dispatch by mode
-cli/prompts.py              # Prompt[T]/Confirm/Select/Input, PromptSession — ctx.ask's declared questions
-cli/help.py                 # help as a doc-IR document
-cli/app_runner.py           # run_app — multi-command routing through run_cli
-```
-
 **The TUI Subsystem** (a separate interactive delivery mechanism):
 
 ```
 Surface + Layer             # alt-screen TUI with keyboard + diff rendering
 ```
 
-**Module map** (grouped by concern):
-
-| Concern | Module | Responsibility |
-|---------|--------|---------------|
-| Renderer | `core/cell.py` | Cell, Style, EMPTY_CELL |
-| Renderer | `core/span.py` | Span, Line |
-| Renderer | `core/block.py` | Block, Wrap |
-| Renderer | `core/compose.py` | join, pad, border, truncate, Align |
-| Renderer | `core/doc.py` | Doc-IR node vocabulary (Doc, Section, Def, Link, …) + doc_lens (the document compositor) |
-| Renderer | `core/writer.py` | Writer, ColorDepth, print_block |
-| Renderer | `publish.py` | to_html, published_fidelity — the doc-IR publisher (root, beside display.py) |
-| Framework | `cli/_transcription.py` | transcription_renderer — run_cli's default renderer (the `(data, fidelity, width)` contract over `transcribe`) |
-| Renderer | `inplace.py` | InPlaceRenderer |
-| Host rung | `host.py` | ViewportAdapter + RenderKey/Plan/Frame/FrameToken/Hit — the omitted arm's host adapter: ticketed cache generations, resize matrix, anchor policy, frame identity, hit testing (HOST_RUNG_DESIGN §6); plus the inward host-event seam (`HostEvent` union + `HostEventSink`, §7) and `HostViewport`, the shared stateful controller both interactive surfaces compose (tui-independent, so cli's `StreamSurface` reaches it without a private cross-package import) (root, imports `views.assemble_frame` like `diagnostics.py`) |
-| Diagnostics | `diagnostics.py` | PaintedHandler, install, DEFAULT_THRESHOLDS (logging + excepthook glue; root, imports views) |
-| Renderer | `_terminal.py` | Hold — one change to the terminal and its way back, through exceptions, kills and Ctrl-Z; every module that changes a terminal mode uses it (root; `specs/terminal.spock`) |
-| Renderer | `keyboard.py` | KeyboardInput, cbreak_supported, read_key — the delivery layer's key-reading primitive (root; `tui/` re-exports) |
-| Renderer | `mouse.py` | MouseEvent — mouse protocol primitives (root; `tui/` re-exports) |
-| Framework | `cli/_prompt_cell.py` | CELL rung: raw-mode prompt rendering via `ListState`/`TextInputState` (imported lazily) |
-| Meaning | `meaning.py` | Words and their senses, Bytes, Count, Percent; `reads`/`understood` — what a value is, said on the app's own classes. Imports only `core/errors.py`; the lenses and `vocabulary.py` read it |
-| Renderer | `palette.py` | Palette (5 semantic Style roles + `series` categorical ramp), presets |
-| Renderer | `refs.py` | RefScheme, use_refs, resolve_ref (the denotation channel's resolver seam) |
-| Renderer | `icon_set.py` | IconSet (glyph vocabulary), ASCII fallback |
-| Renderer | `capabilities.py` | Capabilities (color/glyph/link facets), current_capabilities, use_capabilities — the sixth ambient channel (RENDERER_CONTRACT_DESIGN §9) |
-| Renderer | `views/record.py` | record_line, PayloadLens, GutterFn |
-| Renderer | `views/lens/` | table_lens (static record sequences), tree_lens, chart_lens, flame_lens, shape_lens (exploration) |
-| Renderer | `views/_traceback.py` | render_traceback (an exception as a record tree) |
-| Renderer | `views/components/` | Stateful view components (spinner, progress, list, table, etc.) |
-| Renderer | `views/` | Public view-layer namespace (re-exports lenses + components) |
-| Framework | `core/fidelity.py` | Fidelity (the compiled disclosure spec) |
-| Framework | `cli/types.py` | Tag, depth_aliases, OutputMode, Format, CliContext, add_cli_args, parse_fidelity |
-| Framework | `cli/runner.py` | CliRunner, run_cli |
-| Framework | `cli/help.py` | HelpArg, help_doc (help as a doc-IR Doc) |
-| Framework | `cli/app_runner.py` | AppCommand, run_app (multi-command dispatch) |
-| Framework | `cli/prompts.py` | Prompt[T], Confirm, Select, Input, PromptSession — the declared-question grammar behind `ctx.ask` |
-| Framework | `cli/_prompt_line.py` | LINE rung: cooked-mode prompt rendering (private sibling of `cli/prompts.py`) |
-| TUI | `tui/` | Surface, Layer, Focus, Search, Buffer |
+**Module map**: `docs/ARCHITECTURE.md` lists every module, what it holds and which layer it
+is in. Tier 0 fails when a module is missing from it.
 
 **Folder guides** (working *inside* an area): `src/painted/core/CLAUDE.md` — the internal invariants that bite when modifying a primitive; `src/painted/cli/CLAUDE.md` — the framework's boundary rules and the parser's reflections; `src/painted/views/CLAUDE.md`, `src/painted/tui/CLAUDE.md` — consumer guides for those layers; `tests/CLAUDE.md` — the gate tier-by-tier; `demos/CLAUDE.md` — the demo tier model.
 
@@ -130,7 +84,7 @@ Surface + Layer             # alt-screen TUI with keyboard + diff rendering
 **Trigger**: I need to modify rendering behavior, the CLI harness, or a component.
 
 **`run_cli` flow** (`cli/runner.py`):
-1. Create `CliRunner(renderer, fetch, ...)` internally — `renderer` is the contract `(data, fidelity, width) → Block`, keyword-only; legacy positional/keyword `render=` (the `(ctx, data) → Block` shape) is accepted too, and declaring neither installs the transcription default (docs/RENDERER_CONTRACT_DESIGN.md)
+1. Create `CliRunner(renderer, fetch, ...)` internally — `renderer` is the contract `(data, fidelity, width) → Block`, keyword-only; legacy positional/keyword `render=` (the `(ctx, data) → Block` shape) is accepted too, and with neither painted draws what `fetch` returned, and `picture=` says which picture instead (docs/RENDERER_CONTRACT_DESIGN.md)
 2. Intercept `-h`/`--help` → painted help with zoom awareness
 3. Parse framework args (`-q`, `-v`, `-vv`, `--json`, `--plain`, `--static`, `--live`, `-i`) plus declared flags (each `Tag` → `--{name}`, each depth alias, `budgets=True` → `--max-chars`/`--max-lines`); declaration collisions raise at parser construction
 4. Compile flags into `Fidelity` (`parse_fidelity` resolves tag implications at compile time); `build_fidelity` runs last as the residue escape hatch
@@ -207,9 +161,9 @@ All state types are frozen; update with `dataclasses.replace()` (which returns n
 <!-- docgen:begin frag:stability-tiers#summary -->
 `painted.core` + `painted.views` + `painted.display` + `painted.publish` are the **semver-stable** library surface (removing or renaming an `__all__` name is semver-MAJOR, guarded by `tests/unit/test_public_api.py`); `painted.cli` + `painted.tui` are the **evolving** framework surface that may change across minor versions, and so may `painted.meaning` while it is new.
 <!-- docgen:end -->
-- **Semantic renderer**: rendering decisions (fidelity, delivery, format, the flag surface) derive from declared meaning. The honesty rule is its enforcement: a surface element (flag, candidate, mode) exists only because a capability was declared, and a declared capability must change output. Inference (`shape_lens`; `show()` is its deprecated wrapper, removed at 1.0) is the exploration fallback, never the spine. The umbrella design of record is docs/RENDER_MODEL.md — don't state unshipped selection behavior (lens choice from declared meaning) as present tense.
+- **Semantic renderer**: rendering decisions (fidelity, delivery, format, the flag surface) derive from declared meaning. The honesty rule is its enforcement: a surface element (flag, candidate, mode) exists only because a capability was declared, and a declared capability must change output. What painted draws unasked (`draw`, `paint`) comes only from what a value says it is; `show()` is `paint()`'s deprecated name, removed at 1.0. The umbrella design of record is docs/RENDER_MODEL.md — don't state unshipped behavior as present tense.
 - Surface diff-renders: only changed cells written to terminal.
-- `shape_lens` auto-dispatches by data shape: numeric → chart, hierarchical → tree, else built-in rendering — exploration mode only.
+- Meaning decides how a value reads, a picture decides how values are arranged, a `Block` is what's drawn.
 <!-- docgen:begin frag:width-contract#summary -->
 width is a two-part contract: *width-aware* — wcwidth counts display columns, so a block's display width is not `len()`; and *honors-width* — a passed `width` is *exact*, clipping or padding by default (pass `wrap=Wrap.CHAR`/`Wrap.WORD` to reflow), omitted for natural sizing.
 <!-- docgen:end -->
@@ -220,13 +174,12 @@ width is a two-part contract: *width-aware* — wcwidth counts display columns, 
 
 ```
 docs/
-  ARCHITECTURE.md     # Stack visualization, data flow, layer pattern
+  ARCHITECTURE.md     # Stack, data flow, state and layer patterns, the module map
   PRIMITIVES.md       # Quick reference for all primitives
-  DATA_PATTERNS.md    # Frozen state + pure functions patterns
   MOUSE.md            # Terminal mouse protocol + painted's mouse API (shipped)
   HOST_RUNG_DESIGN.md # The interactive rung: dual allocation contract, viewport adapter, inward host-event seam, absorbed VIEWPORT_DESIGN.md (implemented 0.13)
   MODE_RESOLUTION.md  # AUTO mode collapse rules, capability filtering
-  PROFILING.md        # profile() + flame_lens on a painted app
+  PROFILING.md        # profile() + Flame on a painted app
   DOC_IR_DESIGN.md    # The document tree behind help and `painted docs`, and its HTML publisher (implemented)
   LIVE_DELIVERY_DESIGN.md  # Two-tier live contract; alt-screen LIVE path; giving the terminal back (implemented)
   FIDELITY_DESIGN.md  # Disclosure grammar: Tag declarations, consumption ladder (ratified, implemented)
@@ -235,9 +188,10 @@ docs/
   ERRORS_DESIGN.md    # Exception hierarchy: PaintedError/DeclarationError/ContractError/LifecycleError, site table (implemented)
   VOCABULARIES_DESIGN.md  # Declared vocabularies: the mark channel, roles, thresholds, the color contract (implemented)
   REFS_DESIGN.md      # Refs: the denotation channel's readers — id→ref naming, RefScheme resolver seam, OSC 8 + HTML anchors (implemented)
-  PAINT_DESIGN.md     # paint(): the single entry, transcription base case (declared-not-invented, recursive + wide), closed kwarg surface, show() warn-and-narrow alias (implemented)
+  PAINT_DESIGN.md     # paint(): the single entry, declared-not-invented, closed kwarg surface, show() warn-and-narrow alias (implemented)
+  PICTURES_DESIGN.md  # Meaning, pictures, Block: Table/Tree/Chart/Flame, what painted chooses, picture=, -i on a table; what replaced the lenses (implemented)
   PROMPTS_DESIGN.md   # Inline prompts: the parser's fourth reflection — stdin-TTY gate, /dev/tty refusal, prompt fidelity ladder, declared answers (implemented)
-  RENDERER_CONTRACT_DESIGN.md  # The framework-seam renderer boundary: (data, fidelity, width) → Block, renderer= seam, transcription default, width-at-the-offer, ref_schemes declaration (RATIFIED 2026-07-12 — 0.11/M4)
+  RENDERER_CONTRACT_DESIGN.md  # The framework-seam renderer boundary: (data, fidelity, width) → Block, renderer= seam, default drawing, width-at-the-offer, ref_schemes declaration (RATIFIED 2026-07-12 — 0.11/M4)
   THINGS_DESIGN.md    # One front door: a dataclass and a finder are the declaration, the command line is their words (PLANNED, drafted 2026-12-23; slice 0, `painted.meaning`, built)
   RENDER_MODEL.md     # The umbrella: semantic-renderer ladder, dual allocation contract, the eight laws, the interaction boundary (RATIFIED 2026-07-10 — design of record; amendments go against its laws)
   RENDER_MODEL_AUDIT.md  # Full evidence tables for the render-model law audit — commit-pinned, reproducible (companion to RENDER_MODEL.md §8)

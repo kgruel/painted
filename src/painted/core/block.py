@@ -253,7 +253,7 @@ class Block:
 
         ``width=None`` sizes naturally (the width contract: absent is natural) —
         empty content has no width, so the rows are zero-width. The idiom for
-        vertical spacing in width-None lens paths: ``Block.empty(None, 1)``.
+        vertical spacing when drawing without a width: ``Block.empty(None, 1)``.
         """
         ref = _resolve_ref_alias(ref, id, spelling="Block.empty(id=)")
         if width is None:

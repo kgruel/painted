@@ -369,8 +369,8 @@ def diagnostics_doc() -> Doc:
                     ),
                     Prose(
                         "The three surfaces share one substrate. render_traceback's "
-                        "locals route through the same shape_lens the inferring path uses "
-                        "— hardened here to be cycle-safe and schema-aware, so a cyclic local can't "
+                        "locals are drawn by draw(), the same as paint() uses: it is cycle-safe "
+                        "and reads what a value declares, so a cyclic local can't "
                         "crash the error renderer. PaintedHandler composes "
                         "render_traceback for exc_info rather than re-deriving frame "
                         "structure. One hardening, two deliverers."

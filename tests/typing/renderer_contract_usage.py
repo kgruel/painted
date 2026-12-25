@@ -71,7 +71,8 @@ def _typecheck() -> None:
     assert_type(run_cli([], _legacy, _fetch), int)  # legacy positional
     assert_type(run_cli([], render=_legacy, fetch=_fetch), int)  # legacy keyword
     assert_type(run_cli([], renderer=typed_renderer, fetch=_fetch), int)  # via Renderer alias
-    assert_type(run_cli([], fetch=_fetch), int)  # neither → transcription default (§4)
+    assert_type(run_cli([], fetch=_fetch), int)  # painted draws it (§4)
+    assert_type(run_cli([], fetch=_fetch, picture=str.split), int)  # and a picture of it
     # height_renderer= is its own published form (HOST_RUNG §4), fetch required.
     assert_type(run_cli([], height_renderer=_height_renderer, fetch=_fetch), int)
     assert_type(run_cli([], height_renderer=typed_height, fetch=_fetch), int)  # via the Protocol

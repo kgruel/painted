@@ -240,9 +240,9 @@ The rule, enforceable editorially without any API migration:
 | Term | The boundary it names |
 |------|----------------------|
 | **Semantic renderer** | the application-authored function: domain state + fidelity + offered allocation + capabilities → **content Block**. Selects views, composes them, owns meaning and accepted allocation. The unit that travels the ladder unchanged. |
-| **View** | a reusable library projection — lenses and components; what a semantic renderer selects and arranges. `painted.views` keeps the name as the namespace. |
-| **Lens** | a data-shaped view (`tree_lens`, `chart_lens`, `shape_lens`) |
-| **Transcription** | the conservative built-in projection `paint()` applies — declared-not-invented |
+| **View** | a reusable library projection — pictures and components; what a semantic renderer selects and arranges. `painted.views` keeps the name as the namespace. |
+| **Picture** | data and how it's arranged (`Table`, `Tree`, `Chart`, `Flame`), not drawn yet |
+| **Transcription** | writing a value out as what it is, which is what `paint()` does with anything whose class doesn't ask for a picture — declared-not-invented |
 | **Block** | the immutable visual interchange format; already resolved, carries no policy |
 | **Composition** | `Block → Block` transforms; no domain or disclosure knowledge |
 | **Host** | owns delivery lifecycle and any viewing state, representation transforms, or host-authored content for allocation and facilities the renderer did not accept. Never consults the domain subject. (A caller or host orchestrator — `run_cli` — resolves renderer inputs; `print_block` and `InPlaceRenderer` receive completed Blocks.) |
@@ -455,7 +455,7 @@ former optional-render question: they turned out to be the same question.)*
    gates.)* *(Q2 resolved 0.14, ratified 2026-07-18 — store decision
    `design/honesty-remediation-scope`: the remediation shipped as S1–S5.
    The named owners now mark — hosts viewporting natural-height content and
-   the `list_view`/`table`/`data_explorer` scroll windows via the shared
+   the `list_view`, `Table.window` and `Tree.window` scroll windows via the shared
    `evidence_row`/`assemble_frame` "N more rows" row (S1); `table` column
    drops via the `+Nc` badge (S2); `tree` subtree drops (S3) and `flame`
    sub-minimum segments (S4) as semantic-drop evidence; `record`/`border`

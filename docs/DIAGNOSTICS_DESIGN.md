@@ -8,7 +8,7 @@ tracebacks — as structured Blocks disclosed by zoom, not format strings. This
 document is the design of record. Companion to `docs/FIDELITY_DESIGN.md`
 (disclosure) and `docs/COMPLETION_DESIGN.md` (the parser's reflections): those
 gave two axes their contract; this applies the same *declared-meaning* thesis to
-diagnostics.
+diagnostics. (`shape_lens` below is `draw()` since 0.16, and no longer guesses.)
 
 ## 1. The thesis — three declarations
 
@@ -147,9 +147,8 @@ params — the hook is glue, not a second renderer.
   `(detect, to_dict)` pairs rather than a hard `import attr`.
 - **`inspect_lens` / a reflection register — NOT BUILT.** Rendering a live object
   by reflecting its methods/signature (as opposed to its declared fields) is
-  exploration mode by another name; it belongs with the inferring lens's
-  duck-typing (`lens=shape_lens`), not
-  on the diagnostics spine. *Trigger:* a concrete debugging workflow that the
+  exploration mode by another name; guessing has no home in painted
+  any more, and never had one on the diagnostics spine. *Trigger:* a concrete debugging workflow that the
   schema branch can't serve.
 - **Syntax highlighting (pygments) — REJECTED, chosen non-goal.** Zero runtime
   deps beyond wcwidth is a hard constraint, and the design bet is that

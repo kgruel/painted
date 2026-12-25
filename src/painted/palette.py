@@ -47,7 +47,7 @@ def series_index(key: str, count: int) -> int:
     digest is a spreading function here, not a security primitive.
 
     The single source of ``series`` assignment: ``Palette.series_for`` and
-    ``flame_lens`` both route through it, so the mapping cannot drift between
+    ``Flame`` both route through it, so the mapping cannot drift between
     consumers.
     """
     if count <= 0:
@@ -74,7 +74,7 @@ class Palette:
     roles. (That DEFAULT's first four happen to echo the role hues is a
     historical coincidence — it reproduces the original flame cycle — not a
     coupling.) The label->index assignment that consumes ``series`` lives in
-    ``flame_lens`` today; it is the general form a reusable ramp helper would
+    ``Flame`` today; it is the general form a reusable ramp helper would
     factor out, once a second consumer exists.
     """
 

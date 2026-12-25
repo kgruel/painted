@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 from math import inf, nan
 from typing import Any
@@ -10,17 +11,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from painted import Block, Zoom
-from painted.views import (
-    DataExplorerState,
-    chart_lens,
-    data_explorer,
-    record_line,
-    record_map,
-    shape_lens,
-    tree_lens,
-)
-from painted.views.lens.shape import transcribe
+from painted import Block, Chart, Fidelity, Flame, Table, Tree, Zoom, draw
+from painted.views import TreeState, record_line, record_map
 from tests.helpers import assert_blocks_equal, visible_lines
 
 
@@ -50,11 +42,24 @@ hostile = st.recursive(
 )
 
 
+def shown(picture: Callable[[Any], Any]) -> Callable[[Any, int, int], Block]:
+    return lambda value, zoom, width: draw(picture(value), width, Fidelity(zoom, lines=zoom // 4))
+
+
+VIEWS = {
+    "draw": shown(lambda value: value),
+    "table": shown(lambda value: Table([{"a": value, "b": 1}])),
+    "tree": shown(Tree),
+    "chart": shown(lambda value: Chart([value, 1])),
+    "flame": shown(Flame),
+}
+
+
 def explore(value: Any, zoom: int, width: int) -> Block:
-    state = DataExplorerState(value)
+    tree, state = Tree(value), TreeState()
     for _ in range(zoom):
-        state = state.toggle_expand().move_down()
-    block = data_explorer(state, width, 5)
+        state = tree.scrolled(tree.toggled(state), 5).move_down()
+    block = tree.window(state, width, 5)
     assert block.height == 5
     return block
 
@@ -69,9 +74,7 @@ def record(value: Any, zoom: int, width: int) -> Block:
 
 
 @pytest.mark.parametrize(
-    "view",
-    [transcribe, shape_lens, tree_lens, chart_lens, explore, record],
-    ids=lambda v: v.__name__,
+    "view", [*VIEWS.values(), explore, record], ids=[*VIEWS, "opened", "record"]
 )
 @given(value=hostile, zoom=st.integers(0, 6), width=st.integers(1, 8) | st.just(40))
 def test_any_value_renders_the_same_twice_at_the_width_asked(view, value, zoom, width) -> None:
@@ -81,5 +84,5 @@ def test_any_value_renders_the_same_twice_at_the_width_asked(view, value, zoom, 
 
 
 def test_a_value_that_cannot_print_says_so() -> None:
-    assert visible_lines(tree_lens({"a": Silent()}, 1, 40)) == ["root", "└─ a: <unrepresentable>"]
-    assert visible_lines(transcribe({"a": Silent()}, 2, 40)) == ["a: <unrepresentable>"]
+    assert visible_lines(Tree({"a": Silent()}).block(40)) == ["a: <unrepresentable>"]
+    assert visible_lines(draw({"a": Silent()}, 40)) == ["a: <unrepresentable>"]

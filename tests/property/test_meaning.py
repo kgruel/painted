@@ -13,7 +13,7 @@ import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from painted import Block, Palette, Style, Theme, use_theme
+from painted import Block, Fidelity, Palette, Style, Table, Theme, Tree, draw, use_theme
 from painted.core import display_width
 from painted.core.errors import DeclarationError
 from painted.meaning import (
@@ -31,8 +31,7 @@ from painted.meaning import (
     warn,
 )
 from painted.palette import DEFAULT_PALETTE, MONO_PALETTE
-from painted.views import DataExplorerState, data_explorer, table_lens, tree_lens
-from painted.views.lens.shape import transcribe
+from painted.views import TreeState
 from painted.vocabulary import Thresholds, Vocabulary, meant_style, vocab_style
 from tests.helpers import row_text
 
@@ -215,13 +214,13 @@ def test_a_word_looks_the_same_from_its_class_and_from_its_vocabulary(word, them
         assert vocab_style(vocabulary, word.name) == meant_style(word)
 
 
-LENSES = {
-    "paint": lambda data, width: transcribe(data, 2, width),
-    "paint, on one row": lambda data, width: transcribe(data, 1, width),
-    "paint, in a list": lambda data, width: transcribe([data], 2, width),
-    "table": lambda data, width: table_lens([data], 1, width),
-    "tree": lambda data, width: tree_lens(data, 2, width),
-    "explorer": lambda data, width: data_explorer(DataExplorerState(data=data), width, 6),
+VIEWS = {
+    "paint": lambda data, width: draw(data, width),
+    "paint, on one row": lambda data, width: draw(data, width, Fidelity(0)),
+    "paint, in a list": lambda data, width: draw([data, {}], width),
+    "table": lambda data, width: Table([data]).block(width),
+    "tree": lambda data, width: Tree(data).block(width),
+    "tree window": lambda data, width: Tree(data).window(TreeState(), width, 6),
 }
 
 
@@ -238,7 +237,7 @@ def saying(block: Block, word: str) -> list[tuple[int, int, int]]:
     ]
 
 
-@pytest.mark.parametrize("lens", LENSES.values(), ids=LENSES)
+@pytest.mark.parametrize("view", VIEWS.values(), ids=VIEWS)
 @given(
     word=st.sampled_from(Coined),
     before=st.text("ab漢🎉\n", max_size=6),
@@ -247,21 +246,19 @@ def saying(block: Block, word: str) -> list[tuple[int, int, int]]:
     theme=themes,
 )
 @example(word=Coined.zq4500, before="", key="f", width=13, theme=Theme())  # zq…, then blank
-def test_every_lens_gives_a_word_its_style_and_nothing_else_any(
-    lens, word, before, key, width, theme
+def test_every_view_gives_a_word_its_style_and_nothing_else_any(
+    view, word, before, key, width, theme
 ) -> None:
-    if lens is LENSES["table"]:  # which refuses a line break
-        before, key = before.replace("\n", ""), "f"
     with use_theme(theme):
-        meant = lens({"b": before, key: word, "n": 7}, width)
-        said = lens({"b": before, key: str(word.value), "n": 7}, width)
+        meant = view({"b": before, key: word, "n": 7}, width)
+        said = view({"b": before, key: str(word.value), "n": 7}, width)
         style = meant_style(word)
     places = saying(meant, word.name)
     for y in range(meant.height):
         for x, (cell, was) in enumerate(zip(meant.row(y), said.row(y), strict=True)):
             inside = any(row == y and first <= x < last for row, first, last in places)
             assert cell.char == was.char
-            if lens is LENSES["table"] and cell.char == "…":
+            if view is VIEWS["table"] and cell.char == "…":
                 break  # a table gives its own mark, `… +2c`, the style of the cell it cuts
             if cell.char == "…" and not inside:  # what it stands for can start with the word
                 assert cell.style in (was.style, was.style.merge(style))
@@ -269,12 +266,12 @@ def test_every_lens_gives_a_word_its_style_and_nothing_else_any(
             assert cell.style == (was.style.merge(style) if inside else was.style)
 
 
-@pytest.mark.parametrize("lens", LENSES.values(), ids=LENSES)
+@pytest.mark.parametrize("view", VIEWS.values(), ids=VIEWS)
 @given(word=st.sampled_from(Coined), size=st.integers(0, 10**12), width=st.integers(1, 60))
-def test_a_plain_value_is_drawn_as_the_field_it_is_in(lens, word, size, width) -> None:
+def test_a_plain_value_is_drawn_as_the_field_it_is_in(view, word, size, width) -> None:
     Job = make_dataclass("Job", [("state", Coined), ("size", Bytes | None)])
-    said = lens(Job(word.name, size), width)
-    meant = lens(Job(word, Bytes(size)), width)
+    said = view(Job(word.name, size), width)
+    meant = view(Job(word, Bytes(size)), width)
     assert [said.row(y) for y in range(said.height)] == [meant.row(y) for y in range(meant.height)]
 
 

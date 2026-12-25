@@ -48,7 +48,7 @@ they can't disagree.
 | In `run_cli` | Here |
 |---|---|
 | `fetch` | the function that finds them |
-| `renderer(data, fidelity, width)` | a **picture**, with the same signature (§4) |
+| `renderer(data, fidelity, width)`, `picture=` | a **picture** (§4) |
 | `fetch_stream`, spinners | an answer that isn't finished: whoever is still being asked is a blank |
 | Ctrl-C while live | whoever hadn't answered is unknown: "you didn't wait for this" |
 | progress | what's being done is a list of steps, and that's a list of things |
@@ -114,9 +114,14 @@ run(checks, pictures={
 })
 ```
 
-The two larger ones are the ratified renderer contract (`RENDERER_CONTRACT_DESIGN.md` §1),
-unchanged. So a renderer written today is a picture as it stands, and it gains the words:
-it is handed only the things you asked for.
+> **Amended (2026-12-24).** `Table`, `Tree`, `Chart` and `Flame` are built, and `run_cli` takes
+> one with `picture=` (`PICTURES_DESIGN.md`). So the two larger ones are what `picture=` takes
+> already: a function from the thing, or from all of them, to a picture or a `Block`. The table
+> below is that `Table`.
+
+The two larger ones are also the ratified renderer contract (`RENDERER_CONTRACT_DESIGN.md` §1),
+unchanged. So a renderer written today works as it stands, and it gains the words: it is
+handed only the things you asked for.
 
 A picture is how things look when you haven't said how. Asking for a part, or grouping,
 gets the table. A picture that shows only some of them is followed by a line that says so.
@@ -257,7 +262,7 @@ Keeping that kind of promise is the point.
 
 ## 10. If it's ratified
 
-0. `painted.meaning`, read by `paint()`, the lenses and `Vocabulary`. Useful by itself, before
+0. `painted.meaning`, read by `paint()`, the pictures and `Vocabulary`. Useful by itself, before
    there is a `run`. **Built** (go-ahead: Kyle, 2026-12-24). It has only what something in
    painted reads today: `Words` and the six senses, `Bytes`, `Count`, `Percent`, and lengths
    of time. `Words` is a `StrEnum`, so data, JSON and the class agree on what a word is. A

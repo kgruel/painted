@@ -1,162 +1,20 @@
 # painted
 
-A semantic renderer for the terminal. You declare what your output *means* —
-which fields matter at a glance, which are detail, which facets a reader
-would ask for by name — and painted derives how to show it: how much detail,
-what format, styled or plain, and which CLI flags exist at all. One dependency.
+Tell painted what your data is, and it works out how to show it in a terminal: a table or
+a tree, the colors, the units, how much detail, plain text in a pipe, JSON, and the help.
+One dependency.
 
-## What "semantic" means, concretely
+## Say what your data is
 
-Here's a deploy-status tool. The render function declares meaning in three
-places: each service's *state* maps to a severity style, per-service latency
-is a named facet called `timings`, and error detail belongs to zoom level 2.
-It never mentions flags, pipes, JSON, or help text.
+Here's a deploy-status tool. It says that `degraded` is a warning, that memory is a size,
+and how to fetch the services. It mentions no table, color, flag or pipe.
 
 ```python
 import sys
-from painted import Block, Fidelity, Style, join_vertical
-from painted.cli import Tag, run_cli
-
-STATE_STYLE = {
-    "ok": Style(fg="green"),
-    "degraded": Style(fg="yellow"),
-    "down": Style(fg="red", bold=True),
-}
-
-def fetch() -> dict:
-    return {"services": [
-        {"name": "api-gateway", "state": "ok", "replicas": "3/3", "ms": 12},
-        {"name": "billing", "state": "degraded", "replicas": "2/3", "ms": 340},
-        {"name": "search", "state": "ok", "replicas": "2/2", "ms": 28},
-    ]}
-
-def renderer(data: dict, fidelity: Fidelity, width: int | None) -> Block:
-    rows = []
-    for svc in data["services"]:
-        line = f"{svc['state']:<9} {svc['name']:<14} {svc['replicas']}"
-        if fidelity.shows("timings"):                    # a named facet
-            line += f"  {svc['ms']:>4}ms"
-        rows.append(Block.text(line, STATE_STYLE[svc["state"]]))
-        if fidelity.depth >= 2 and svc["state"] != "ok": # detail level
-            rows.append(Block.text("          last error: upstream timeout (2m ago)", Style(dim=True)))
-    return join_vertical(*rows)
-
-run_cli(
-    sys.argv[1:], renderer=renderer, fetch=fetch,
-    prog="deploys", description="Deployment status",
-    tags=[Tag("timings", "Show per-service latency", implied_at=2)],
-)
-```
-
-That's the whole program. Now watch the rendering decisions derive — every
-output below is real captured output of the code above.
-
-The default view shows what you declared to matter at a glance (on a TTY,
-`ok` is green and `degraded` is yellow — the severity styles):
-
-```console
-$ deploys
-ok        api-gateway    3/3
-degraded  billing        2/3
-ok        search         2/2
-```
-
-`-v` means zoom 2 — so the error detail you gated appears, and `timings`
-switches on because you declared it implied at that depth:
-
-```console
-$ deploys -v
-ok        api-gateway    3/3    12ms
-degraded  billing        2/3   340ms
-          last error: upstream timeout (2m ago)
-ok        search         2/2    28ms
-```
-
-`--timings` exists as a flag *because* the Tag was declared — a reader can
-ask for that one facet by name without the rest of the verbosity:
-
-```console
-$ deploys --timings
-ok        api-gateway    3/3    12ms
-degraded  billing        2/3   340ms
-ok        search         2/2    28ms
-```
-
-The same declaration serializes — `renderer` isn't even called for this:
-
-```console
-$ deploys --json
-{"services": [{"name": "api-gateway", "state": "ok", "replicas": "3/3", "ms": 12}, ...]}
-```
-
-A pipe gets plain text automatically — no ANSI garbage in `grep`:
-
-```console
-$ deploys | grep degraded
-degraded  billing        2/3
-```
-
-And the help documents the surface you declared — nothing more:
-
-```console
-$ deploys -h
-deploys
-
-Deployment status
-
-Layers (named facets)
-  --timings  Show per-service latency
-
-Zoom (what to show)
-  -q, --quiet    Minimal output
-  -v, --verbose  Detailed (-v) or full (-vv)
-
-Mode (how to deliver)
-  -i, --interactive  Full screen, to scroll through
-  --static           Static output, no animation
-
-Format (serialization)
-  --json   JSON output
-  --plain  Plain text, no ANSI codes
-...
-```
-
-Nothing was written twice, and none of it can drift: the flag under `-h` is
-the flag that parses, because both read the one declaration. TAB completion
-can read it too: hand [argcomplete](https://github.com/kislyuk/argcomplete)
-the parser from `app_parser` or `build_parser`.
-That's the library's governing rule — the **honesty rule**: a flag exists
-only because a capability was declared, and a declared capability must
-change output. Nothing invented, nothing dead.
-
-Styling toolkits make output beautiful; app frameworks compose widgets.
-painted's job is the layer between: zoom, format, delivery mode, and the
-flag surface itself all derive from what you declared the output to mean.
-
-## Explore first
-
-Zero declarations also works. `paint()` is **transcription** — it renders
-what a value already declares (dict → key/value, list → items, a
-dataclass/Enum → its fields) and never invents a shape a value didn't
-declare (a bare list is items, not a chart; that claim needs
-`lens=chart_lens`):
-
-```python
-from painted import paint
-
-paint({"cpu": 67, "mem": 82, "disk": 45})
-```
-
-A TTY gets styled key/value lines; a pipe gets plain text. Same data, same
-function — and it's the same verb every layer up the stack renders through.
-Your own classes can say what their fields mean. No color is mentioned, and none has to be:
-`degraded` is a word you said is a warning, so it comes out in the warning color.
-
-```python
 from dataclasses import dataclass
 from datetime import timedelta
 
-from painted import paint
+from painted.cli import run_cli
 from painted.meaning import Bytes, Words, bad, good, warn
 
 class State(Words):
@@ -171,132 +29,141 @@ class Service:
     memory: Bytes
     latency: timedelta
 
-paint(Service("billing", State.degraded, Bytes(1_900_000_000), timedelta(milliseconds=340)))
+def fetch() -> list[Service]:
+    return [
+        Service("api-gateway", State.ok, Bytes(512_000_000), timedelta(milliseconds=12)),
+        Service("billing", State.degraded, Bytes(1_900_000_000), timedelta(milliseconds=340)),
+    ]
+
+run_cli(sys.argv[1:], fetch=fetch, prog="deploys", description="Deployment status")
+```
+
+That's the whole program, and everything below is its real output. Several services are a
+table. In a terminal `ok` is green and `degraded` is yellow:
+
+```console
+$ deploys
+name       │state   │memory│latency
+───────────┼────────┼──────┼───────
+api-gateway│ok      │  488M│   12ms
+billing    │degraded│  1.8G│  340ms
+```
+
+`-vv` leaves nothing out:
+
+```console
+$ deploys -vv
+name       │state   │                    memory│latency
+───────────┼────────┼──────────────────────────┼───────
+api-gateway│ok      │  488M (512,000,000 bytes)│   12ms
+billing    │degraded│1.8G (1,900,000,000 bytes)│  340ms
+```
+
+A pipe gets plain text, and another program can have JSON, where a size is still a number:
+
+```console
+$ deploys | grep degraded
+billing    │degraded│  1.8G│  340ms
 ```
 
 ```console
-name:    billing
-state:   degraded
-memory:  1.8G
-latency: 340ms
+$ deploys --json
+[{"name": "api-gateway", "state": "ok", "memory": 512000000, ...
 ```
 
-The transcript is a starting point for poking at data, not the API — when
-output matters, declare more: compose the Block yourself, or declare the
-CLI's capabilities and let the surfaces derive.
+## Make the picture yourself
 
-## Enter anywhere
-
-Every entry point uses the same building blocks. Pick the rung that fits
-your problem — each rung is additive, and climbing never rewrites the rung
-below. (The invariant is *monotonic enhancement*: day-one code stays
-load-bearing forever.)
-
-### Print styled output
-
-Replace `print()` one call at a time. Auto-detects TTY — no ANSI garbage in pipes.
+A `Table` is something you can make too, from your own classes or from plain dicts. This one
+leaves latency for whoever asks for more:
 
 ```python
-from painted import Block, Style, print_block
+from painted import Table
 
-block = Block.text("deploy OK", Style(fg="green", bold=True))
-print_block(block)
+def overview(services: list[Service]) -> Table:
+    return Table(services, more=["latency"])
+
+run_cli(sys.argv[1:], fetch=fetch, picture=overview, prog="deploys")
 ```
 
-<!-- TODO: tapes/styled.gif — print vs print_block contrast -->
+```console
+$ deploys
+name       │state   │memory
+───────────┼────────┼──────
+api-gateway│ok      │  488M
+billing    │degraded│  1.8G
+```
 
-### Compose
+```console
+$ deploys -v
+name       │state   │memory│latency
+───────────┼────────┼──────┼───────
+api-gateway│ok      │  488M│   12ms
+billing    │degraded│  1.8G│  340ms
+```
 
-Blocks are immutable rectangles. Compose them with functions — no widget tree, no DOM.
+`Tree` is for things inside things, and `Chart` compares one number. They read your values
+the same way, so a size is a size in all of them:
 
 ```python
-from painted import border, join_vertical, pad, ROUNDED
+from painted import Chart, Tree, paint
 
-header = Block.text(" api-gateway ", Style(bold=True, reverse=True))
-status = join_vertical(
-    Block.text("  replicas: 2/3 ready", Style(fg="yellow")),
-    Block.text("  /health:  200  12ms", Style(fg="green")),
-)
-card = border(join_vertical(header, status), chars=ROUNDED)
-print_block(card)
+paint(Chart(fetch(), "memory"))
+paint(Tree({"eu": {"api-gateway": State.ok}, "us": {"billing": State.degraded}}))
 ```
 
-<!-- TODO: tapes/compose.gif — bordered card output -->
+`paint()` shows anything, and it's how you look at a value without making a tool:
+`paint(fetch())` is the table above.
 
-### CLI harness
+## Draw what painted doesn't have
 
-One render function, delivered three ways. A pipe or a terminal gets the output
-printed once; `-i` opens it full screen, where you can scroll it; with a
-`fetch_stream=` (below), a terminal gets live updates.
+Under every picture is a `Block`, a rectangle of styled text. You put blocks together with
+functions, and a picture gives you its block. `draw()` gives you the block of any value, so
+your own drawing has the same words, units and colors:
 
 ```python
-from painted import Block, Fidelity
-from painted.cli import run_cli
+from painted import Block, Style, border, draw, join_horizontal, join_vertical, print_block
 
-def renderer(data: dict, fidelity: Fidelity, width: int | None) -> Block:
-    text = data["status"]
-    if fidelity.depth >= 2:
-        text += f"  {data['replicas']} replicas"
-    return Block.text(text, width=width)
+def card(service: Service) -> Block:
+    title = Block.text(f"{service.name}  ", Style(bold=True))
+    return border(join_vertical(
+        join_horizontal(title, draw(service.state)),
+        join_horizontal(draw(service.memory), Block.text(" of memory")),
+    ))
 
-def fetch() -> dict:
-    return {"status": "ok", "replicas": 3}
-
-run_cli(sys.argv[1:], renderer=renderer, fetch=fetch)
+billing = fetch()[1]
+print_block(join_horizontal(card(billing), Table(fetch(), columns=["name", "state"]).block(), gap=2))
 ```
+
+```text
+╭─────────────────╮  name       │state   
+│billing  degraded│  ───────────┼────────
+│1.8G of memory   │  api-gateway│ok      
+╰─────────────────╯  billing    │degraded
+```
+
+`picture=` takes a function that returns a `Block` as well.
+
+## Show it anywhere
+
+What you've made stays the same. What changes is where it's shown:
+
+| | |
+|---|---|
+| `paint(services)` | once, in a script |
+| `run_cli(argv, fetch=…)` | a command: `-q`, `-v`, `-vv`, `--json`, `-h`, and plain text in a pipe |
+| the same, with `-i` | full screen: move through the rows, and Enter opens one |
+| the same, with `fetch_stream=` | live, redrawn in place |
+| `run_app(argv, commands)` | several commands under one name |
+| `Surface` | an app of your own with keys, layers and focus, drawing the same blocks |
+
+The [guide](src/painted/README.md) has each of them, with how to test a tool and what it
+exits with. And to see painted at work:
 
 ```bash
-myapp              # auto-detect
-myapp -q           # quiet (zoom 0)
-myapp -v           # verbose (zoom 2)
-myapp --json       # JSON output
-myapp | grep ok    # plain text, no ANSI
+painted tour          # an interactive walk through the parts
+painted demos         # small programs to run and read
+painted docs          # these documents, in the terminal
 ```
-
-<!-- TODO: tapes/zoom.gif — quiet/default/verbose spectrum -->
-
-The flag surface grows only as you declare — the honesty rule again:
-
-```python
-run_cli(
-    sys.argv[1:], renderer=renderer, fetch=fetch,
-    tags=[Tag("thinking", "Show reasoning", implied_at=3)],  # generates --thinking
-    depth_aliases={"brief": 0, "full": 3},                   # --brief / --full
-    budgets=True,                                            # --max-chars / --max-lines
-)
-```
-
-Gate content with `fidelity.shows("thinking")`; read `fidelity.chars`
-for budgets. Add `fetch_stream=` for live updates (`--live` appears), and
-`live_delivery="surface"` to upgrade sustained streams to an alt-screen
-render loop (`-i` opens the same loop as `--live`). Each rung is additive —
-climbing never rewrites the rung below. For multi-command apps, `run_app`
-routes subcommands through the same harness. The full consumer guide lives in
-[`src/painted/README.md`](src/painted/README.md).
-
-### Full TUI
-
-Alt screen, keyboard input, async render loop, diff-flush. Subclass `Surface`,
-override `render()` and `on_key()`.
-
-```python
-import asyncio
-from painted import Block, Style, border
-from painted.tui import Surface
-
-class MyApp(Surface):
-    def render(self):
-        block = Block.text("Hello!", Style(fg="green"))
-        border(block, title="Demo").paint(self._buf)
-
-    def on_key(self, key: str):
-        if key == "q":
-            self.quit()
-
-asyncio.run(MyApp().run())
-```
-
-<!-- TODO: tapes/tui.gif — alt screen flash with navigation -->
 
 ## Install
 
@@ -308,13 +175,25 @@ One dependency: [wcwidth](https://pypi.org/project/wcwidth/) (wide character dis
 
 ## API
 
-Two stability tiers: `painted.core` + `painted.views` + `painted.display` +
-`painted.publish` are semver-stable (removing or renaming a public name is a major version —
-`show()`'s removal at 1.0 is that pre-declared event); `painted.cli` +
-`painted.tui` are the evolving framework surface and may change across minor
-versions — pre-1.0, pin accordingly. Names found only on the `painted` root
+Before 1.0 a minor version can still remove a name, and the changelog says what to write
+instead, so pin the minor version. From 1.0 there are two stability tiers: `painted.core` +
+`painted.views` + `painted.display` + `painted.publish` are semver-stable (removing or renaming
+a public name is a major version), and `painted.cli` + `painted.tui` are the evolving framework
+surface, which may change across minor versions. Names found only on the `painted` root
 (`Fidelity`, `InPlaceRenderer`, the host viewport, diagnostics, capabilities)
 have not been given a tier yet; `tests/unit/test_public_api.py` lists them.
+
+### Data and pictures
+
+| Export | Purpose |
+|--------|---------|
+| `Words`, `Bytes`, `Count`, `Percent` (`painted.meaning`) | What a value is, said on your own classes |
+| `Table` / `Column` | A row for each of several things |
+| `Tree` | Things inside things |
+| `Chart` | Numbers to compare, or a series |
+| `Flame` | Parts of a whole |
+| `Picture` | What those are, to make your own |
+| `draw(value, width, fidelity)` | The `Block` of any value or picture |
 
 ### Primitives
 
@@ -336,18 +215,17 @@ have not been given a tier yet; `tests/unit/test_public_api.py` lists them.
 
 | Export | Purpose |
 |--------|---------|
-| `paint(data)` | Zero-config display; transcribes any value onto the surface |
+| `paint(value)` | Show any value or picture |
 | `print_block(block)` | Print a Block to stdout (TTY-aware) |
-| `run_cli(args, renderer=, fetch=, ...)` | CLI harness: zoom/mode/format, plus declared `tags=`, `depth_aliases=`, `budgets=`, `fetch_stream=`, `live_delivery=` |
+| `run_cli(args, fetch=, picture=, ...)` | A command: depth, live, full screen, JSON and help, plus declared `tags=`, `depth_aliases=`, `budgets=`, `fetch_stream=`, `live_delivery=` |
 | `run_app(argv, commands)` | Multi-command routing; each `AppCommand` handler calls `run_cli` |
 
 ### Views (`painted.views`)
 
 | Export | Purpose |
 |--------|---------|
-| `shape_lens` | Auto-dispatch for exploration (numeric → chart, hierarchical → tree) |
-| `tree_lens` / `chart_lens` | Explicit tree and chart strategies |
-| `list_view` / `table` / `text_input` | Stateful interactive components |
+| `list_view` / `text_input` | Components with a state you keep |
+| `record_line` / `record_timeline` | Log records and events |
 | `spinner` / `progress_bar` / `sparkline` | Animation and data viz |
 
 ### TUI (`painted.tui`)

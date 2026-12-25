@@ -4,21 +4,21 @@ Profile your app's rendering pipeline and visualize the results as flame graphs 
 
 ## Quick Start
 
-Wrap any code block in `profile()`, render the result with `flame_lens`:
+Wrap any code block in `profile()`, draw the result as a `Flame`:
 
 ```python
 import asyncio
 
-from painted import paint
-from painted.views import profile, flame_lens
+from painted import Flame, paint
+from painted.views import profile
 
 with profile() as result:
     asyncio.run(app.run())  # app is your Surface
 
-paint(result[0].flame_dict, lens=flame_lens)
+paint(Flame(result[0].flame_dict))
 ```
 
-The flame graph shows where CPU time goes: the call tree, widths proportional to time. `paint()` draws the first two levels; pass `zoom=4` for four.
+The flame graph shows where CPU time goes: the call tree, widths proportional to time. `paint()` draws the first two levels; `depth=2` draws three and `depth=3` all.
 
 ## The profile() Context Manager
 
@@ -29,7 +29,7 @@ with profile(module="myapp", top_n=30) as result:
     do_work()
 
 r = result[0]  # ProfileResult available after the block exits
-r.flame_dict    # nested dict ready for flame_lens
+r.flame_dict    # nested dict ready for Flame
 r.total_time    # cumulative seconds across all functions
 r.call_count    # total function calls recorded
 ```
@@ -43,32 +43,33 @@ r.call_count    # total function calls recorded
 ## Rendering Options
 
 ```python
-from painted.views import flame_lens
+from painted import Fidelity, Flame
 
 # Horizontal flame graph (call tree, one row per depth level)
-block = flame_lens(r.flame_dict, zoom=2, width=80)
+block = Flame(r.flame_dict).block(80, Fidelity(depth=2))
 
 # Vertical columns (per-function comparison)
-block = flame_lens(r.flame_dict, zoom=1, width=80, height=12)
+block = Flame(r.flame_dict, height=12).block(80)
 ```
 
-Zoom levels:
-- **0**: Total value one-liner
-- **1**: Top-level segments only
-- **2+**: One row per level of the call tree, up to the zoom
+`fidelity.depth`:
+- **0**: the total
+- **1**: two levels of the call tree
+- **2**: three
+- **3**: all
 
 ## External Profiler Data
 
 `parse_collapsed()` handles Brendan Gregg's collapsed-stack format — the interchange format that py-spy, perf, and most profiling tools emit.
 
 ```python
-from painted.views import parse_collapsed, flame_lens
-from painted import paint
+from painted import Flame, paint
+from painted.views import parse_collapsed
 
 # From py-spy:  py-spy record -f folded -o profile.folded -- python myapp.py
 text = Path("profile.folded").read_text()
 d = parse_collapsed(text)
-paint(d, lens=flame_lens)
+paint(Flame(d))
 ```
 
 The collapsed format is one stack per line, semicolon-separated frames, space + sample count:
@@ -89,7 +90,7 @@ The flame graph answers "where does time go?" at a glance:
 
 ## Background: Why This Exists
 
-`flame_lens` is a composable `(data, zoom, width) -> Block` renderer, but without an intake path you had to hand-build the nested dict. `views/_profile.py` closes that gap: cProfile data in, flame_lens dict out.
+`Flame` draws a nested dict, but without an intake path you had to hand-build the nested dict. `views/_profile.py` closes that gap: cProfile data in, a dict for `Flame` out.
 
 `_timer.py` (FrameTimer) is complementary — it captures per-frame phase timing within the render loop. `views/_profile.py` wraps arbitrary code via cProfile's instrumentation profiler. Use FrameTimer for live performance monitoring, `profile()` for post-hoc analysis.
 
@@ -97,8 +98,8 @@ The flame graph answers "where does time go?" at a glance:
 
 ```python
 from painted.tui import Surface, TestSurface
-from painted.views import profile, flame_lens
-from painted import paint
+from painted import Flame, paint
+from painted.views import profile
 
 app = MyApp()
 harness = TestSurface(app, width=120, height=40, input_queue=inputs)
@@ -107,7 +108,7 @@ with profile(module="painted") as result:
     harness.run_to_completion()
 
 # Where did painted spend time?
-paint(result[0].flame_dict, lens=flame_lens)
+paint(Flame(result[0].flame_dict))
 ```
 
 See `demos/patterns/profiler.py` for a complete working example.

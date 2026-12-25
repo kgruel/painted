@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """paint() — the single entry point.
 
-paint(subject) transcribes what a value *declares*: scalars print directly,
-a dict its key/value pairs, a list its items, a dataclass/Enum its declared
-shape — recursively. It never *invents* a shape the subject didn't declare
-(a bare list is items, not a chart; that claim needs lens=chart_lens).
+paint(subject) shows any value by what it says it is: a scalar as itself,
+a dict as its fields, a list as its items, several records of one class as a
+table. A list of numbers is not a chart until you say so: paint(Chart(x)).
 
 This is the top of the ladder — the recurring verb the whole stack renders
 through. Everything below it (Block, compose, print_block) is done for you.
@@ -14,7 +13,7 @@ Run: uv run demos/primitives/paint.py
 
 from dataclasses import dataclass
 
-from painted import paint
+from painted import Chart, paint
 
 
 def demo_scalars() -> None:
@@ -35,7 +34,7 @@ def demo_list() -> None:
 
 
 def demo_nested() -> None:
-    # Recursive transcription: the nested dict stays key/value, never a tree.
+    # Each level is its fields: a nested dict is not a tree until you say so.
     paint(
         {
             "cluster": {
@@ -49,7 +48,7 @@ def demo_nested() -> None:
 
 
 def demo_declared() -> None:
-    # A declared schema transcribes its fields — the "wide" base case.
+    # A dataclass says what its fields are.
     @dataclass
     class Server:
         name: str
@@ -60,9 +59,12 @@ def demo_declared() -> None:
     paint()
 
 
-def demo_items_not_chart() -> None:
-    # A bare numeric list is *items*, not a chart — paint never invents "a series".
-    paint([3, 7, 2, 9, 5, 8, 1, 6, 4, 10, 3, 7])
+def demo_items_and_chart() -> None:
+    # A list of numbers is items. Paint a picture of it to choose another arrangement.
+    series = [3, 7, 2, 9, 5, 8, 1, 6, 4, 10, 3, 7]
+    paint(series[:4])
+    paint()
+    paint(Chart(series))
 
 
 def demo() -> None:
@@ -71,7 +73,7 @@ def demo() -> None:
     demo_list()
     demo_nested()
     demo_declared()
-    demo_items_not_chart()
+    demo_items_and_chart()
 
 
 if __name__ == "__main__":

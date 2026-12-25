@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""Table construction — one table, grown from a fixed grid to a responsive layout.
+"""Table — a row for each of your records, grown from fixed columns to a responsive layout.
 
-A column's width is a track-sizing function: a fixed ``int``, ``AUTO`` (hug
-content), or ``Fill`` (take a share of the leftover budget), with optional
-``min_width``/``max_width`` clamps. The same `table()` call climbs a ladder —
-fixed → AUTO → Fill → responsive — and each rung only *adds* to the column
-vocabulary; none rewrites the rung below. The payoff is a width-driven table
-that drops low-priority columns and lets a Fill column absorb the slack.
+``Table(services)`` has a column for each field. ``columns=`` picks and orders them, and a
+``Column`` says more where a name isn't enough: a width that is a number, ``AUTO`` (what is
+in it) or ``Fill()`` (a share of the room that's left), with ``min_width`` and ``max_width``.
+The last step is yours: pick the columns that are worth their room at this width.
 
-    uv run demos/patterns/table.py -q     # the punchline: fixed breaks, responsive adapts
-    uv run demos/patterns/table.py        # the full fixed → AUTO → Fill → responsive ladder
-    uv run demos/patterns/table.py -vv    # + width ladder, clamps, weights, wide chars
+    uv run demos/patterns/table.py -q     # fixed columns are cut off; chosen ones fit
+    uv run demos/patterns/table.py        # fixed → AUTO → Fill → responsive
+    uv run demos/patterns/table.py -v     # the responsive table at several widths
+    uv run demos/patterns/table.py -vv    # + clamps, weights, ellipsis side, wide chars
 
-Interactive — press ←/→ to resize and watch columns drop and the Fill reflow:
+Interactive — press ←/→ to resize and watch columns come and go:
 
     uv run demos/patterns/table.py -i
 """
@@ -21,15 +20,12 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from collections.abc import Callable
 from dataclasses import dataclass
 
 from painted import (
     ROUNDED,
-    Align,
     Block,
     Fidelity,
-    Line,
     Style,
     border,
     join_horizontal,
@@ -37,8 +33,9 @@ from painted import (
     print_block,
 )
 from painted.cli import CliContext, OutputMode, run_cli
+from painted.meaning import Bytes, Words, bad, good, loud, quiet, warn
 from painted.tui import Surface
-from painted.views import AUTO, Column, Fill, TableState, current_palette, table
+from painted.views import AUTO, Column, EllipsisSide, Fill, Table, current_palette
 
 
 # =============================================================================
@@ -46,125 +43,69 @@ from painted.views import AUTO, Column, Fill, TableState, current_palette, table
 # =============================================================================
 
 
+class Status(Words):
+    success = good
+    running = loud
+    failed = bad
+    degraded = warn
+    queued = quiet
+
+
 @dataclass(frozen=True)
 class Service:
     name: str
-    status: str
+    status: Status
     kind: str
-    size: str
+    size: Bytes
     notes: str
 
 
 SAMPLE: list[Service] = [
-    Service("api-gateway", "success", "service", "12.4 MB", "2 of 3 replicas ready"),
-    Service("auth", "success", "service", "8.1 MB", "healthy"),
-    Service("worker-scheduler", "running", "daemon", "30.0 MB", "queue depth 142, backpressure on"),
-    Service("payments-api", "failed", "service", "18.7 MB", "rollout timed out: ImagePullBackOff"),
-    Service("cache", "degraded", "store", "256 KB", "evicting cold keys; hit rate 71%"),
-    Service("cron-billing", "queued", "job", "—", "blocked on payments-api deploy"),
+    Service("api-gateway", Status.success, "service", Bytes(13_000_000), "2 of 3 replicas ready"),
+    Service("auth", Status.success, "service", Bytes(8_500_000), "healthy"),
+    Service("worker-scheduler", Status.running, "daemon", Bytes(31_500_000), "queue depth 142"),
+    Service(
+        "payments-api",
+        Status.failed,
+        "service",
+        Bytes(19_600_000),
+        "rollout timed out: ImagePullBackOff",
+    ),
+    Service(
+        "cache",
+        Status.degraded,
+        "store",
+        Bytes(262_144),
+        "evicting cold keys; hit rate 71%",
+    ),
+    Service("cron-billing", Status.queued, "job", Bytes(0), "blocked on payments-api deploy"),
 ]
 
 
-def _status_icon(status: str) -> str:
-    return {"success": "✓", "running": "●", "failed": "✕", "degraded": "▲", "queued": "…"}.get(
-        status, "?"
-    )
-
-
-def _status_style(status: str) -> Style:
-    p = current_palette()
-    return {
-        "success": p.success.merge(Style(bold=True)),
-        "running": p.accent.merge(Style(bold=True)),
-        "failed": p.error.merge(Style(bold=True)),
-        "degraded": p.warning.merge(Style(bold=True)),
-        "queued": p.muted,
-    }.get(status, Style())
-
-
 # =============================================================================
-# The adaptive table — columns by priority, a Fill that absorbs the slack
+# The responsive table — columns by priority, Fill columns for the slack
 # =============================================================================
 
-
-@dataclass(frozen=True)
-class ColSpec:
-    key: str
-    header: str
-    field: Callable[[Service], str]
-    track: object  # int | AUTO | Fill
-    align: Align
-    appears_at: int  # include this column only when the budget is at least this wide
-
-
-# Priority order: status and name are always present; kind, size, then notes are
-# added as the budget grows — and dropped, widest-first, as it shrinks. `name`
-# and `notes` are Fill columns (weights 1:2), so the survivors split the slack.
-_COLUMNS: list[ColSpec] = [
-    ColSpec("status", "", lambda s: _status_icon(s.status), 1, Align.START, 0),
-    ColSpec("name", "name", lambda s: s.name, Fill(weight=1), Align.START, 0),
-    ColSpec("kind", "kind", lambda s: s.kind, AUTO, Align.START, 30),
-    ColSpec("size", "size", lambda s: s.size, AUTO, Align.END, 44),
-    ColSpec("notes", "notes", lambda s: s.notes, Fill(weight=2), Align.START, 62),
+# Name and status are always there. The others appear once there is room for them.
+_COLUMNS: list[tuple[int, Column]] = [
+    (0, Column("name", width=Fill(1))),
+    (0, Column("status")),
+    (48, Column("kind")),
+    (44, Column("size")),
+    (64, Column("notes", width=Fill(2))),
 ]
 
 
-def _active(width: int) -> list[ColSpec]:
-    return [c for c in _COLUMNS if width >= c.appears_at]
+def _active(width: int) -> list[Column]:
+    return [column for least, column in _COLUMNS if width >= least]
 
 
-def _cell_style(key: str, status: str) -> Style:
-    if key == "status":
-        return _status_style(status)
-    if key == "name" and status in ("failed", "degraded", "running"):
-        return _status_style(status)
-    if key == "notes":
-        return Style(dim=True)
-    return Style()
+def _names(width: int) -> str:
+    return " ".join(column.name for column in _active(width))
 
 
 def render_adaptive(data: list[Service], width: int) -> Block:
-    """The responsive table: pick columns by priority for `width`, then resolve."""
-    active = _active(width)
-    columns = [Column(Line.plain(c.header), width=c.track, align=c.align) for c in active]
-    rows = [[Line.plain(c.field(s), _cell_style(c.key, s.status)) for c in active] for s in data]
-    state = TableState().with_count(len(rows)).with_visible(len(rows))
-    return table(
-        state, columns, rows, visible_height=len(rows), width=width, selected_style=Style()
-    )
-
-
-# =============================================================================
-# Construction helpers (the demo's own layer is the table API)
-# =============================================================================
-
-
-def _col(
-    header: str, track, *, align: Align = Align.START, min_width=None, max_width=None
-) -> Column:
-    return Column(
-        Line.plain(header), width=track, align=align, min_width=min_width, max_width=max_width
-    )
-
-
-def _grid(columns: list[Column], rows: list[list[str]], *, width: int | None = None) -> Block:
-    lines = [[Line.plain(cell) for cell in row] for row in rows]
-    state = TableState().with_count(len(lines)).with_visible(len(lines))
-    return table(
-        state, columns, lines, visible_height=len(lines), width=width, selected_style=Style()
-    )
-
-
-_FIELD: dict[str, Callable[[Service], str]] = {
-    "name": lambda s: s.name,
-    "kind": lambda s: s.kind,
-    "size": lambda s: s.size,
-    "notes": lambda s: s.notes,
-}
-
-
-def _rows_for(data: list[Service], keys: tuple[str, ...]) -> list[list[str]]:
-    return [[_FIELD[k](s) for k in keys] for s in data]
+    return Table(data, columns=_active(width)).block(width)
 
 
 def _label(text: str) -> Block:
@@ -184,92 +125,99 @@ def _section(title: str, caption: str, *bodies: Block) -> Block:
 
 
 # =============================================================================
-# The ladder — one table, four rungs, each only adding vocabulary
+# The ladder — one table, four steps, each only adding to the columns
 # =============================================================================
 
-_VOCAB = ("name", "kind", "size", "notes")
+_FIXED = [
+    Column("name", width=18),
+    Column("status", width=8),
+    Column("size", width=7),
+    Column("notes", width=24),
+]
 
 
-def _rung_fixed(data: list[Service], width: int) -> Block:
-    # Fixed total is 18+8+7+24 + 3 separators = 60; at a narrow budget it clips.
-    cols = [_col("name", 18), _col("kind", 8), _col("size", 7, align=Align.END), _col("notes", 24)]
+def _step_fixed(data: list[Service], width: int) -> Block:
     return _section(
         "0 · fixed widths",
-        f"every column a hard int (total 60) — at width {width} the table is clipped, notes lost",
-        _grid(cols, _rows_for(data, _VOCAB), width=width),
+        "every column a number: too narrow a budget cuts columns off",
+        Table(data, columns=_FIXED).block(width),
     )
 
 
-def _rung_auto(data: list[Service]) -> Block:
-    cols = [
-        _col("name", AUTO),
-        _col("kind", AUTO),
-        _col("size", AUTO, align=Align.END),
-        _col("notes", AUTO),
-    ]
+def _step_auto(data: list[Service]) -> Block:
     return _section(
         "1 · AUTO",
-        "each column hugs its content — nothing clipped, but notes makes the whole table wide",
-        _grid(cols, _rows_for(data, _VOCAB)),
+        "names alone: each column as wide as what is in it",
+        Table(data, columns=["name", "status", "size", "notes"]).block(),
     )
 
 
-def _rung_fill(data: list[Service], width: int) -> Block:
-    cols = [
-        _col("name", AUTO),
-        _col("kind", AUTO),
-        _col("size", AUTO, align=Align.END),
-        _col("notes", Fill()),
-    ]
+def _step_fill(data: list[Service], width: int) -> Block:
+    columns = ["name", "status", "size", Column("notes", width=Fill())]
     return _section(
         "2 · Fill",
-        f"notes = Fill() takes exactly the leftover — the table fits the {width}-col budget",
-        _grid(cols, _rows_for(data, _VOCAB), width=width),
+        "notes = Fill() takes the room that is left",
+        Table(data, columns=columns).block(width),
     )
 
 
-def _rung_responsive(data: list[Service], wide: int, narrow: int) -> Block:
+def _step_responsive(data: list[Service], wide: int, narrow: int) -> Block:
     return _section(
         "3 · responsive",
-        "add priority: drop low-value columns first; name (Fill) holds the line as it narrows",
-        _caption(f"width = {wide}    columns: {' '.join(c.key for c in _active(wide))}"),
+        "leave out what matters least before it gets cramped",
+        _caption(f"width = {wide}    columns: {_names(wide)}"),
         render_adaptive(data, wide),
         _spacer(),
-        _caption(f"width = {narrow}    columns: {' '.join(c.key for c in _active(narrow))}"),
+        _caption(f"width = {narrow}    columns: {_names(narrow)}"),
         render_adaptive(data, narrow),
     )
 
 
 # =============================================================================
-# Reference aspects (deep zoom) — clamps, weights, wide characters
+# More of Column (deep zoom)
 # =============================================================================
 
 
-def _ref_clamps(data: list[Service]) -> Block:
-    cols = [_col("name", AUTO, max_width=8), _col("notes", Fill(), min_width=14)]
+def _ref_clamps(data: list[Service], width: int) -> Block:
+    columns = [
+        Column("name", width=AUTO, max_width=8),
+        Column("notes", width=Fill(), min_width=14),
+    ]
     return _section(
-        "clamps — min_width / max_width",
-        "name = AUTO capped at max_width=8 (truncates)   notes = Fill() floored at min_width=14",
-        _grid(cols, _rows_for(data, ("name", "notes")), width=40),
+        "min_width / max_width",
+        "name is capped at 8; notes has at least 14",
+        Table(data, columns=columns).block(width),
     )
 
 
-def _ref_weights() -> Block:
-    cols = [_col("Fill(weight=1)", Fill(weight=1)), _col("Fill(weight=2)", Fill(weight=2))]
+def _ref_weights(width: int) -> Block:
+    columns = [Column("one", width=Fill(1)), Column("two", width=Fill(2))]
     return _section(
-        "weights — Fill columns divide the slack",
-        "two Fill columns split the leftover 1 : 2",
-        _grid(cols, [["one share", "two shares"]], width=48),
+        "weights",
+        "two Fill columns share what is left 1 : 2",
+        Table([["one share", "two shares"]], columns=columns).block(width),
     )
 
 
-def _ref_wcwidth() -> Block:
-    cols = [_col("name", AUTO), _col("status", AUTO, align=Align.END)]
+def _ref_ellipsis(width: int) -> Block:
+    path = "/var/log/painted/deploys/payments-api/rollout.log"
+    columns = [
+        Column("end", width=Fill()),
+        Column("start", width=Fill(), ellipsis_side=EllipsisSide.START),
+    ]
+    return _section(
+        "ellipsis_side",
+        "the end that is cut: START keeps the end of a path",
+        Table([[path, path]], columns=columns).block(width),
+    )
+
+
+def _ref_wide_chars() -> Block:
     rows = [["api-gateway", "ok"], ["日本語サービス", "ok"], ["café-utils", "ok"], ["cache", "ok"]]
     return _section(
-        "width-aware — display columns, not len()",
-        "the CJK row is 7 codepoints but 14 columns wide; the status column still aligns",
-        _grid(cols, rows),
+        "wide characters",
+        "widths are columns of the terminal, not len()",
+        Table(rows, columns=["name", "status"]).block(),
     )
 
 
@@ -282,81 +230,56 @@ def _fetch() -> list[Service]:
     return SAMPLE
 
 
-#  The demo's own domain size: the "current viewport" the width ladder
-# demonstrates against when no width is offered (a pipe's natural sizing) —
-# not a resurrected terminal-fallback guess. The ladder's other rungs (48,
-# 36, 24) are fixed demonstration points regardless of the offered width.
+# The width the ladder is shown at when none is offered, as in a pipe.
 _NATURAL_BUDGET = 64
 
 
 def _render(data: list[Service], fidelity: Fidelity, width: int | None) -> Block:
     z = fidelity.depth
-    budget = _NATURAL_BUDGET if width is None else min(64, max(24, width))
-    narrow = 34
-
-    blocks: list[Block] = []
+    budget = _NATURAL_BUDGET if width is None else min(_NATURAL_BUDGET, width)
+    narrow = min(34, budget)
 
     if z <= 0:
-        # The punchline: the same data, fixed (clipped) vs responsive (adapts).
-        blocks = [
-            _section(
-                "fixed widths break; responsive adapts",
-                f"both at width {narrow} — fixed clips its right columns, responsive drops + sheds",
-                _caption("fixed"),
-                _grid(
-                    [
-                        _col("name", 18),
-                        _col("kind", 8),
-                        _col("size", 7, align=Align.END),
-                        _col("notes", 24),
-                    ],
-                    _rows_for(data, _VOCAB),
-                    width=narrow,
-                ),
-                _spacer(),
-                _caption("responsive"),
-                render_adaptive(data, narrow),
-            )
-        ]
-    else:
-        sections = [
-            _rung_fixed(data, narrow),
-            _rung_auto(data),
-            _rung_fill(data, budget),
-            _rung_responsive(data, budget, narrow),
-        ]
-        if z >= 2:
-            sections.append(
-                _section(
-                    "the width ladder",
-                    "the responsive table across a range of budgets — watch columns drop, then name shed",
-                    *_width_ladder(data, (budget, 48, 36, 24)),
-                )
-            )
-        if z >= 3:
-            sections += [_ref_clamps(data), _ref_weights(), _ref_wcwidth()]
-        blocks = _interleave(sections)
+        return _section(
+            "fixed widths and chosen columns",
+            f"the same records, both at width {narrow}",
+            _caption("fixed"),
+            Table(data, columns=_FIXED).block(narrow),
+            _spacer(),
+            _caption("responsive"),
+            render_adaptive(data, narrow),
+        )
 
-    return join_vertical(*blocks)
+    sections = [
+        _step_fixed(data, narrow),
+        _step_auto(data),
+        _step_fill(data, budget),
+        _step_responsive(data, budget, narrow),
+    ]
+    if z >= 2:
+        sections.append(
+            _section(
+                "the width ladder",
+                "watch columns go, then text give way",
+                *_width_ladder(data, (budget, 48, 36, 24)),
+            )
+        )
+    if z >= 3:
+        sections += [
+            _ref_clamps(data, narrow),
+            _ref_weights(narrow),
+            _ref_ellipsis(budget),
+            _ref_wide_chars(),
+        ]
+    return join_vertical(*sections, gap=2)
 
 
 def _width_ladder(data: list[Service], widths: tuple[int, ...]) -> list[Block]:
     out: list[Block] = []
-    for i, w in enumerate(widths):
-        if i:
-            out.append(_spacer())
-        out.append(_caption(f"width = {w:>3}    columns: {' '.join(c.key for c in _active(w))}"))
-        out.append(render_adaptive(data, w))
-    return out
-
-
-def _interleave(sections: list[Block]) -> list[Block]:
-    out: list[Block] = []
-    for i, s in enumerate(sections):
-        if i:
-            out += [_spacer(), _spacer()]
-        out.append(s)
-    return out
+    for w in widths:
+        out += [_caption(f"width = {w:>3}    columns: {_names(w)}"), render_adaptive(data, w)]
+        out.append(_spacer())
+    return out[:-1]
 
 
 # =============================================================================
@@ -396,7 +319,7 @@ class TableSurface(Surface):
         if self._buf is None:
             return
         self._buf.fill(0, 0, self._term_w, self._term_h, " ", Style())
-        active = "  ".join(c.key for c in _active(self._sim_w))
+        active = _names(self._sim_w)
         body = join_vertical(
             Block.text(
                 " table widths — resize live ", current_palette().accent.merge(Style(bold=True))

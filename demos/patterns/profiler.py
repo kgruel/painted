@@ -2,9 +2,8 @@
 """Self-profiling — painted introspects its own rendering performance.
 
 TestSurface profiles a mini TUI app, then renders the results at every
-zoom level through run_cli. Demonstrates lens composition: chart_lens
-for frame cost bars, tree_lens for emission timeline, flame_lens for
-proportional breakdown.
+zoom level through run_cli. The results are drawn with pictures: a Chart for
+frame cost, a Tree for the emission timeline, a Flame for where time went.
 
     uv run demos/patterns/profiler.py -q        # summary stats
     uv run demos/patterns/profiler.py           # emission traces
@@ -19,7 +18,7 @@ from dataclasses import dataclass
 
 from painted import Block, Fidelity, Style, border, join_vertical, pad, truncate, ROUNDED
 from painted.cli import run_cli
-from painted.views import chart_lens, flame_lens, profile, tree_lens
+from painted.views import Chart, Flame, Tree, profile
 from painted.palette import current_palette
 from painted.tui import Layer, Pop, Push, Quit, Stay, Surface, TestSurface, render_layers
 
@@ -364,14 +363,14 @@ def render_detailed(data: ProfileData, width: int | None) -> Block:
     """Per-frame write chart, emission flame (horizontal + vertical)."""
     p = current_palette()
     sections: list[Block] = []
-    # chart_lens/flame_lens need a concrete column budget — 70 is the demo's
+    # A Chart and a Flame fill the width they are given — 70 is the demo's
     # own domain size (the same cap the width-bounded case clamps toward)
     # when no width is offered.
     inner_width = 70 if width is None else min(width - 4, 70)
 
     # Frame write counts as bar chart
     frame_data = {f.label: f.write_count for f in data.frames}
-    chart_block = chart_lens(frame_data, 3, inner_width)
+    chart_block = Chart(frame_data).block(inner_width)
     sections.append(border(chart_block, title="Writes per Frame", chars=ROUNDED))
     sections.append(Block.text("", Style()))
 
@@ -391,13 +390,13 @@ def render_detailed(data: ProfileData, width: int | None) -> Block:
 
     # cProfile flame graph (horizontal — call tree timing)
     if data.cprofile_flame:
-        cprof_h = flame_lens(data.cprofile_flame, 2, inner_width)
+        cprof_h = Flame(data.cprofile_flame).block(inner_width)
         sections.append(border(cprof_h, title="cProfile Timing", chars=ROUNDED))
         sections.append(Block.text("", Style()))
 
     # cProfile vertical flame (per-phase timing comparison)
     if data.cprofile_flame:
-        cprof_v = flame_lens(data.cprofile_flame, 1, inner_width, height=12)
+        cprof_v = Flame(data.cprofile_flame, height=12).block(inner_width)
         sections.append(border(cprof_v, title="cProfile Cost", chars=ROUNDED))
 
     return join_vertical(*sections)
@@ -436,27 +435,27 @@ def render_full(data: ProfileData, width: int | None) -> Block:
 
     # cProfile flame graph (horizontal — detailed call tree)
     if data.cprofile_flame:
-        cprof_h = flame_lens(data.cprofile_flame, 2, inner_width)
+        cprof_h = Flame(data.cprofile_flame).block(inner_width)
         sections.append(border(cprof_h, title="cProfile Timing", chars=ROUNDED))
         sections.append(Block.text("", Style()))
 
     # cProfile vertical flame (per-phase comparison)
     if data.cprofile_flame:
-        cprof_v = flame_lens(data.cprofile_flame, 1, inner_width, height=12)
+        cprof_v = Flame(data.cprofile_flame, height=12).block(inner_width)
         sections.append(border(cprof_v, title="cProfile Cost (Vertical)", chars=ROUNDED))
         sections.append(Block.text("", Style()))
 
     # Emission frequency chart
     emission_data = {es.kind: es.count for es in data.emission_summary}
     if emission_data:
-        chart_block = chart_lens(emission_data, 3, inner_width)
+        chart_block = Chart(emission_data).block(inner_width)
         sections.append(border(chart_block, title="Emission Frequency", chars=ROUNDED))
         sections.append(Block.text("", Style()))
 
     # Full emission tree
     emission_tree = _build_emission_tree(data.emissions_raw)
     if emission_tree:
-        tree_block = tree_lens(emission_tree, 2, inner_width)
+        tree_block = Tree(emission_tree).block(inner_width)
         sections.append(border(tree_block, title="Emission Timeline", chars=ROUNDED))
 
     return join_vertical(*sections)

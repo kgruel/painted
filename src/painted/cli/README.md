@@ -105,8 +105,8 @@ building a parser entirely.
 
 **Trigger**: I'm working on how a rendered `Block` gets produced and delivered.
 
-`run_cli` accepts one of four renderer forms, resolved at **construction**
-(`CliRunner.__post_init__`), never degrading silently at dispatch. All four
+`run_cli` draws the data itself, or accepts one of three renderer forms, resolved at **construction**
+(`CliRunner.__post_init__`), never degrading silently at dispatch. They all
 normalize into one private `_RendererBinding` record carrying the declared arm;
 dispatch (`_render`) reads that record, never the callable's arity:
 
@@ -123,10 +123,14 @@ dispatch (`_render`) reads that record, never the callable's arity:
 - `render=` — legacy `(ctx, data) → Block`, optional-positional so existing
   `run_cli(args, render, fetch)` call sites keep working. Raises a
   `DeprecationWarning`; removed at 1.0.
-- *neither* — the framework installs the transcription default (`_transcription.py`).
-  `tags=` is unavailable on this form (transcription can't map facet names onto
-  arbitrary data) and declaring it raises `DeclarationError`; a declared
-  `renderer=` or `height_renderer=` lifts that fence.
+- *none of them* — painted draws the data: what `picture=` makes of it, or what the data is
+  (`_drawn`, over `views/pictures/_default.py`; `docs/PICTURES_DESIGN.md`). `tags=` raises
+  `DeclarationError` here, since a picture shows more by depth and its flag would do nothing.
+  A `picture=` beside any renderer raises too.
+
+With `-i`, a `Table` or a `Tree` that painted draws goes to `BrowseSurface` (`tui/_browse.py`),
+where there's a row someone is at. Everything else, and any app that declared
+`on_host_event=`, has the viewport below.
 
 The **offer matrix** (§3, three rows) lives in `_render`: an undeclared binding
 is never handed the `height` keyword (it has none); a declared binding gated-off

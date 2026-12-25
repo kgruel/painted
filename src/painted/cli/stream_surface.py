@@ -48,6 +48,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
 
     from ..core.block import Block
+    from ..core.fidelity import Fidelity
     from ..host import HostEventSink
     from ..refs import RefScheme
     from ..tui.surface import HostRender
@@ -173,7 +174,7 @@ class StreamSurface(Surface, Generic[T]):
         nothing was ever fetched. This is the deposit's read: frame *presence*
         is this property being non-None, distinct from the state payload,
         which is unconstrained domain data and may itself legitimately be
-        ``None`` (the transcription default renders it). The two views below
+        ``None`` (painted's own drawing shows it). The two views below
         conflate those cases and exist for convenience reads only.
         """
         return self._last_frame
@@ -471,3 +472,27 @@ def run_host_surface(
     except KeyboardInterrupt:
         pass  # Ctrl-C is a clean interactive exit, like the live paths
     return 0
+
+
+def run_browser(value: object, fidelity: Fidelity, *, no_color: bool | None = None) -> bool:
+    """Browse a value that is a table or a tree, until someone quits. False with nothing done
+    for one that is neither, or when only a part of it is asked for: ``-q``, or a limit on the
+    lines or characters, since a table's window has all of its rows."""
+    if fidelity.depth <= 0 or fidelity.has_line_limit or fidelity.has_char_limit:
+        return False
+    import asyncio
+
+    from ..tui._browse import BrowseSurface
+    from ..views.pictures._default import arranged
+    from ..views.pictures._picture import Picture
+    from ..views.pictures.table import Table
+    from ..views.pictures.tree import Tree
+
+    picture = value if isinstance(value, Picture) else arranged(value)
+    if not isinstance(picture, (Table, Tree)):
+        return False
+    try:
+        asyncio.run(BrowseSurface(picture, fidelity, no_color=no_color).run())
+    except KeyboardInterrupt:
+        pass  # Ctrl-C is a clean exit here too
+    return True

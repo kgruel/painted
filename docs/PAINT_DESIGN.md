@@ -1,6 +1,11 @@
 # paint() — the single entry, the library's name as its verb
 
-**Status: IMPLEMENTED in 0.8.0** (design-of-record).
+**Status: IMPLEMENTED in 0.8.0** (design-of-record), **amended in 0.16 by
+`PICTURES_DESIGN.md`**: `lens=` is gone, `zoom=` is `depth=`, and what §2 to §4 say of a lens is
+now true of a picture, which is painted by itself: `paint(Table(services))`. Several of one
+declared class are a table without asking. The argument below for what survives from a script
+to a tool to an app stands, with a picture as the thing that does.
+
 `show()` becomes `paint()` — the single entry point, and the 1.0 keystone:
 the library's name becomes the verb you call. This document fixes the
 signature, the base-case boundary, the altitude stack, and the migration.
@@ -144,8 +149,8 @@ the module's could be the wrong one. A NamedTuple declares names only, and shows
 holds, because on Python 3.14 asking for its annotations runs them. A value the type has no
 reading for is shown as it is, unstyled. A word is shown the way the data writes it. The amounts
 round, so they're only ever a way of showing: `str()` and `--json` have the whole
-value, and so does whatever painted hands back to an app (`DataNode.value`, a tree's
-`node_renderer`). Like any enum, a word is cut to a width but not to a `chars` budget.
+value, and so does whatever painted hands back to an app (`Tree.selected`, a tree's
+`node`). Like any enum, a word is cut to a width but not to a `chars` budget.
 
 A **lens** is required only for *interpretation* — arrangement that
 reinterprets the subject as something other than itself: `paint([1,2,3],
@@ -192,59 +197,12 @@ for `dict[2], dict[2]`. So `paint({"services": [...], "n": 2})` shows the servic
 whose one value holds records takes no zoom, since it's only a name for them. Zoom 3 leaves
 nothing out: no limit of 20 items, and an amount that was rounded is there exactly too.
 
-### Explicit table arrangement — consumer contract amendment (2026-09-26)
-
-`table_lens` is the explicit, static projection onto `table()`, not a change to
-base-case transcription or its concrete-container dispatch. Owner approval is
-recorded in the preserved private decision note
-`painted-reorientation-20260926/OWNER_DECISIONS_AND_RESUMPTION.md` (under the
-repository's Git directory); this section is the library contract, not that
-operational receipt.
-
-- The outer subject must declare `collections.abc.Sequence`, excluding `str`,
-  `bytes`, `bytearray` and `memoryview`. A bare dict, dataclass instance or
-  NamedTuple is recognized **before** collection handling and refused with
-  `[record]` guidance, even if iterable. Sets, generators and arbitrary
-  iterables are refused, never silently materialized.
-- Every row must be a dict, dataclass instance or NamedTuple; this does not
-  broaden rows to arbitrary `Mapping` implementations. Unsupported rows raise
-  `ContractError` with their zero-based index, type and supported-row remedy at
-  both count and table zoom. Supported heterogeneous records remain valid.
-- Columns are the first-seen union of declared keys/fields, retaining key
-  identity. Missing fields produce blank cells; dataclass `repr=False` fields
-  remain suppressed. Zero-visible-field collections show the truthful count
-  (`N rows x 0 columns`) at **every** zoom, not a scalar diagnosis. Empty
-  sequences show `0 rows`. Both summaries honor exact width.
-- Formatted cells and derived/explicit headers must be single-line: LF or CR
-  (including CRLF, leading, trailing and consecutive breaks) raises
-  `ContractError` with row/field or column location and a remedy to supply
-  single-line text or use a multiline layout. Validation precedes disclosure;
-  low zoom and clipping must not hide invalid input. No flattening occurs.
-  After LF/CR refusal, other C0/C1 controls (U+0000–U+001F and
-  U+007F–U+009F, including DEL) become one space each, as they do wherever text
-  becomes cells, so the lens has no control policy of its own. Explicit Columns
-  reach `table()` as the caller made them; it draws headers in its own base
-  style and keeps their refs. Suppressed fields are never formatted.
-- Zoom `<=0` is the count summary; positive zoom shows all declared columns
-  unless there are none. Explicit `columns=` overrides are positional: their
-  count must equal the derived count even at low zoom or for empty sequences;
-  custom header spelling need not equal field names. Nonpositive width keeps
-  the established 0-by-1 collapse **before all validation**.
-- Static rows have no selection styling. Enum leaves retain transcription's
-  named spelling (`Type.MEMBER`, including IntEnum/StrEnum and named Flag
-  combinations), with the enum's own `str()` fallback when `.name is None`.
-  This shares leaf spelling, not recursive transcription inside cells.
-  Alignment derives from declared types: only columns whose every present value
-  is an int/float, excluding bool and **all** Enum values (including IntEnum and
-  IntFlag), align right. Other columns align left; explicit alignment wins.
-
-Width clipping/overflow evidence remains owned by `table()`; the lens pads its
-result to exact offered width and otherwise returns natural height. `fidelity`
-is accepted for call compatibility, but budgets and tags are not consumed. Use
-`table()` directly for selection or scrolling. This amendment neither widens
-existing tuple-storage constructor annotations nor promises deep immutability.
-
 ## 4. The signature — a closed kwarg surface
+
+> **Amended (0.16).** The signature is `paint(subject, *, depth=1, file=None)`. The surface is
+> still closed, and smaller: arrangement rides the subject as a `Picture`, the way marks and
+> refs already did. `depth` has the numbers of `-q`, `-v` and `-vv`, which `zoom` was one off
+> from.
 
 The four meaning channels (`design/meaning-channels`, ratified 2026-07-04)
 are the *only* semantic vocabulary `paint()` speaks: disclosure,

@@ -1,4 +1,4 @@
-"""Profile bridge: cProfile and collapsed-stacks → flame_lens dicts."""
+"""Profile bridge: cProfile and collapsed-stacks → dicts a Flame draws."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ __all__ = ["ProfileResult", "profile", "parse_collapsed"]
 
 @dataclass(frozen=True)
 class ProfileResult:
-    """Converted profiling data, ready for flame_lens."""
+    """Converted profiling data, ready for a Flame."""
 
     flame_dict: dict[str, Any]
     total_time: float
@@ -47,7 +47,7 @@ def profile(*, top_n: int = 20, module: str | None = None):
 
 
 def parse_collapsed(text: str) -> dict[str, Any]:
-    """Parse Brendan Gregg collapsed-stack format into flame_lens dict.
+    """Parse Brendan Gregg collapsed-stack format into a dict for Flame.
 
     Format: one line per unique stack, semicolon-separated frames, space + count.
         main;handle_request;parse_json 150
@@ -93,7 +93,7 @@ def _stats_to_flame_dict(
     top_n: int = 20,
     module: str | None = None,
 ) -> dict[str, Any]:
-    """Convert cProfile stats dict to flame_lens-compatible nested dict.
+    """Convert cProfile stats dict to a nested dict for Flame.
 
     Walks the caller graph from roots to leaves:
     1. Invert callers → children

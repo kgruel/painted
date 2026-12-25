@@ -19,11 +19,9 @@ never mutated in place. Rendering is a pure function of that state —
 | `progress.py` | `ProgressState` | `progress_bar()` | Horizontal progress bar |
 | `_list_view.py` | `ListState` | `list_view()` | Scrollable list with selection |
 | `_text_input.py` | `TextInputState` | `text_input()` | Single-line input with cursor |
-| `_table.py` | `TableState` | `table()` | Scrollable table with Column headers |
 | `_sparkline.py` | — | `sparkline()` | Inline mini-chart (stateless) |
 | `_meter.py` | — | `cost_meter()` | Frame-cost gauge vs a budget (stateless) |
 | `_callout.py` | — | `callout()` | Severity-tagged message line / panel (stateless) |
-| `_data_explorer.py` | `DataExplorerState` | `data_explorer()` | Interactive data browser |
 
 Backing files are underscore-private (`_name.py`) wherever the public name would
 otherwise equal the filename — this keeps the re-exported surface and the file

@@ -10,10 +10,9 @@ from hypothesis import assume, example, given
 from hypothesis import strategies as st
 from wcwidth import iter_graphemes, wcswidth, wcwidth
 
-from painted import Block, Line, Span, Style
+from painted import Block, Flame, Line, Span, Style
 from painted.core import display_width
 from painted.core._text_width import clusters, shown, stands_alone
-from painted.views import flame_lens
 
 from tests.property.strategies import MIXED_ALPHABET
 
@@ -111,7 +110,7 @@ def test_nothing_that_is_never_shown_gets_a_cell() -> None:
     # A file name that is not UTF-8, as Python gives it.
     name = os.fsdecode(b"caf\xe9")
     assert Block.text(name, Style()).row(0)[-1].char == "\ufffd"
-    assert "\ufffd" in [cell.char for cell in flame_lens({name: 1, "b": 1}, 1, 20).row(0)]
+    assert "\ufffd" in [cell.char for cell in Flame({name: 1, "b": 1}).block(20).row(0)]
 
 
 @given(text=texts)

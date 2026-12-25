@@ -14,24 +14,27 @@ from collections.abc import Callable
 
 import pytest
 
-from painted import Block, Line, Span, Style, border, join_horizontal, join_vertical, vslice
+from painted import (
+    Block,
+    Chart,
+    Column,
+    Fidelity,
+    Flame,
+    Line,
+    Span,
+    Style,
+    Table,
+    Tree,
+    border,
+    draw,
+    join_horizontal,
+    join_vertical,
+    vslice,
+)
 from painted.core.block import Wrap
 from painted.core.buffer import Buffer
 from painted.core.writer import Writer
-from painted.views import (
-    Column,
-    DataExplorerState,
-    Fill,
-    ListState,
-    TableState,
-    chart_lens,
-    data_explorer,
-    list_view,
-    shape_lens,
-    table,
-    table_lens,
-    tree_lens,
-)
+from painted.views import ListState, TreeState, list_view
 
 N = 200
 WINDOW = 20
@@ -71,18 +74,16 @@ def scrolled_list(n: int) -> Operation:
     return lambda: list_view(state, rows, WINDOW, width=40)
 
 
-def scrolled_table(*columns: Column, width: int | None = None) -> Callable[[int], Operation]:
-    def make(n: int) -> Operation:
-        state = TableState().with_count(n).move_to(n // 2).scroll_into_view(WINDOW)
-        rows = [[line] * len(columns) for line in items(n)]
-        return lambda: table(state, list(columns), rows, WINDOW, width=width)
-
-    return make
+def scrolled_table(n: int) -> Operation:
+    table = Table(records(n))
+    state = ListState().with_count(n).move_to(n // 2)
+    return lambda: table.window(state, 40, WINDOW + 2)
 
 
-def scrolled_explorer(n: int) -> Operation:
-    state = DataExplorerState(data=list(range(n))).with_visible(WINDOW)
-    return lambda: data_explorer(state.move_down(), 40, WINDOW)
+def scrolled_tree(n: int) -> Operation:
+    tree = Tree(list(range(n)))
+    state = tree.scrolled(TreeState(), WINDOW)
+    return lambda: tree.window(state.move_down(), 40, WINDOW)
 
 
 def painted_window(n: int) -> Operation:
@@ -95,19 +96,12 @@ def sliced(n: int) -> Operation:
     return lambda: vslice(block, n // 2, WINDOW)
 
 
-HEAD = Line.plain("name")
-
-
 @pytest.mark.parametrize(
     "make",
     [
         pytest.param(scrolled_list, id="list_view"),
-        pytest.param(scrolled_table(Column(HEAD, width=9)), id="table, fixed columns"),
-        pytest.param(
-            scrolled_table(Column(HEAD, width=9), Column(HEAD, width=Fill()), width=40),
-            id="table, a column that fills",
-        ),
-        pytest.param(scrolled_explorer, id="data_explorer, scrolling"),
+        pytest.param(scrolled_table, id="Table.window"),
+        pytest.param(scrolled_tree, id="Tree.window"),
         pytest.param(painted_window, id="Block.paint into a window"),
         pytest.param(sliced, id="vslice"),
     ],
@@ -135,17 +129,36 @@ def records(n: int) -> list[dict[str, object]]:
         pytest.param(lambda n: lambda: join_vertical(*[text(1)] * n), id="join_vertical"),
         pytest.param(lambda n: lambda: join_horizontal(*[text(1)] * n), id="join_horizontal"),
         pytest.param(lambda n: lambda: border(text(n)), id="border"),
-        pytest.param(scrolled_table(Column(HEAD)), id="table, sized to its content"),
-        pytest.param(lambda n: lambda: tree_lens(mapping(n), 3, 60), id="tree_lens"),
+        pytest.param(lambda n: lambda: draw(records(n), 60), id="draw"),
+        pytest.param(lambda n: lambda: Table(records(n)).block(60), id="Table"),
+        pytest.param(lambda n: lambda: Tree(mapping(n)).block(60), id="Tree"),
+        pytest.param(lambda n: lambda: Chart({f"k{i}": i for i in range(n)}).block(60), id="Chart"),
+        pytest.param(lambda n: lambda: Flame({f"k{i}": i for i in range(n)}).block(60), id="Flame"),
         pytest.param(
-            lambda n: lambda: chart_lens({f"k{i}": i for i in range(n)}, 3, 60), id="chart_lens"
+            lambda n: lambda: Flame({f"k{i}": {"a": 1, "b": 2} for i in range(n)}).block(60),
+            id="Flame of parts",
         ),
-        pytest.param(lambda n: lambda: shape_lens(records(n), 3, 60), id="shape_lens"),
-        pytest.param(lambda n: lambda: table_lens(records(n), 2, 60), id="table_lens"),
     ],
 )
 def test_nothing_grows_faster_than_its_input(make: Callable[[int], Operation]) -> None:
     assert lines_run(make(10 * N)) <= 12 * lines_run(make(N))
+
+
+def test_a_column_costs_what_is_shown_of_it() -> None:
+    def table(size: int) -> Operation:
+        return lambda: Table([["x"]] * 50, [Column("x", width=size)]).block(16)
+
+    assert lines_run(table(100_000)) <= 1.2 * lines_run(table(100))
+    assert table(100_000)().width == 16  # ty: ignore[unresolved-attribute]
+
+
+def test_what_is_in_many_places_is_not_drawn_in_all_of_them() -> None:
+    below: list = ["leaf"]
+    for _ in range(14):
+        below = [below, below]
+    assert Tree(below).block(60, Fidelity(3)).height < 100
+    # And one that is only long is drawn to its end.
+    assert Tree({str(i): [i] for i in range(9000)}).block(60, Fidelity(3)).height == 18_000
 
 
 @pytest.mark.parametrize("text", ["हिन्दी में ", "é la carte ", "some words "])

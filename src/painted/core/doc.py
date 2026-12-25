@@ -5,7 +5,7 @@ Blocks (join/pad/border), ``doc_lens`` lays out a *document* — a fixed vocabul
 painted defines (``Doc``/``Section``/``Defs``/``Def``/``Prose``/…) — into a Block.
 It interprets a known structure, not arbitrary domain data, which is why it lives
 in ``core`` beside the other structural primitives rather than in ``views`` with
-the data lenses (``shape_lens``/``tree_lens``). Core placement is what lets the CLI
+the pictures of data. Core placement is what lets the CLI
 framework (help), the publisher and the ``painted docs`` front door all consume it.
 
 This is the *terminal* projector of the doc-IR (`to_block` in the taxonomy of

@@ -282,6 +282,11 @@ count.
 > itself. And `lines` and `chars` at 0 are no limit, as `Fidelity` says: the 20 items and 200
 > characters `transcribe` stops at are for a caller who gives it no `Fidelity`.
 
+> **Second amendment (2026-12-24, `PICTURES_DESIGN.md`).** The default is `draw()`, which is public,
+> and several of one class are a `Table`. `picture=` says which picture instead, and is drawn
+> through this same contract. The last two consequences below no longer hold: there is no
+> `transcribe` to wrap, and its samples of 20 items and 200 characters are gone.
+
 Consequences:
 
 - **A contract-shaped wrapper is mandatory — and it is not sufficient.**

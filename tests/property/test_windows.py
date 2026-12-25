@@ -1,4 +1,4 @@
-"""The components that show a window of many rows: list_view, table and data_explorer.
+"""The components that show a window of many rows: list_view, Table and Tree.
 
 Whatever the user does and however the size or the content changes, the selected row is on
 screen, no row is skipped, and what is left out is counted.
@@ -22,23 +22,22 @@ from painted import (
     CursorMode,
     IconSet,
     Line,
+    Span,
     Style,
+    Table,
+    Tree,
     Viewport,
     use_icons,
     vslice,
 )
 from painted.views import (
-    Column,
-    DataExplorerState,
     ListState,
-    TableState,
-    data_explorer,
-    flatten,
+    TreeState,
     list_view,
-    table,
 )
 from tests.helpers import assert_blocks_equal, row_text
 from tests.property.nested import children_of, leaves_of, nested_data
+from tests.property.strategies import lines as styled_lines
 
 
 class Component(NamedTuple):
@@ -47,7 +46,6 @@ class Component(NamedTuple):
     recount: Callable[[Any, int, int], Any]
     draw: Callable[[Any, int, int], Block]
     chrome: int = 0
-    scrolls_itself: bool = False
     where: Callable[[Any], tuple[int, int, int]] = lambda state: (0, 0, 0)
 
 
@@ -63,25 +61,21 @@ LIST = Component(
     where=lambda state: (state.selected, state.item_count, state.scroll_offset),
 )
 TABLE = Component(
-    lambda n: TableState().with_count(n),
+    lambda n: ListState().with_count(n),
     lambda state, height: state.with_visible(height),
     lambda state, n, height: state.with_count(n).scroll_into_view(height),
-    lambda state, n, height: table(
-        state,
-        [Column(Line.plain("name"))],
-        [[Line.plain(item(i))] for i in range(n)],
-        height,
-        width=30,
+    lambda state, n, height: Table([{"name": item(i)} for i in range(n)]).window(
+        state, 30, height + 2
     ),
     chrome=2,
-    where=lambda state: (state.selected_row, state.row_count, state.scroll_offset),
+    where=lambda state: (state.selected, state.item_count, state.scroll_offset),
 )
-EXPLORER = Component(
-    lambda n: DataExplorerState(data=[item(i) for i in range(n)]),
+TREE = Component(
+    lambda n: TreeState().with_count(n),
     lambda state, height: state.with_visible(height),
-    lambda state, n, height: replace(state, data=[item(i) for i in range(n)]),
-    lambda state, n, height: data_explorer(state, 30, height),
-    scrolls_itself=True,
+    lambda state, n, height: state.with_count(n).scroll_into_view(height),
+    lambda state, n, height: Tree([item(i) for i in range(n)]).window(state, 30, height),
+    where=lambda state: (state.selected, state.item_count, state.scroll_offset),
 )
 
 heights = st.integers(0, 6)
@@ -102,7 +96,7 @@ steps = st.lists(
     [
         pytest.param(LIST, id="list"),
         pytest.param(TABLE, id="table"),
-        pytest.param(EXPLORER, id="explorer"),
+        pytest.param(TREE, id="tree"),
     ],
 )
 @given(n=counts, height=heights, session=steps, icons=st.sampled_from([IconSet(), ASCII_ICONS]))
@@ -118,9 +112,7 @@ def test_the_selection_is_on_screen_and_what_is_hidden_is_counted(
         elif op == "recount":
             n = value
             state = component.recount(state, n, height)
-        elif op == "move_to" or not (op.startswith("move") or component.scrolls_itself):
-            if component.scrolls_itself:
-                continue
+        elif op == "move_to" or not op.startswith("move"):
             at = value
             state = state.move_to(at).scroll_into_view(height)
         else:
@@ -129,12 +121,10 @@ def test_the_selection_is_on_screen_and_what_is_hidden_is_counted(
             by = {"move_down": 1, "move_up": -1, "page_down": page, "page_up": -page}
             at = {"home": 0, "end": n}.get(op, at + by.get(op, 0))
             state = getattr(state, op)()
-            if not component.scrolls_itself:
-                state = state.scroll_into_view(height)
+            state = state.scroll_into_view(height)
             settled = True
-        kept, at = at, max(0, min(at, n - 1))
-        if not component.scrolls_itself:
-            assert component.where(state) == (at, n, state.viewport.offset)
+        at = max(0, min(at, n - 1))
+        assert component.where(state) == (at, n, state.viewport.offset)
 
         before = repr(state)
         with use_icons(icons):
@@ -157,8 +147,6 @@ def test_the_selection_is_on_screen_and_what_is_hidden_is_counted(
         assert selected == ([rows.index(at)] if rows else [])
         if settled and at in was:
             assert abs(shown.start - was.start) <= 1
-        if op == "recount" and component.scrolls_itself:
-            at = kept  # new data arrives by replace(), so the state still has the old index
 
         rest = lines[len(rows) :]
         if n > height > 0:
@@ -174,31 +162,22 @@ def test_the_selection_is_on_screen_and_what_is_hidden_is_counted(
 
 @given(data=nested_data.filter(children_of), height=st.integers(2, 6))
 def test_walking_down_and_opening_everything_reads_every_leaf_once(data, height: int) -> None:
-    state, read = DataExplorerState(data).with_visible(height), []
+    tree, read = Tree(data), []
+    state = tree.scrolled(TreeState(), height)
     while True:
-        block = data_explorer(state, 80, height)
+        block = tree.window(state, 400, height)
         (at,) = [y for y in range(height) if block.row(y)[0].style.reverse]
-        line, before = row_text(block, at), len(state.nodes)
-        if found := re.search(r"> \w+ \[(\d+)\]", line):
-            opened = state.toggle_expand()
-            assert len(opened.nodes) == before + int(found[1])
-            assert opened.toggle_expand() == state
+        line, before = row_text(block, at), state.item_count
+        if found := re.search(r" \[(\d+)\] *$", line):
+            opened = tree.scrolled(tree.toggled(state), height)
+            assert opened.item_count == before + int(found[1])
+            assert tree.toggled(opened).changed == state.changed
             state = opened
-        elif found := re.search(r"\d{7,}", line):
-            read.append(int(found[0]))
-            assert state.toggle_expand().nodes == state.nodes
-        if state.move_down().cursor_index == state.cursor_index:
+        read += map(int, re.findall(r"\d{7,}", line))
+        if state.selected == state.item_count - 1:
             break
-        state = state.move_down()
+        state = tree.scrolled(state.move_down(), height)
     assert sorted(read) == sorted(leaves_of(data))
-
-
-@given(size=st.integers(0, 12), limit=st.integers(0, 12))
-def test_children_past_the_limit_are_counted(size: int, limit: int) -> None:
-    nodes = flatten(list(range(size)), max_children=limit)
-    more = re.fullmatch(r"\.\.\. \+(\d+) more", nodes[-1].key) if nodes else None
-    assert (len(nodes) - 1 + int(more[1]) if more else len(nodes)) == size
-    assert not any(node.expandable for node in nodes)
 
 
 words = st.text("ab漢字é", min_size=1, max_size=12)
@@ -227,48 +206,55 @@ def test_a_list_row_is_whole_or_marked_as_cut(texts: list[str], width: int, at: 
 
 
 @given(data=st.dictionaries(words, words, min_size=1, max_size=4), width=st.integers(6, 40))
-def test_an_explorer_row_is_whole_or_marked_as_cut(data: dict[str, str], width: int) -> None:
-    block = data_explorer(DataExplorerState(data), width, len(data))
+def test_a_node_is_whole_or_marked_as_cut(data: dict[str, str], width: int) -> None:
+    block = Tree(data).window(TreeState(), width, len(data))
     assert (block.width, block.height) == (width, len(data))
     for y, (key, value) in enumerate(data.items()):
         shown, whole = row_text(block, y), f"{key}: {value}"
-        fits = Line.plain(whole).width + 2 <= width
-        assert shown[:2] == "  "
-        assert shown[2:].rstrip() == whole if fits else is_cut(shown[2:], whole)
+        fits = Line.plain(whole).width <= width
+        assert shown.rstrip() == whole if fits else is_cut(shown, whole)
 
 
 def test_what_the_caller_gives_wins_over_the_defaults() -> None:
-    bold, italic = Style(bold=True), Style(italic=True)
+    bold = Style(bold=True)
     row = list_view(
         ListState().with_count(1), [Line.plain("a")], 1, selected_style=bold, cursor_char=">"
     ).row(0)
     assert "".join(cell.char for cell in row) == "> a"
     assert {cell.style for cell in row} == {bold}
-    block = table(
-        TableState(),
-        [Column(Line.plain("h"))],
-        [[Line.plain("a")]],
-        1,
-        header_style=italic,
-        selected_style=bold,
-    )
-    assert (block.row(0)[0].style, block.row(2)[0].style) == (italic, bold)
 
 
 @pytest.mark.parametrize("height", [0, 3])
 def test_nothing_to_show_is_a_blank_or_says_so(height: int) -> None:
     blank = list_view(ListState(), [], height)
     assert (blank.width, blank.height) == (1, height)
-    assert table(TableState(), [], [], height).height == height + 2
-    empty = data_explorer(DataExplorerState({}), 20, height)
+    assert Table([]).window(ListState(), 9, height).height == height
+    empty = Tree({}).window(TreeState(), 20, height)
     assert (empty.width, empty.height) == (20, height)
-    assert [row_text(empty, y).strip() for y in range(height)] == ["(empty)", "", ""][:height]
 
 
-def test_equal_explorers_stay_equal_once_drawn() -> None:
-    drawn, fresh = DataExplorerState({"k": 1}), DataExplorerState({"k": 1})
-    data_explorer(drawn, 30, 3)
-    assert drawn == fresh and repr(drawn) == repr(fresh)
+@given(
+    items=st.lists(styled_lines(alphabet="ab漢"), min_size=1, max_size=5),
+    data=st.data(),
+    height=st.integers(1, 5),
+)
+def test_each_row_of_a_list_keeps_the_refs_of_its_line(items, data, height) -> None:
+    at = data.draw(st.integers(0, len(items) - 1))
+    state = ListState().with_count(len(items)).move_to(at).scroll_into_view(height)
+    block = list_view(state, items, height)
+    shown = height if len(items) <= height else height - 1
+    for y, line in enumerate(items[state.scroll_offset : state.scroll_offset + shown]):
+        pointer = Span("▸ " if state.scroll_offset + y == at else "  ")
+        whole = Line((pointer, *line.spans)).to_block(block.width)
+        drawn = [(cell.char, block.cell_ref(x, y)) for x, cell in enumerate(block.row(y))]
+        assert drawn == [(cell.char, whole.cell_ref(x, 0)) for x, cell in enumerate(whole.row(0))]
+
+
+def test_equal_pictures_stay_equal_once_drawn() -> None:
+    for picture, state in ((Tree({"k": 1}), TreeState()), (Table([{"k": 1}]), ListState())):
+        fresh = replace(picture)
+        picture.window(state, 30, 3)
+        assert picture == fresh and repr(picture) == repr(fresh)
 
 
 moves = st.sampled_from(["scroll", "scroll_to", "scroll_into_view", "with_content", "with_visible"])

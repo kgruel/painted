@@ -24,9 +24,9 @@ the value level**. Four channels:
 | denotation | `ref=` | what it refers to | **app's** (ref schemes) |
 | mark | `mark=` | where it stands | **app's** (declared vocabularies) |
 
-> **Amendment (2026-12-24).** The kwarg column is the proposal. `paint()` takes `zoom=`,
-> `lens=` and `file=`: there is no `paint(mark=)` or `paint(ref=)` (`PAINT_DESIGN.md` §4).
-> A ref rides the subject, on `Span`s and `Block`s, and a lens stamps a mark with
+> **Amendment (2026-12-24, twice).** The kwarg column is the proposal. `paint()` takes
+> `depth=` and `file=`, and an arrangement is a picture you paint (`PICTURES_DESIGN.md`): there is no `paint(mark=)` or `paint(ref=)` (`PAINT_DESIGN.md` §4).
+> A ref rides the subject, on `Span`s and `Block`s, and your drawing stamps a mark with
 > `mark_style`.
 
 Adding a channel is a ratification event, not an API addition. Two channels
@@ -226,7 +226,7 @@ if FRESHNESS.cmp(value, "stale") >= 0: ...     # ordered comparison
 ## 5. Open sets — sticky series and overflow
 
 Open, dynamic sets get deterministic ramp assignment, factored from the
-prototype that already exists (`flame_lens`'s hash-into-ramp;
+prototype that already exists (the flame graph's hash-into-ramp;
 `palette.py:47` — "the general form a reusable ramp helper would factor
 out, once a second consumer exists" — observers are the second consumer):
 
@@ -238,7 +238,7 @@ current_palette().series_for(key)   # deterministic: digest(key) % len(series)
   PYTHONHASHSEED randomizes `hash()` per process; hlab's log-source coloring
   has this bug today, loops' md5 `observer_style` is the correct prior art.
   Same key, same color, every process, every session.
-- `flame_lens` keeps its adjacent-sibling avoidance locally (a flame-shaped
+- `Flame` keeps its adjacent-sibling avoidance locally (a flame-shaped
   concern), rebased onto `series_for`.
 - **Observers/workers default**: no declaration needed — `series_for(name)`.
   Stable identity color for an open set, zero ceremony.

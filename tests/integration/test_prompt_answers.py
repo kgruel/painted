@@ -137,7 +137,8 @@ def _check(name, where, by_flag, by_default, stdin, stderr, no_input, fmt) -> No
     told = text(ran.err)
     if source == "nobody":
         assert (ran.code, ran.out) == (1, "")
-        assert "stdin is not a terminal" in told
+        why = "--no-input was given" if "terminal" in stdin else "stdin is not a terminal"
+        assert why in told
         assert all(way in told for way in (question.flags if declared else ("'it'", "default=")))
     else:
         drawn = "" if "--json" in fmt else "drawn "
