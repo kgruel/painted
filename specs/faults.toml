@@ -3051,7 +3051,7 @@ new = '''
 id = "V24"
 promise = "hostile values"
 what = "a huge integer stops a chart"
-caught_by = ["tests/property/test_hostile_values.py::test_any_value_renders_the_same_twice_at_the_width_asked"]
+caught_by = ["tests/property/test_gauges.py::test_a_chart_reads_as_what_its_values_are"]
 [[fault.edits]]
 file = "views/pictures/_records.py"
 old = '''
@@ -4588,7 +4588,7 @@ new = '''
 return fidelity.depth > Zoom.FULL'''
 
 [[fault]]
-id = "P1"
+id = "PI1"
 promise = "the widest text gives way first"
 what = "an amount is squeezed like text"
 caught_by = ["tests/property/test_tables.py::test_the_widest_text_gives_way_first_and_an_amount_never_does"]
@@ -4602,7 +4602,7 @@ if isinstance(c.width, int)
             else min'''
 
 [[fault]]
-id = "P2"
+id = "PI2"
 promise = "fill columns share what is left"
 what = "what rounding leaves over is lost"
 caught_by = ["tests/property/test_tables.py::test_fill_columns_share_what_is_left"]
@@ -4614,7 +4614,7 @@ new = '''
 total -= 0'''
 
 [[fault]]
-id = "P3"
+id = "PI3"
 promise = "a table hides nothing from -v"
 what = "a value with rows of its own stays a count"
 caught_by = ["tests/property/test_tables.py::test_what_a_table_hides_is_open_with_more_depth"]
@@ -4626,7 +4626,7 @@ new = '''
 return False'''
 
 [[fault]]
-id = "P4"
+id = "PI4"
 promise = "a window costs the window"
 what = "every frame reads every row"
 caught_by = ["tests/property/test_cost.py::test_a_window_costs_the_window"]
@@ -4638,7 +4638,7 @@ new = '''
 (grid := None) is None:'''
 
 [[fault]]
-id = "P5"
+id = "PI5"
 promise = "omission evidence"
 what = "a window does not count the rows above it"
 caught_by = ["tests/property/test_windows.py::test_the_selection_is_on_screen_and_what_is_hidden_is_counted"]
@@ -4650,7 +4650,7 @@ new = '''
 evidence_row(0, max(below, 0), width)'''
 
 [[fault]]
-id = "P6"
+id = "PI6"
 promise = "a tree shows every node or marks it"
 what = "a folder in itself is followed"
 caught_by = ["tests/property/test_trees.py::test_a_tree_that_is_in_itself_ends_in_a_mark"]
@@ -4662,7 +4662,7 @@ new = '''
 if False:'''
 
 [[fault]]
-id = "P7"
+id = "PI7"
 promise = "what a value is decides its picture"
 what = "several of a class are written out as rows"
 caught_by = ["tests/property/test_draw.py::test_several_of_a_class_are_a_table_and_of_its_own_kind_a_tree"]
@@ -4674,7 +4674,7 @@ new = '''
 return Tree(value) if any(map(_has_its_kind, value)) else None'''
 
 [[fault]]
-id = "P8"
+id = "PI8"
 promise = "amounts have their units"
 what = "a flame adds up sizes to a bare number"
 caught_by = ["tests/property/test_flame.py::test_amounts_have_their_unit_when_they_are_all_the_same"]

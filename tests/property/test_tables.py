@@ -11,7 +11,7 @@ from enum import IntEnum
 from typing import Any, NamedTuple
 
 import pytest
-from hypothesis import assume, given
+from hypothesis import assume, example, given
 from hypothesis import strategies as st
 
 from painted import (
@@ -270,6 +270,7 @@ def test_with_no_budget_a_column_is_as_wide_as_its_content_or_as_declared(layout
 
 
 @given(layout=layouts(), slack=st.integers(0, 12))
+@example(layout=([Column(n, "h", Fill()) for n in range(3)], [["x"] * 3]), slack=5)
 def test_fill_columns_share_what_is_left(layout, slack: int) -> None:
     columns, rows = layout
     natural = widths(columns, rows, None)

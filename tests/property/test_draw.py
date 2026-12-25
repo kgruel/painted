@@ -101,13 +101,14 @@ def test_a_count_of_what_is_left_out_is_never_cut(data, depth: int, count: str) 
 @pytest.mark.parametrize(
     "data", [{"a": "x", "b": "y", "c": "z"}, ["a", "b", "c", "d"], {*map(str, range(32))}], ids=type
 )
-def test_what_a_budget_leaves_out_leaves_a_mark_at_any_width(data, icons) -> None:
+@pytest.mark.parametrize("depth", [0, 1])
+def test_what_a_budget_leaves_out_leaves_a_mark_at_any_width(data, depth: int, icons) -> None:
     with use_icons(icons):
         for width in range(1, 30):
-            shown = lines(draw(data, width, Fidelity(lines=1)))
+            shown = lines(draw(data, width, Fidelity(depth, lines=1)))
             text = "\n".join(shown)
             marked = any(mark in text for mark in (icons.ellipsis[:width], "..."[:width]))
-            assert marked or shown == [f"set[{len(data)}]"], width
+            assert marked or shown == [f"{type(data).__name__}[{len(data)}]"], width
             assert "set[" not in text or "set[32]" in text or not re.search(r"\d", text), width
 
 
@@ -122,7 +123,7 @@ def test_a_count_is_whole_or_left_out(name: str) -> None:
 
 @pytest.mark.parametrize("width", [None, *range(1, 30)])
 def test_what_a_budget_left_out_never_comes_back(width: int | None) -> None:
-    two = draw({"n": 1, "k": {"a", "b"}}, width, Fidelity(lines=1))
+    two = draw({"a", "b"}, width, Fidelity(lines=1))
     assert "b" not in text(two)
     deep = {"a": [[[[[[["long"]]]]]]]}  # deeper than it looks for a budget
     assert "lon" not in text(draw(deep, width, Fidelity(0, chars=1)))

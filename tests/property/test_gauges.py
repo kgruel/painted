@@ -197,6 +197,7 @@ def test_a_chart_reads_as_what_its_values_are() -> None:
     assert rows(chart({"cpu": 70, "mem": None}, 1, 10)) == ["cpu: 70", "mem: -"]
     assert rows(chart([5, 5, 5], 0, 40)) == ["3 values, all 5"]
     assert rows(chart(5, 0, 40)) == ["1 value, 5"]
+    assert rows(chart({"huge": 10**400}, 1, 12)) == ["huge: 10000…"]
     probes = [
         Probe("api", timedelta(milliseconds=250), 1_000_000),  # ty: ignore[invalid-argument-type]
         Probe("db", timedelta(seconds=1)),
