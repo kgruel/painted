@@ -130,8 +130,10 @@ class Table(Picture):
             return opened(kept, width, fidelity, seen, depth, len(records) - len(shown))
         block = grid.block(width)
         if left_out := len(records) - len(shown):
-            note = evidence_row(0, left_out, block.width)
-            block = join_vertical(block, note)
+            note = f"... +{left_out} more"
+            if width is not None:
+                note = truncate_count(note, width)
+            block = join_vertical(block, Block.text(note, current_palette().muted))
         return block if width is None else fit_to_width(block, width)
 
     def window(
@@ -157,8 +159,13 @@ class Table(Picture):
         if not grid.columns or rows < 1:
             return pad(evidence_row(0, len(self.data), width), bottom=height - 1)
         state = state.with_count(len(self.data)).with_visible(rows)
-        block = grid.block(width, cursor=state.selected, start=state.scroll_offset, height=rows)
-        return fit_to_width(block, width)
+        start = state.scroll_offset
+        shown = frame_capacity(rows, len(grid.cells))
+        block = grid.block(width, cursor=state.selected, start=start, height=shown)
+        below = len(grid.cells) - start - shown
+        if rows > shown and below + start > 0:
+            block = join_vertical(block, evidence_row(start, max(below, 0), width))
+        return fit_to_width(pad(block, bottom=height - block.height), width)
 
     def _read(self, fidelity: Fidelity) -> tuple[list[Column], list[dict[Any, Any]]]:
         """The columns to show, and each row by the names of its fields."""
@@ -229,7 +236,7 @@ class _Grid:
         heads = tuple(
             c.title
             if isinstance(c.title, Line)
-            else Line.plain(_one_line(text_of(c.title or c.name)))
+            else Line.plain(_one_line(text_of(c.name if c.title is None else c.title)))
             for c in columns
         )
         nothing = Line(())
@@ -305,9 +312,8 @@ class _Grid:
         widths = self.widths(None if width is None else width - gaps)
         if height is None:
             height = len(self.cells)
-        shown = frame_capacity(height, len(self.cells))
-        rows = self.cells[start : start + shown]
-        buf = Buffer(sum(widths) + gaps, 2 + height)
+        rows = self.cells[start : start + height]
+        buf = Buffer(sum(widths) + gaps, 2 + len(rows))
 
         def draw(y: int, cells: Sequence[Line], style: Style) -> None:
             x = 0
@@ -335,9 +341,6 @@ class _Grid:
             x += wide + gap
         for n, row in enumerate(rows):
             draw(2 + n, row, Style(reverse=True) if start + n == cursor else Style())
-        if shown < height and len(self.cells) > height:
-            below = len(self.cells) - start - len(rows)
-            evidence_row(start, below, buf.width).paint(buf, 0, 1 + height)
         block = Block._painted(buf)
         if width is not None and block.width > width:
             block = truncate(block, width, ellipsis=_clip_marker(width, widths, gap))

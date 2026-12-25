@@ -26,8 +26,8 @@ from ._records import (
     child_items,
     holds_its_kind,
     inline,
-    is_namedtuple,
     meant_fields,
+    record_fields,
     text_of,
     values_in,
 )
@@ -48,8 +48,8 @@ class Tree(Picture):
     ``.children``.
 
     Data with no name of its own, such as a dict, is as many trees as it has items, and
-    ``name`` puts them under one. The default opens two levels, ``-v`` three and ``-vv`` all of
-    them. A node left closed says how many are inside.
+    ``name`` puts them under one. The default opens two levels under the first, ``-v`` three
+    and ``-vv`` all of them. A node left closed says how many are inside.
 
     ``node`` draws a node
     yourself: it's given the key, the value and how deep it is, and returns a ``Block`` of one
@@ -67,7 +67,7 @@ class Tree(Picture):
         if fidelity.depth >= Zoom.FULL:
             # A few lists, each in the next one twice, are more nodes than there is room for.
             levels = _EVERY_LEVEL if values_in(self.data, {}) < _MOST_NODES else fidelity.depth
-        root = _read(Child(self.name or "", self.data), fidelity, ())
+        root = _read(Child(self.name or "", self.data), (), None if self.node else fidelity)
         drawing = _Drawing(width, fidelity, self.node, [])
         if root.label:
             drawing.add(root, "", "", levels, 0, ())
@@ -76,7 +76,7 @@ class Tree(Picture):
             text = truncate_count("1 node" if n == 1 else f"{n} nodes", width)
             return Block.text(text, Style(), width=width)
         else:
-            drawing.add_inside(root, None, levels, 0, ())
+            drawing.add_inside(root, None, levels + 1, 0, ())
         return join_vertical(*drawing.rows)
 
 
@@ -91,18 +91,21 @@ class _Node(NamedTuple):
     inside: list[Child]
 
 
-def _read(
-    child: Child, fidelity: Fidelity, above: tuple[int, ...], *, numbered: bool = False
-) -> _Node:
-    """A value as a node of the tree. ``above`` is the containers it is in, and ``numbered``
-    is for an item of a list, whose key is only its place there."""
+def _read(child: Child, above: tuple[int, ...], fidelity: Fidelity | None) -> _Node:
+    """A value as a node of the tree. ``above`` is the containers it is in. Without a
+    ``fidelity`` it's for an app's own drawing, which gets the app's own values."""
     value = child.value
     named = (Span(child.key),) if child.key else ()
+
+    def written(value: Any) -> list[Span]:
+        if fidelity is None:
+            return [Span(" ".join(text_of(value).splitlines()))]
+        return inline(value, fidelity)
 
     def node(own: list[Span], inside: list[Child]) -> _Node:
         if inside and id(value) in above:
             own, inside = [Span("↻ <cycle>", current_palette().muted)], []
-        if numbered and own:
+        if child.numbered and own:
             return _Node(child, tuple(own), inside)
         between = (Span(": "),) if named and own else ()
         return _Node(child, (*named, *between, *own), inside)
@@ -112,24 +115,23 @@ def _read(
         label, children = value
         if isinstance(label, str) and (children is None or isinstance(children, (list, dict))):
             return node([Span(label)], child_items(children))
-    if hasattr(value, "children") and not isinstance(value, dict) and meant_fields(value) is None:
+    if hasattr(value, "children") and not isinstance(value, dict) and record_fields(value) is None:
         held = value.children
         listed = child_items(held) if isinstance(held, (list, tuple)) else []
         return node([Span(" ".join(text_of(value).splitlines()))], listed)
 
     if (kind := holds_its_kind(value)) is not None:
-        fields = [v for name, v in (meant_fields(value) or {}).items() if name != kind.name]
+        fields = record_fields(value) if fidelity is None else meant_fields(value)
         own: list[Span] = []
-        for field in fields:
-            own += [Span("  "), *inline(field, fidelity)] if own else inline(field, fidelity)
-        return node(own, [Child("", item) for item in kind.held])
+        for name, field in (fields or {}).items():
+            if name != kind.name:
+                own += [Span("  "), *written(field)] if own else written(field)
+        return node(own, child_items(list(kind.held)))
 
     children = child_items(value)
-    return node([] if children else inline(child.meant, fidelity), children)
-
-
-def _is_list(value: Any) -> bool:
-    return isinstance(value, (list, tuple, set, frozenset)) and not is_namedtuple(value)
+    if children:
+        return node([], children)
+    return node(written(value if fidelity is None else child.meant), children)
 
 
 @dataclass(frozen=True)
@@ -138,6 +140,9 @@ class _Drawing:
     fidelity: Fidelity
     own_node: NodeRenderer | None
     rows: list[Block]
+
+    def read(self, child: Child, above: tuple[int, ...]) -> _Node:
+        return _read(child, above, None if self.own_node else self.fidelity)
 
     def add(
         self,
@@ -167,7 +172,7 @@ class _Drawing:
             if below is not None:
                 branch = below + (icons.tree_last if last else icons.tree_branch)
                 indent = below + (icons.tree_space if last else icons.tree_indent)
-            read = _read(child, self.fidelity, above, numbered=_is_list(node.child.value))
+            read = self.read(child, above)
             if self.width is not None and display_width(branch) >= self.width:
                 hidden += self._nodes(read, levels - 1, above)
                 continue
@@ -223,8 +228,7 @@ class _Drawing:
             return 1
         above = (*above, id(node.child.value))
         return 1 + sum(
-            self._nodes(_read(child, self.fidelity, above), levels - 1, above)
-            for child in node.inside
+            self._nodes(self.read(child, above), levels - 1, above) for child in node.inside
         )
 
     def _note(self, hidden: int) -> int:

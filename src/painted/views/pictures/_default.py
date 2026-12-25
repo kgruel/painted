@@ -100,14 +100,19 @@ def draw(value: Any, width: int | None = None, fidelity: Fidelity = Fidelity()) 
 
 def arranged(value: Any) -> Picture | None:
     """The picture a value asks for by what it is, if any."""
-    if (kind := holds_its_kind(value)) is not None and kind.held:
+    if _has_its_kind(value):
         return Tree(value)
     if isinstance(value, (list, tuple)) and value and not is_namedtuple(value):
         kind = type(value[0])
-        if record_fields(value[0]) and not isinstance(value[0], dict):
-            if all(type(item) is kind for item in value):
-                return Table(value)
+        declared = record_fields(value[0]) and not isinstance(value[0], dict)
+        if declared and all(type(item) is kind for item in value):
+            return Tree(value) if any(map(_has_its_kind, value)) else Table(value)
     return None
+
+
+def _has_its_kind(value: Any) -> bool:
+    kind = holds_its_kind(value)
+    return kind is not None and bool(kind.held)
 
 
 def opened(

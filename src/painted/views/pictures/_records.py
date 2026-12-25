@@ -120,6 +120,7 @@ class Child(NamedTuple):
     key: str
     value: Any  # as its container holds it
     declared: type | None = None  # what its field says it is, if painted has a reading for it
+    numbered: bool = False  # the key is only its place in a list
 
     @property
     def meant(self) -> Any:
@@ -140,7 +141,7 @@ def child_items(value: Any) -> list[Child]:
         value = sorted(value, key=text_of)
     elif not isinstance(value, (list, tuple)):
         return []
-    return [Child(str(i), child) for i, child in enumerate(value)]
+    return [Child(str(i), child, numbered=True) for i, child in enumerate(value)]
 
 
 def child_count(value: Any) -> int:
@@ -303,7 +304,8 @@ def holds_its_kind(value: Any) -> Kind | None:
             return Kind(name, held)
     if is_dataclass(cls):
         for f in fields_of(cls):
-            if f.repr and fields.get(f.name) in ([], ()) and _names(f.type, cls):
+            held = fields.get(f.name)
+            if isinstance(held, (list, tuple)) and not held and _names(f.type, cls):
                 return Kind(f.name, ())
     return None
 
