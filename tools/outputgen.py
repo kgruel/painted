@@ -59,14 +59,6 @@ class OutputSpec:
 
 
 MANIFEST: dict[str, OutputSpec] = {
-    "cell_demo": OutputSpec(
-        name="cell_demo",
-        demo_path="demos/primitives/cell.py",
-        function_or_zoom="<module>",
-        format="html",
-        width=80,
-        data_attr="output",
-    ),
     "fidelity_minimal": OutputSpec(
         name="fidelity_minimal",
         demo_path="demos/patterns/fidelity.py",

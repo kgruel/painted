@@ -940,6 +940,24 @@ def test_stamped_version_matches_newest_released_changelog_section() -> None:
     )
 
 
+def test_module_map_lists_every_module() -> None:
+    """docs/ARCHITECTURE.md's module map is the one list of what is where: a row for
+    every module under src/painted but the ``__init__`` files, and none for a module
+    that is gone."""
+    root = _painted_root()
+    text = (root.parents[1] / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8")
+    section = text.split("\n## Module Map\n")[1].split("\n## ")[0]
+    listed = re.findall(r"^\| `([\w/]+\.py)` \|", section, re.M)
+    modules = {
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*.py")
+        if path.name != "__init__.py"
+    }
+    assert sorted(modules - set(listed)) == [], "modules missing from the module map"
+    assert sorted(set(listed) - modules) == [], "the module map lists modules that are gone"
+    assert len(listed) == len(set(listed)), "a module has two rows"
+
+
 # ---------------------------------------------------------------------------
 # Shipped Python must parse at the requires-python floor
 # ---------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T03:10:04+00:00",
+  "generated_at": "2026-12-25T03:19:32+00:00",
   "snippets": {
     "frag:abstraction-chain#fragment": {
       "id": "frag:abstraction-chain#fragment",
@@ -73,54 +73,6 @@
       "source": "width is a two-part contract: *width-aware* \u2014 wcwidth counts display columns, so a block's display width is not `len()`; and *honors-width* \u2014 a passed `width` is *exact*, clipping or padding by default (pass `wrap=Wrap.CHAR`/`Wrap.WORD` to reflow), omitted for natural sizing.\n",
       "title": "width-contract"
     },
-    "py:painted.cli.runner:run_cli#signature": {
-      "id": "py:painted.cli.runner:run_cli#signature",
-      "kind": "signature",
-      "language": "python",
-      "origin": {
-        "end_line": 1556,
-        "path": "src/painted/cli/runner.py",
-        "start_line": 1532
-      },
-      "source": "def run_cli(\n    args: list[str],\n    render: Callable[[CliContext, T], Block] | None = None,\n    fetch: Callable[..., T] | None = None,\n    *,\n    renderer: Renderer[T] | None = None,\n    height_renderer: HeightRenderer[T] | None = None,\n    fetch_stream: Callable[..., AsyncIterator[T]] | None = None,\n    handlers: dict[OutputMode, Callable[[CliContext], R]] | None = None,\n    default_zoom: Zoom = Zoom.SUMMARY,\n    default_mode: OutputMode = OutputMode.LIVE,\n    live_delivery: str = \"inplace\",\n    live_meter: bool = False,\n    description: str | None = None,\n    prog: str | None = None,\n    add_args: Callable[[argparse.ArgumentParser], None] | None = None,\n    help_args: list[HelpArg] | None = None,\n    tags: list[Tag] | None = None,\n    depth_aliases: dict[str, int] | None = None,\n    prompts: list[Prompt] | None = None,\n    budgets: bool = False,\n    build_fidelity: Callable[[argparse.Namespace, Fidelity], Fidelity] | None = None,\n    ref_schemes: Sequence[RefScheme] | Callable[[T], Sequence[RefScheme]] | None = None,\n    on_host_event: HostEventSink | None = None,\n) -> int:\n",
-      "title": "run_cli"
-    },
-    "py:painted.cli.types:Format#definition": {
-      "id": "py:painted.cli.types:Format#definition",
-      "kind": "definition",
-      "language": "python",
-      "origin": {
-        "end_line": 81,
-        "path": "src/painted/cli/types.py",
-        "start_line": 75
-      },
-      "source": "class Format(Enum):\n    \"\"\"Serialization format.\"\"\"\n\n    AUTO = \"auto\"  # Detect from TTY\n    ANSI = \"ansi\"  # Styled terminal output\n    PLAIN = \"plain\"  # No escape codes\n    JSON = \"json\"  # Machine-readable\n",
-      "title": "Format"
-    },
-    "py:painted.cli.types:OutputMode#definition": {
-      "id": "py:painted.cli.types:OutputMode#definition",
-      "kind": "definition",
-      "language": "python",
-      "origin": {
-        "end_line": 68,
-        "path": "src/painted/cli/types.py",
-        "start_line": 62
-      },
-      "source": "class OutputMode(Enum):\n    \"\"\"Delivery mechanism.\"\"\"\n\n    AUTO = \"auto\"  # Detect from TTY/pipe\n    STATIC = \"static\"  # print_block, scrolls away\n    LIVE = \"live\"  # InPlaceRenderer, cursor control\n    INTERACTIVE = \"interactive\"  # Surface, alt screen\n",
-      "title": "OutputMode"
-    },
-    "py:painted.core.block:Block#signature": {
-      "id": "py:painted.core.block:Block#signature",
-      "kind": "signature",
-      "language": "python",
-      "origin": {
-        "end_line": 82,
-        "path": "src/painted/core/block.py",
-        "start_line": 82
-      },
-      "source": "class Block:\n",
-      "title": "Block"
-    },
     "py:painted.core.block:Block.empty#signature": {
       "id": "py:painted.core.block:Block.empty#signature",
       "kind": "signature",
@@ -156,18 +108,6 @@
       },
       "source": "    @staticmethod\n    def text(\n        content: str,\n        style: Style = Style(),\n        *,\n        width: int | None = None,\n        wrap: Wrap = Wrap.NONE,\n        ref: str | None = None,\n        id: object = _ALIAS_UNSET,\n    ) -> Block:\n",
       "title": "Block.text"
-    },
-    "py:painted.core.block:Wrap#definition": {
-      "id": "py:painted.core.block:Wrap#definition",
-      "kind": "definition",
-      "language": "python",
-      "origin": {
-        "end_line": 40,
-        "path": "src/painted/core/block.py",
-        "start_line": 36
-      },
-      "source": "class Wrap(Enum):\n    NONE = \"none\"  # single line, truncate at width\n    CHAR = \"char\"  # break at any character\n    WORD = \"word\"  # break at word boundaries\n    ELLIPSIS = \"ellipsis\"  # truncate with \"\u2026\"\n",
-      "title": "Wrap"
     },
     "py:painted.core.buffer:Buffer.fill#signature": {
       "id": "py:painted.core.buffer:Buffer.fill#signature",
@@ -241,42 +181,6 @@
       "source": "@dataclass(frozen=True, slots=True)\nclass Style:\n    \"\"\"Immutable text style with color and attribute flags.\"\"\"\n\n    fg: Color = None\n    bg: Color = None\n    bold: bool = False\n    italic: bool = False\n    underline: bool = False\n    reverse: bool = False\n    dim: bool = False\n\n    def merge(self, other: Style) -> Style:\n        \"\"\"Combine styles. `other` overrides non-None/non-False fields.\"\"\"\n        key = (self, other)\n        cached = _merge_cache.get(key)\n        if cached is not None:\n            return cached\n        result = Style(\n            fg=other.fg if other.fg is not None else self.fg,\n            bg=other.bg if other.bg is not None else self.bg,\n            bold=other.bold or self.bold,\n            italic=other.italic or self.italic,\n            underline=other.underline or self.underline,\n            reverse=other.reverse or self.reverse,\n            dim=other.dim or self.dim,\n        )\n        if len(_merge_cache) < 1024:\n            _merge_cache[key] = result\n        return result\n",
       "title": "Style"
     },
-    "py:painted.core.cell:Style.merge#signature": {
-      "id": "py:painted.core.cell:Style.merge#signature",
-      "kind": "signature",
-      "language": "python",
-      "origin": {
-        "end_line": 40,
-        "path": "src/painted/core/cell.py",
-        "start_line": 40
-      },
-      "source": "    def merge(self, other: Style) -> Style:\n",
-      "title": "Style.merge"
-    },
-    "py:painted.core.compose:Align#definition": {
-      "id": "py:painted.core.compose:Align#definition",
-      "kind": "definition",
-      "language": "python",
-      "origin": {
-        "end_line": 21,
-        "path": "src/painted/core/compose.py",
-        "start_line": 18
-      },
-      "source": "class Align(Enum):\n    START = \"start\"  # top or left\n    CENTER = \"center\"\n    END = \"end\"  # bottom or right\n",
-      "title": "Align"
-    },
-    "py:painted.core.compose:border#signature": {
-      "id": "py:painted.core.compose:border#signature",
-      "kind": "signature",
-      "language": "python",
-      "origin": {
-        "end_line": 132,
-        "path": "src/painted/core/compose.py",
-        "start_line": 124
-      },
-      "source": "def border(\n    block: Block,\n    chars: BorderChars = ROUNDED,\n    style: Style = Style(),\n    title: str | None = None,\n    title_style: Style | None = None,\n    ref: str | None = None,\n    id: object = _ALIAS_UNSET,\n) -> Block:\n",
-      "title": "border"
-    },
     "py:painted.core.compose:join_horizontal#signature": {
       "id": "py:painted.core.compose:join_horizontal#signature",
       "kind": "signature",
@@ -300,42 +204,6 @@
       },
       "source": "def join_vertical(*blocks: Block, gap: int = 0, align: Align = Align.START) -> Block:\n",
       "title": "join_vertical"
-    },
-    "py:painted.core.compose:pad#signature": {
-      "id": "py:painted.core.compose:pad#signature",
-      "kind": "signature",
-      "language": "python",
-      "origin": {
-        "end_line": 105,
-        "path": "src/painted/core/compose.py",
-        "start_line": 97
-      },
-      "source": "def pad(\n    block: Block,\n    *,\n    left: int = 0,\n    right: int = 0,\n    top: int = 0,\n    bottom: int = 0,\n    style: Style = Style(),\n) -> Block:\n",
-      "title": "pad"
-    },
-    "py:painted.core.compose:truncate#signature": {
-      "id": "py:painted.core.compose:truncate#signature",
-      "kind": "signature",
-      "language": "python",
-      "origin": {
-        "end_line": 217,
-        "path": "src/painted/core/compose.py",
-        "start_line": 217
-      },
-      "source": "def truncate(block: Block, width: int, ellipsis: str | None = None) -> Block:\n",
-      "title": "truncate"
-    },
-    "py:painted.core.compose:vslice#signature": {
-      "id": "py:painted.core.compose:vslice#signature",
-      "kind": "signature",
-      "language": "python",
-      "origin": {
-        "end_line": 356,
-        "path": "src/painted/core/compose.py",
-        "start_line": 356
-      },
-      "source": "def vslice(block: Block, offset: int, height: int) -> Block:\n",
-      "title": "vslice"
     },
     "py:painted.core.span:Line#signature": {
       "id": "py:painted.core.span:Line#signature",
@@ -361,78 +229,6 @@
       "source": "    def paint(self, view: BufferView, x: int, y: int) -> None:\n        \"\"\"Render spans into a BufferView, merging base style onto each span.\n\n        A span's ``ref`` is stamped on every cell it writes (and cleared where\n        a ref-less span overwrites). Single-row by contract: a ``\\\\n`` in a\n        span is a space on this delivery path \u2014\n        build multi-line content through ``to_block``/``wrap`` instead.\"\"\"\n        texts = shown([span.text for span in self.spans])\n        for text, span in zip(texts, self.spans, strict=True):\n            view.put_text(x, y, text, self.style.merge(span.style), ref=span.ref)\n            x += display_width(text)\n",
       "title": "Line.paint"
     },
-    "py:painted.core.span:Line.paint#signature": {
-      "id": "py:painted.core.span:Line.paint#signature",
-      "kind": "signature",
-      "language": "python",
-      "origin": {
-        "end_line": 72,
-        "path": "src/painted/core/span.py",
-        "start_line": 72
-      },
-      "source": "    def paint(self, view: BufferView, x: int, y: int) -> None:\n",
-      "title": "Line.paint"
-    },
-    "py:painted.core.span:Line.plain#signature": {
-      "id": "py:painted.core.span:Line.plain#signature",
-      "kind": "signature",
-      "language": "python",
-      "origin": {
-        "end_line": 63,
-        "path": "src/painted/core/span.py",
-        "start_line": 62
-      },
-      "source": "    @classmethod\n    def plain(cls, text: str, style: Style = Style()) -> Line:\n",
-      "title": "Line.plain"
-    },
-    "py:painted.core.span:Line.to_block#signature": {
-      "id": "py:painted.core.span:Line.to_block#signature",
-      "kind": "signature",
-      "language": "python",
-      "origin": {
-        "end_line": 126,
-        "path": "src/painted/core/span.py",
-        "start_line": 126
-      },
-      "source": "    def to_block(self, width: int | None) -> Block:\n",
-      "title": "Line.to_block"
-    },
-    "py:painted.core.span:Line.truncate#signature": {
-      "id": "py:painted.core.span:Line.truncate#signature",
-      "kind": "signature",
-      "language": "python",
-      "origin": {
-        "end_line": 84,
-        "path": "src/painted/core/span.py",
-        "start_line": 84
-      },
-      "source": "    def truncate(self, max_width: int) -> Line:\n",
-      "title": "Line.truncate"
-    },
-    "py:painted.core.span:Line.width#signature": {
-      "id": "py:painted.core.span:Line.width#signature",
-      "kind": "signature",
-      "language": "python",
-      "origin": {
-        "end_line": 68,
-        "path": "src/painted/core/span.py",
-        "start_line": 67
-      },
-      "source": "    @property\n    def width(self) -> int:\n",
-      "title": "Line.width"
-    },
-    "py:painted.core.span:Line.wrap#signature": {
-      "id": "py:painted.core.span:Line.wrap#signature",
-      "kind": "signature",
-      "language": "python",
-      "origin": {
-        "end_line": 104,
-        "path": "src/painted/core/span.py",
-        "start_line": 104
-      },
-      "source": "    def wrap(self, width: int, *, wrap: Wrap | None = None) -> Block:\n",
-      "title": "Line.wrap"
-    },
     "py:painted.core.span:Span#definition": {
       "id": "py:painted.core.span:Span#definition",
       "kind": "definition",
@@ -444,18 +240,6 @@
       },
       "source": "@dataclass(frozen=True, slots=True)\nclass Span:\n    \"\"\"A run of text with a single style \u2014 and optionally a single denotation.\n\n    ``ref`` is the per-cell denotation channel (see ``docs/REFS_DESIGN.md``)\n    stamped at the text-primitive rung: every cell this span's characters\n    produce carries it, through ``to_block``, ``wrap`` (across line breaks),\n    and ``paint`` alike \u2014 the same way the span's style rides its characters.\n    \"\"\"\n\n    text: str\n    style: Style = Style()\n    ref: str | None = None\n\n    @property\n    def width(self) -> int:\n        \"\"\"Display width, accounting for wide characters.\n\n        Cell-accurate via `display_width`: it measures exactly the cells this\n        span materializes to (non-printables scrub to one space cell each), so\n        `Line.width` always agrees with `Line.to_block(None).width`.\n        \"\"\"\n        return display_width(self.text)\n",
       "title": "Span"
-    },
-    "py:painted.core.zoom:Zoom#definition": {
-      "id": "py:painted.core.zoom:Zoom#definition",
-      "kind": "definition",
-      "language": "python",
-      "origin": {
-        "end_line": 19,
-        "path": "src/painted/core/zoom.py",
-        "start_line": 13
-      },
-      "source": "class Zoom(IntEnum):\n    \"\"\"Detail level for rendering.\"\"\"\n\n    MINIMAL = 0  # One-liner, counts only\n    SUMMARY = 1  # Key information, tree structure\n    DETAILED = 2  # Everything visible, nested expansion\n    FULL = 3  # All fields, full depth\n",
-      "title": "Zoom"
     },
     "py:painted.focus:Focus#definition": {
       "id": "py:painted.focus:Focus#definition",
@@ -505,42 +289,6 @@
       "source": "def filter_fuzzy(items: Sequence[str], query: str) -> tuple[str, ...]:\n    \"\"\"Filter items by fuzzy match (characters appear in order).\n\n    Example: \"fb\" matches \"FooBar\" because 'f' and 'b' appear in order.\n    \"\"\"\n    if not query:\n        return tuple(items)\n\n    def matches(item: str, q: str) -> bool:\n        item_lower = item.lower()\n        q_lower = q.lower()\n        idx = 0\n        for char in q_lower:\n            idx = item_lower.find(char, idx)\n            if idx == -1:\n                return False\n            idx += 1\n        return True\n\n    return tuple(item for item in items if matches(item, query))\n",
       "title": "filter_fuzzy"
     },
-    "py:painted.tui.layer:Layer#definition": {
-      "id": "py:painted.tui.layer:Layer#definition",
-      "kind": "definition",
-      "language": "python",
-      "origin": {
-        "end_line": 58,
-        "path": "src/painted/tui/layer.py",
-        "start_line": 46
-      },
-      "source": "@dataclass(frozen=True, slots=True)\nclass Layer(Generic[S]):\n    \"\"\"A layer bundles state, input handling, and rendering for modal stacking.\n\n    - state: layer-local state, created on push, gone on pop\n    - handle: (key, layer_state, app_state) -> (layer_state, app_state, action)\n    - render: (layer_state, app_state, buffer_view) -> None\n    \"\"\"\n\n    name: str\n    state: S\n    handle: Callable[[str, S, Any], tuple[S, Any, Action]]\n    render: Callable[[S, Any, BufferView], None]\n",
-      "title": "Layer"
-    },
-    "py:painted.tui.layer:process_key#signature": {
-      "id": "py:painted.tui.layer:process_key#signature",
-      "kind": "signature",
-      "language": "python",
-      "origin": {
-        "end_line": 66,
-        "path": "src/painted/tui/layer.py",
-        "start_line": 61
-      },
-      "source": "def process_key(\n    key: str,\n    state: A,\n    get_layers: Callable[[A], tuple[Layer, ...]],\n    set_layers: Callable[[A, tuple[Layer, ...]], A],\n) -> tuple[A, bool, Any]:\n",
-      "title": "process_key"
-    },
-    "py:painted.tui.layer:render_layers#signature": {
-      "id": "py:painted.tui.layer:render_layers#signature",
-      "kind": "signature",
-      "language": "python",
-      "origin": {
-        "end_line": 105,
-        "path": "src/painted/tui/layer.py",
-        "start_line": 101
-      },
-      "source": "def render_layers(\n    state: A,\n    buf: Buffer,\n    get_layers: Callable[[A], tuple[Layer, ...]],\n) -> None:\n",
-      "title": "render_layers"
-    },
     "py:painted.tui.surface:Surface#signature": {
       "id": "py:painted.tui.surface:Surface#signature",
       "kind": "signature",
@@ -552,18 +300,6 @@
       },
       "source": "class Surface:\n",
       "title": "Surface"
-    },
-    "py:painted.tui.surface:Surface.handle_key#signature": {
-      "id": "py:painted.tui.surface:Surface.handle_key#signature",
-      "kind": "signature",
-      "language": "python",
-      "origin": {
-        "end_line": 278,
-        "path": "src/painted/tui/surface.py",
-        "start_line": 272
-      },
-      "source": "    def handle_key(\n        self,\n        key: str,\n        state: Any,\n        get_layers: Callable[[Any], tuple[Layer, ...]],\n        set_layers: Callable[[Any, tuple[Layer, ...]], Any],\n    ) -> tuple[Any, bool, Any]:\n",
-      "title": "Surface.handle_key"
     },
     "py:painted.tui.surface:Surface.run#signature": {
       "id": "py:painted.tui.surface:Surface.run#signature",

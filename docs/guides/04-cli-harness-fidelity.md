@@ -2,7 +2,7 @@
 title: CLI Harness and Fidelity
 summary: Compile disclosure, format, and delivery choices around one renderer contract.
 slug: cli-harness-fidelity
-order: 3
+order: 2
 source: docs/guides/04-cli-harness-fidelity.md
 prerequisite:
   label: Learn the CLI rung
@@ -60,79 +60,16 @@ run_cli(sys.argv[1:], renderer=renderer, fetch=fetch)
 The older `render=(ctx, data)` form, which reads a `CliContext`, is deprecated and
 removed at 1.0.
 
-## Core types
+## What the flags set
 
-<!-- docgen:begin py:painted.core.zoom:Zoom#definition -->
-```python
-class Zoom(IntEnum):
-    """Detail level for rendering."""
+| Flag | Sets | Without it |
+|------|------|------------|
+| `-q`, `-v`, `-vv` | `Zoom` 0, 2, 3: how much to show (`fidelity.depth`) | 1 |
+| `--static`, `--live`, `-i` | `OutputMode`: how it is delivered | live at a terminal, static off one |
+| `--plain`, `--json` | `Format`: how it is written | styled at a terminal, plain off one |
 
-    MINIMAL = 0  # One-liner, counts only
-    SUMMARY = 1  # Key information, tree structure
-    DETAILED = 2  # Everything visible, nested expansion
-    FULL = 3  # All fields, full depth
-```
-<!-- docgen:end -->
-
-<!-- docgen:begin py:painted.cli.types:OutputMode#definition -->
-```python
-class OutputMode(Enum):
-    """Delivery mechanism."""
-
-    AUTO = "auto"  # Detect from TTY/pipe
-    STATIC = "static"  # print_block, scrolls away
-    LIVE = "live"  # InPlaceRenderer, cursor control
-    INTERACTIVE = "interactive"  # Surface, alt screen
-```
-<!-- docgen:end -->
-
-<!-- docgen:begin py:painted.cli.types:Format#definition -->
-```python
-class Format(Enum):
-    """Serialization format."""
-
-    AUTO = "auto"  # Detect from TTY
-    ANSI = "ansi"  # Styled terminal output
-    PLAIN = "plain"  # No escape codes
-    JSON = "json"  # Machine-readable
-```
-<!-- docgen:end -->
-
-## Entry point
-
-`run_cli()` is the intended “one call” entry point.
-
-<!-- docgen:begin py:painted.cli.runner:run_cli#signature -->
-```python
-def run_cli(
-    args: list[str],
-    render: Callable[[CliContext, T], Block] | None = None,
-    fetch: Callable[..., T] | None = None,
-    *,
-    renderer: Renderer[T] | None = None,
-    height_renderer: HeightRenderer[T] | None = None,
-    fetch_stream: Callable[..., AsyncIterator[T]] | None = None,
-    handlers: dict[OutputMode, Callable[[CliContext], R]] | None = None,
-    default_zoom: Zoom = Zoom.SUMMARY,
-    default_mode: OutputMode = OutputMode.LIVE,
-    live_delivery: str = "inplace",
-    live_meter: bool = False,
-    description: str | None = None,
-    prog: str | None = None,
-    add_args: Callable[[argparse.ArgumentParser], None] | None = None,
-    help_args: list[HelpArg] | None = None,
-    tags: list[Tag] | None = None,
-    depth_aliases: dict[str, int] | None = None,
-    prompts: list[Prompt] | None = None,
-    budgets: bool = False,
-    build_fidelity: Callable[[argparse.Namespace, Fidelity], Fidelity] | None = None,
-    ref_schemes: Sequence[RefScheme] | Callable[[T], Sequence[RefScheme]] | None = None,
-    on_host_event: HostEventSink | None = None,
-) -> int:
-```
-<!-- docgen:end -->
-
----
+`--live` exists only when you declare `fetch_stream`. Every argument `run_cli` takes is in
+its docstring; the consumer guide shows streaming, several commands, exit codes and tests.
 
 ## Pattern: state → Block, decoupled from I/O
 

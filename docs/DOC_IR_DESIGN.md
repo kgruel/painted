@@ -81,7 +81,7 @@ paragraph written twice); it may reveal, hide, or compress a node.
 ## Node vocabulary
 
 Frozen dataclasses (project invariant). Derived from two exemplars: `cli/help.py`
-(thin) and `docs/guides/01-primitives-and-blocks.md` (rich). The repeated
+(thin) and the primitives guide (rich, since folded into `docs/PRIMITIVES.md`). The repeated
 `min_depth` / `tag` pair *is* the Fidelity disclosure contract applied uniformly — it
 is the spine, not boilerplate.
 

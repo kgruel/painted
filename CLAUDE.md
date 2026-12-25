@@ -64,60 +64,14 @@ compose / border / pad      # layout operations on Blocks
 writer / InPlaceRenderer    # delivery: dump to stdout or cursor-controlled rewrite
 ```
 
-**The CLI Framework** (on top of the renderer):
-
-```
-core/fidelity.py            # Fidelity — the compiled disclosure spec
-cli/types.py                # Tag, depth aliases, CliContext — the grammar + context detection
-cli/runner.py               # CliRunner / run_cli — compile flags, dispatch by mode
-cli/prompts.py              # Prompt[T]/Confirm/Select/Input, PromptSession — ctx.ask's declared questions
-cli/help.py                 # help as a doc-IR document
-cli/app_runner.py           # run_app — multi-command routing through run_cli
-```
-
 **The TUI Subsystem** (a separate interactive delivery mechanism):
 
 ```
 Surface + Layer             # alt-screen TUI with keyboard + diff rendering
 ```
 
-**Module map** (grouped by concern):
-
-| Concern | Module | Responsibility |
-|---------|--------|---------------|
-| Renderer | `core/cell.py` | Cell, Style, EMPTY_CELL |
-| Renderer | `core/span.py` | Span, Line |
-| Renderer | `core/block.py` | Block, Wrap |
-| Renderer | `core/compose.py` | join, pad, border, truncate, Align |
-| Renderer | `core/doc.py` | Doc-IR node vocabulary (Doc, Section, Def, Link, …) + doc_lens (the document compositor) |
-| Renderer | `core/writer.py` | Writer, ColorDepth, print_block |
-| Renderer | `publish.py` | to_html, published_fidelity — the doc-IR publisher (root, beside display.py) |
-| Framework | `cli/_transcription.py` | transcription_renderer — run_cli's default renderer (the `(data, fidelity, width)` contract over `transcribe`) |
-| Renderer | `inplace.py` | InPlaceRenderer |
-| Host rung | `host.py` | ViewportAdapter + RenderKey/Plan/Frame/FrameToken/Hit — the omitted arm's host adapter: ticketed cache generations, resize matrix, anchor policy, frame identity, hit testing (HOST_RUNG_DESIGN §6); plus the inward host-event seam (`HostEvent` union + `HostEventSink`, §7) and `HostViewport`, the shared stateful controller both interactive surfaces compose (tui-independent, so cli's `StreamSurface` reaches it without a private cross-package import) (root, imports `views.assemble_frame` like `diagnostics.py`) |
-| Diagnostics | `diagnostics.py` | PaintedHandler, install, DEFAULT_THRESHOLDS (logging + excepthook glue; root, imports views) |
-| Renderer | `_terminal.py` | Hold — one change to the terminal and its way back, through exceptions, kills and Ctrl-Z; every module that changes a terminal mode uses it (root; `specs/terminal.spock`) |
-| Renderer | `keyboard.py` | KeyboardInput, cbreak_supported, read_key — the delivery layer's key-reading primitive (root; `tui/` re-exports) |
-| Renderer | `mouse.py` | MouseEvent — mouse protocol primitives (root; `tui/` re-exports) |
-| Framework | `cli/_prompt_cell.py` | CELL rung: raw-mode prompt rendering via `ListState`/`TextInputState` (imported lazily) |
-| Meaning | `meaning.py` | Words and their senses, Bytes, Count, Percent; `reads`/`understood` — what a value is, said on the app's own classes. Imports only `core/errors.py`; the lenses and `vocabulary.py` read it |
-| Renderer | `palette.py` | Palette (5 semantic Style roles + `series` categorical ramp), presets |
-| Renderer | `refs.py` | RefScheme, use_refs, resolve_ref (the denotation channel's resolver seam) |
-| Renderer | `icon_set.py` | IconSet (glyph vocabulary), ASCII fallback |
-| Renderer | `capabilities.py` | Capabilities (color/glyph/link facets), current_capabilities, use_capabilities — the sixth ambient channel (RENDERER_CONTRACT_DESIGN §9) |
-| Renderer | `views/record.py` | record_line, PayloadLens, GutterFn |
-| Renderer | `views/lens/` | table_lens (static record sequences), tree_lens, chart_lens, flame_lens, shape_lens (exploration) |
-| Renderer | `views/_traceback.py` | render_traceback (an exception as a record tree) |
-| Renderer | `views/components/` | Stateful view components (spinner, progress, list, table, etc.) |
-| Renderer | `views/` | Public view-layer namespace (re-exports lenses + components) |
-| Framework | `core/fidelity.py` | Fidelity (the compiled disclosure spec) |
-| Framework | `cli/types.py` | Tag, depth_aliases, OutputMode, Format, CliContext, add_cli_args, parse_fidelity |
-| Framework | `cli/runner.py` | CliRunner, run_cli |
-| Framework | `cli/help.py` | HelpArg, help_doc (help as a doc-IR Doc) |
-| Framework | `cli/app_runner.py` | AppCommand, run_app (multi-command dispatch) |
-| Framework | `cli/prompts.py` | Prompt[T], Confirm, Select, Input, PromptSession — the declared-question grammar behind `ctx.ask` |
-| Framework | `cli/_prompt_line.py` | LINE rung: cooked-mode prompt rendering (private sibling of `cli/prompts.py`) |
-| TUI | `tui/` | Surface, Layer, Focus, Search, Buffer |
+**Module map**: `docs/ARCHITECTURE.md` lists every module, what it holds and which layer it
+is in. Tier 0 fails when a module is missing from it.
 
 **Folder guides** (working *inside* an area): `src/painted/core/CLAUDE.md` — the internal invariants that bite when modifying a primitive; `src/painted/cli/CLAUDE.md` — the framework's boundary rules and the parser's reflections; `src/painted/views/CLAUDE.md`, `src/painted/tui/CLAUDE.md` — consumer guides for those layers; `tests/CLAUDE.md` — the gate tier-by-tier; `demos/CLAUDE.md` — the demo tier model.
 
@@ -220,9 +174,8 @@ width is a two-part contract: *width-aware* — wcwidth counts display columns, 
 
 ```
 docs/
-  ARCHITECTURE.md     # Stack visualization, data flow, layer pattern
+  ARCHITECTURE.md     # Stack, data flow, state and layer patterns, the module map
   PRIMITIVES.md       # Quick reference for all primitives
-  DATA_PATTERNS.md    # Frozen state + pure functions patterns
   MOUSE.md            # Terminal mouse protocol + painted's mouse API (shipped)
   HOST_RUNG_DESIGN.md # The interactive rung: dual allocation contract, viewport adapter, inward host-event seam, absorbed VIEWPORT_DESIGN.md (implemented 0.13)
   MODE_RESOLUTION.md  # AUTO mode collapse rules, capability filtering

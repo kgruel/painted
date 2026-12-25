@@ -119,6 +119,149 @@ The other two axes:
 
 Streaming: add `fetch_stream` for live updates. Mode flags follow the honesty rule too: `--live` exists only when `fetch_stream` is declared. `-i` is universal since 0.13 — without a stream, the **host rung** (`docs/HOST_RUNG_DESIGN.md`) mounts *any* renderer binding into an interactive alt-screen `Surface`, so `-i` always delivers on a TTY (falling back to LIVE off one). With a `fetch_stream`, `-i` is the live delivery, on the alt screen under `live_delivery="surface"`. A custom INTERACTIVE handler overrides all of it.
 
+### Streaming
+
+`fetch_stream` is an async generator. Each value it yields is the whole state and replaces
+the last frame. Keep `fetch` beside it: it answers off a terminal and under `--static`,
+`--plain`, `--json` or `-q`.
+
+```python
+import asyncio
+import sys
+
+from painted import Block, Fidelity
+from painted.cli import run_cli
+
+def progress(shipped: int, fidelity: Fidelity, width: int | None) -> Block:
+    return Block.text(f"{shipped}/3 shipped", width=width)
+
+def shipped_now() -> int:
+    return 1
+
+async def shipping():
+    for shipped in range(1, 4):
+        yield shipped
+        await asyncio.sleep(0.5)
+
+def ship(argv: list[str]) -> int:
+    return run_cli(
+        argv, renderer=progress, fetch=shipped_now, fetch_stream=shipping, prog="deploys ship"
+    )
+
+if __name__ == "__main__":
+    sys.exit(ship(sys.argv[1:]))
+```
+
+At a terminal the line counts up and stays at `3/3 shipped`. Piped:
+
+```console
+$ python ship.py | cat          # fetch, once
+1/3 shipped
+$ python ship.py --live | cat   # the stream, printed where it ended
+3/3 shipped
+```
+
+### Several commands
+
+`run_app` picks the command from the first word and hands its handler the rest. Each
+handler calls `run_cli` or does its own work, and returns the exit code. This goes on from
+the sample above, in place of its last two lines.
+
+```python
+from painted.cli import AppCommand, run_app
+
+def status(argv: list[str]) -> int:
+    services = {"api": "ok", "worker": "down"}
+    return run_cli(argv, fetch=lambda: services, prog="deploys status")
+
+def check(argv: list[str]) -> int:
+    return 3  # your own code, for a script to act on
+
+COMMANDS = [
+    AppCommand("status", "Show each service", status),
+    AppCommand("ship", "Ship the release", ship),
+    AppCommand("check", "Fail when a service is down", check),
+]
+
+def main(argv: list[str]) -> int:
+    return run_app(argv, COMMANDS, prog="deploys")
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+```
+
+```console
+$ python deploys.py status
+api:    ok
+worker: down
+$ python deploys.py shpi
+Unknown command: shpi
+Did you mean deploys ship?
+```
+
+With no arguments, or `-h`, it lists the commands. `deploys status -h` is `run_cli`'s own
+help. A command that declares `add_args`, `tags` or `prompts` should give its `AppCommand`
+the same ones, so the command list's help and `app_parser` (shell completion) know them.
+
+### What it exits with
+
+`run_cli` and `run_app` return the code and don't exit: pass it to `sys.exit`, or the
+program ends with 0 after a failure. (A `[project.scripts]` entry point does that with
+what `main` returns.)
+
+| Code | When |
+|------|------|
+| 0 | It ran. Also help, `q` under `-i`, and Ctrl-C under a live stream |
+| 1 | `fetch` or `fetch_stream` raised (under `--json` too); a prompt got no answer; `run_app` got an unknown command or option |
+| 2 | The renderer raised; or a mistake in the arguments, which raises `SystemExit` rather than returning |
+| 130 | Ctrl-C while `fetch` runs with no live stream: not caught, so Python prints its traceback |
+| 141 | The reader of stdout stopped before the end (`\| head` on long output). Nothing more is printed |
+| yours | What a `run_app` handler, or a `handlers=` one that returns an `int`, returns |
+
+A state that says something is down is still 0. Errors go to stderr, except under a live
+view at a terminal, where the error is the last frame.
+
+### Testing it
+
+Call `main` with stdout redirected. That is a pipe to painted: plain text, no width, no
+animation unless you pass `--live`. pytest's `capsys` does the same, and keeps tree
+branches and bars as they are: a `StringIO` names no encoding, so painted draws those in
+ASCII. This goes on from the samples above.
+
+```python
+import json
+from contextlib import redirect_stdout
+from io import StringIO
+
+from painted import Fidelity, print_block
+
+def run(*argv: str) -> tuple[int, str]:
+    out = StringIO()
+    with redirect_stdout(out):
+        code = main(list(argv))
+    return code, out.getvalue()
+
+assert run("status") == (0, "api:    ok\nworker: down\n")
+assert run("ship") == (0, "1/3 shipped\n")
+assert run("ship", "--live") == (0, "3/3 shipped\n")
+assert json.loads(run("status", "--json")[1]) == {"api": "ok", "worker": "down"}
+assert run("check") == (3, "")
+
+try:
+    run("status", "--nope")
+except SystemExit as stop:  # a mistake in the arguments is raised, not returned
+    assert stop.code == 2
+
+# The renderer alone, at the width and depth you choose.
+out = StringIO()
+print_block(progress(2, Fidelity(depth=1), 20), out, use_ansi=False)
+assert out.getvalue() == "2/3 shipped\n"
+```
+
+A tool with prompts should be tested with `--no-input`, so it never waits for a key.
+A full-screen app is driven by `painted.tui.TestSurface`, which replays keys and keeps the
+frames: see `tui/CLAUDE.md`, Testing.
+
 **Don't reach for yet**: Surface, Layer, InPlaceRenderer (unless you need custom animation outside the CLI harness).
 
 ---
