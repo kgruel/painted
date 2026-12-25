@@ -7,7 +7,7 @@ no overflow — and that filled count must be monotonic in value. The demo-golde
 that used to "cover" this saw only stripped characters; here the law is fuzzed.
 
 (Bar-fill is the component-level cousin of the width-exactness laws in
-`test_lenses.py`; progress_bar both honors `width` and partitions it.)
+`test_draw.py`; progress_bar both honors `width` and partitions it.)
 """
 
 from __future__ import annotations

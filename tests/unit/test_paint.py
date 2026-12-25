@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import itertools
+import shutil
 from dataclasses import dataclass
 from enum import Enum, Flag, IntEnum, auto
 from types import MappingProxyType
@@ -16,15 +17,17 @@ from painted import (
     ASCII_ICONS,
     Block,
     Capabilities,
+    Fidelity,
+    Picture,
     RefScheme,
     Style,
+    Table,
     current_capabilities,
     current_icons,
     paint,
     show,
     use_refs,
 )
-from painted.views import chart_lens, shape_lens
 
 from tests.cli_run import Output, colours
 
@@ -90,11 +93,12 @@ def test_a_subject_is_written_as_what_it_declares(subject, written):
     assert _painted(subject) == written
 
 
-def test_low_zoom_names_what_it_leaves_out():
-    subjects = {"tuple[3]": (1, 2, 3), "list[3]": [1, 2, 3], "dict[1]": {"a": 1}}
-    assert all(_painted(subject, zoom=0) == f"{name}\n" for name, subject in subjects.items())
-    assert _painted([(1, 2), frozenset({3})], zoom=1) == "- 1, 2\n- [3]\n"
-    assert _painted({"a": 1, "b": 2}, zoom=1) == "a: 1, b: 2\n"
+def test_depth_is_how_much():
+    counted = {"tuple[3]": (1, 2, 3), "list[3]": [1, 2, 3], "2 rows": [Point(1, 2)] * 2}
+    assert all(_painted(subject, depth=0) == f"{said}\n" for said, subject in counted.items())
+    assert _painted({"a": 1, "b": 2}, depth=0) == "a: 1, b: 2\n"
+    server = Server("api", [80, 443])
+    assert _painted(server) == _painted(server, depth=1) != _painted(server, depth=2)
 
 
 def test_nothing_is_a_blank_line_and_a_format_is_refused():
@@ -103,27 +107,33 @@ def test_nothing_is_a_blank_line_and_a_format_is_refused():
         paint({"a": 1}, format="json")  # type: ignore[call-arg]
 
 
-def test_a_lens_interprets_anything_but_a_block():
+def test_a_picture_is_drawn_as_it_says_and_a_block_as_it_is():
     asked = []
 
-    def lens(data, zoom, width):
-        asked.append((data, zoom))
-        return Block.text(f"[{data}]", Style())
+    @dataclass(frozen=True)
+    class Own(Picture):
+        data: object
 
-    assert _painted("hi", lens=lens) == "[hi]\n"
-    assert _painted([1], zoom=1, lens=lens) == "[[1]]\n"
-    assert _painted(Block.text("drawn", Style()), lens=lens) == "drawn\n"
-    assert asked == [("hi", 2), ([1], 1)]
-    for charts in (chart_lens, shape_lens):
-        assert "values" in _painted([1, 2, 3], lens=charts)
+        def block(self, width=None, fidelity=Fidelity()):
+            asked.append((width, fidelity.depth))
+            return Block.text(f"[{self.data}]", Style())
+
+    assert _painted(Own("hi"), depth=2) == "[hi]\n"
+    assert asked == [(shutil.get_terminal_size().columns, 2)]
+    assert _painted(Block.text("drawn", Style()), depth=0) == "drawn\n"
+    assert _painted(Table([{"a": 1}])) == "a\n─\n1\n"
 
 
-def test_what_a_lens_is_told_of_the_destination_is_so(monkeypatch):
-    """Of the file, not of stdout; ``show()`` still reads stdout."""
+def test_what_a_picture_is_told_of_the_destination_is_so(monkeypatch):
+    """Of the file, not of stdout."""
 
-    def lens(data, zoom, width):
-        told.append((current_capabilities(), current_icons()))
-        return Block.text("x", Style(fg="red", bg="blue"), ref="fact:1")
+    @dataclass(frozen=True)
+    class Own(Picture):
+        data: object = None
+
+        def block(self, width=None, fidelity=Fidelity()):
+            told.append((current_capabilities(), current_icons()))
+            return Block.text("x", Style(fg="red", bg="blue"), ref="fact:1")
 
     for kind, stdout, encoding, no_color in itertools.product(
         ("terminal", "pipe"), ("terminal", "pipe"), ("utf-8", "ascii", None), ("", "1")
@@ -133,7 +143,7 @@ def test_what_a_lens_is_told_of_the_destination_is_so(monkeypatch):
         told: list = []
         out = _to(kind, encoding)
         with use_refs(RefScheme("fact", lambda v: f"https://x/{v}")):
-            paint([1], lens=lens, file=out)
+            paint(Own(), file=out)
         ((can, icons),) = told
         ansi = kind == "terminal"
         assert can == Capabilities(
@@ -144,20 +154,10 @@ def test_what_a_lens_is_told_of_the_destination_is_so(monkeypatch):
         assert (icons is ASCII_ICONS) == (not can.glyph)
         assert current_capabilities() == Capabilities() and current_icons() is not ASCII_ICONS
 
-        out = _to(kind)
-        with pytest.warns(DeprecationWarning):
-            show([1], lens=lens, file=out)
-        assert ("\x1b[" in out.getvalue()) == (stdout == "terminal")
 
-
-def test_show_warns_infers_and_ignores_format():
-    def shown(*subject, **options):
+def test_show_is_paint_and_warns():
+    for subject in ((), ([1, 2, 3],), (Level.HIGH,), (Server("api", [80]),)):
         out = io.StringIO()
-        with pytest.warns(DeprecationWarning, match="paint"):
-            show(*subject, file=out, **options)
-        return out.getvalue()
-
-    assert shown() == "\n"
-    assert "values" in shown([1, 2, 3])
-    assert shown({"a": 1}, format="json") == shown({"a": 1}) != '{"a": 1}\n'
-    assert shown(Level.HIGH) == "Level.HIGH\n"
+        with pytest.warns(DeprecationWarning, match="use paint"):
+            show(*subject, file=out)
+        assert out.getvalue() == _painted(*subject)

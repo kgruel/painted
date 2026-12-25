@@ -144,7 +144,6 @@ def test_runtime_state_dataclasses_are_frozen() -> None:
         ListState,
         ProgressState,
         SpinnerState,
-        TableState,
         TextInputState,
     )
     from painted.core.borders import BorderChars
@@ -181,7 +180,6 @@ def test_runtime_state_dataclasses_are_frozen() -> None:
         ProgressState,
         ListState,
         TextInputState,
-        TableState,
         DataExplorerState,
     ):
         assert is_dataclass(cls)
@@ -545,14 +543,14 @@ class _Law6Exemption(NamedTuple):
 # remediated and must be removed.
 _LAW6_MARK_NAMES = frozenset({"truncate_ellipsis", "ellipsize_line"})
 
-# The seven ruled silent-cut identities (store decision
+# The six ruled silent-cut identities (store decision
 # design/honesty-remediation-scope, Kyle 2026-07-18). This mapping IS the ruling
 # encoded in the test — ``key → (rel, qualname, anchor)`` — and the live
 # allowlist below may only be a SUBSET of it. That is what makes the ratchet
 # shrink-only: removing an entry keeps the subset relation and passes, while
 # EVERY addition fails — a brand-new key is not in this map, and an entry
 # reusing a ruled key but pointing at a different (rel, qualname, anchor) target
-# (e.g. an eighth site borrowing ``silent_mechanism``) mismatches the ruled
+# (e.g. a seventh site borrowing ``silent_mechanism``) mismatches the ruled
 # identity. A genuinely new exemption is a new RULING: it means editing this map
 # (a deliberate, reviewed diff against §4's ownership rule), never appending to
 # the allowlist.
@@ -562,11 +560,6 @@ _LAW6_RULED_IDENTITIES: dict[str, tuple[str, str, str]] = {
     "block-paint-silent": ("core/block.py", "Block.paint", "silent_mechanism"),
     "line-truncate-silent": ("core/span.py", "Line.truncate", "silent_mechanism"),
     "line-to-block-silent": ("core/span.py", "Line.to_block", "silent_mechanism"),
-    "column-ellipsis-false-default": (
-        "views/components/_table.py",
-        "Column",
-        "column_ellipsis_default",
-    ),
     "record-line-detailed-field-selection": (
         "views/record.py",
         "record_line",
@@ -604,7 +597,7 @@ _LAW6_SILENT_EXEMPTIONS: tuple[_Law6Exemption, ...] = (
         "Line.truncate",
         "silent_mechanism",
         "primitive: cuts to max_width; the caller that CHOSE the width owes any "
-        "mark (list_view/table row tails do — S1), the primitive does not",
+        "mark (list_view row tails do — S1), the primitive does not",
     ),
     _Law6Exemption(
         "line-to-block-silent",
@@ -613,15 +606,6 @@ _LAW6_SILENT_EXEMPTIONS: tuple[_Law6Exemption, ...] = (
         "silent_mechanism",
         "primitive: the exact-width Line→Block conversion clips its tail; same "
         "ownership split as Line.truncate",
-    ),
-    _Law6Exemption(
-        "column-ellipsis-false-default",
-        "views/components/_table.py",
-        "Column",
-        "column_ellipsis_default",
-        "declared contract: Column(ellipsis=False) opts a column into silent "
-        "right-cut; the S2 wholly-hidden-column badge marks the *column drop*, "
-        "the per-cell clip stays the declared default",
     ),
     _Law6Exemption(
         "record-line-detailed-field-selection",
@@ -744,19 +728,6 @@ def _law6_check(painted_root: Path, entry: _Law6Exemption) -> str | None:
                 f"{entry.qualname} now emits a mark ({', '.join(marks)}) — it is no longer silent"
             )
         return None
-
-    if entry.anchor == "column_ellipsis_default":
-        assert isinstance(node, ast.ClassDef)
-        for stmt in node.body:
-            if (
-                isinstance(stmt, ast.AnnAssign)
-                and isinstance(stmt.target, ast.Name)
-                and stmt.target.id == "ellipsis"
-            ):
-                if isinstance(stmt.value, ast.Constant) and stmt.value.value is False:
-                    return None
-                return f"{entry.qualname}.ellipsis default is no longer False — it now marks by default"
-        return f"{entry.qualname}.ellipsis field not found (Column shape changed)"
 
     if entry.anchor == "detailed_field_selection":
         # The exemption anchors to the DETAILED secondary-field selection: the

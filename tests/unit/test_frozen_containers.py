@@ -4,7 +4,7 @@ A frozen dataclass that annotates ``tuple[X, ...]`` gets no enforcement from
 Python. Pass a list and the attribute *stays* a list — and the value then works
 almost everywhere: ``Line([Span("hi")])`` measures, blocks and wraps correctly,
 then raises ``TypeError: can only concatenate list (not "tuple") to list`` four
-frames away inside ``table()``'s cell padding, where the list first meets a
+frames away inside ``Table``'s cell padding, where the list first meets a
 tuple concatenation. The declaration violation surfaces nowhere near its cause.
 
 The rule this pins is older than the bug. ``IconSet.spinner`` and
@@ -74,6 +74,8 @@ PROBES: dict[tuple[str, str], object] = {
     ("Vocabulary", "values"): lambda: painted.views.Vocabulary(
         name="v", values=["a"], roles={"a": "accent"}
     ),
+    ("Table", "data"): lambda: painted.views.Table([{"a": 1}]),
+    ("Table", "more"): lambda: painted.views.Table([{"a": 1}], more=["a"]),
     ("DataNode", "path"): lambda: painted.views.DataNode(
         key="k", value=1, depth=0, path=["p"], expandable=False, expanded=False
     ),
@@ -151,17 +153,12 @@ def test_sequence_fields_detach_caller_lists_on_replace(key: tuple[str, str]):
 def test_line_from_list_survives_table_padding():
     """The downstream consumer's exact failure, through the public component."""
     from painted.core import Line, Span
-    from painted.views import Column, TableState, table
+    from painted.views import Table
 
     spans = [Span("x")]
     line = Line(spans)
     spans.append(Span("not part of the line"))
-    block = table(
-        TableState().with_count(1),
-        [Column(header=Line.plain("wide"))],
-        [[line]],
-        visible_height=1,
-    )
+    block = Table([[line]], columns=["wide"]).block()
     assert "".join(cell.char for cell in block.row(2)) == "x   "
 
 

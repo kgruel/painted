@@ -1,4 +1,4 @@
-"""The components that show a window of many rows: list_view, table and data_explorer.
+"""The components that show a window of many rows: list_view, Table and data_explorer.
 
 Whatever the user does and however the size or the content changes, the selected row is on
 screen, no row is skipped, and what is left out is counted.
@@ -22,23 +22,23 @@ from painted import (
     CursorMode,
     IconSet,
     Line,
+    Span,
     Style,
+    Table,
     Viewport,
     use_icons,
     vslice,
 )
 from painted.views import (
-    Column,
     DataExplorerState,
     ListState,
-    TableState,
     data_explorer,
     flatten,
     list_view,
-    table,
 )
 from tests.helpers import assert_blocks_equal, row_text
 from tests.property.nested import children_of, leaves_of, nested_data
+from tests.property.strategies import lines as styled_lines
 
 
 class Component(NamedTuple):
@@ -63,18 +63,14 @@ LIST = Component(
     where=lambda state: (state.selected, state.item_count, state.scroll_offset),
 )
 TABLE = Component(
-    lambda n: TableState().with_count(n),
+    lambda n: ListState().with_count(n),
     lambda state, height: state.with_visible(height),
     lambda state, n, height: state.with_count(n).scroll_into_view(height),
-    lambda state, n, height: table(
-        state,
-        [Column(Line.plain("name"))],
-        [[Line.plain(item(i))] for i in range(n)],
-        height,
-        width=30,
+    lambda state, n, height: Table([{"name": item(i)} for i in range(n)]).window(
+        state, 30, height + 2
     ),
     chrome=2,
-    where=lambda state: (state.selected_row, state.row_count, state.scroll_offset),
+    where=lambda state: (state.selected, state.item_count, state.scroll_offset),
 )
 EXPLORER = Component(
     lambda n: DataExplorerState(data=[item(i) for i in range(n)]),
@@ -238,31 +234,39 @@ def test_an_explorer_row_is_whole_or_marked_as_cut(data: dict[str, str], width: 
 
 
 def test_what_the_caller_gives_wins_over_the_defaults() -> None:
-    bold, italic = Style(bold=True), Style(italic=True)
+    bold = Style(bold=True)
     row = list_view(
         ListState().with_count(1), [Line.plain("a")], 1, selected_style=bold, cursor_char=">"
     ).row(0)
     assert "".join(cell.char for cell in row) == "> a"
     assert {cell.style for cell in row} == {bold}
-    block = table(
-        TableState(),
-        [Column(Line.plain("h"))],
-        [[Line.plain("a")]],
-        1,
-        header_style=italic,
-        selected_style=bold,
-    )
-    assert (block.row(0)[0].style, block.row(2)[0].style) == (italic, bold)
 
 
 @pytest.mark.parametrize("height", [0, 3])
 def test_nothing_to_show_is_a_blank_or_says_so(height: int) -> None:
     blank = list_view(ListState(), [], height)
     assert (blank.width, blank.height) == (1, height)
-    assert table(TableState(), [], [], height).height == height + 2
+    assert Table([]).window(ListState(), 9, height).height == height
     empty = data_explorer(DataExplorerState({}), 20, height)
     assert (empty.width, empty.height) == (20, height)
     assert [row_text(empty, y).strip() for y in range(height)] == ["(empty)", "", ""][:height]
+
+
+@given(
+    items=st.lists(styled_lines(alphabet="ab漢"), min_size=1, max_size=5),
+    data=st.data(),
+    height=st.integers(1, 5),
+)
+def test_each_row_of_a_list_keeps_the_refs_of_its_line(items, data, height) -> None:
+    at = data.draw(st.integers(0, len(items) - 1))
+    state = ListState().with_count(len(items)).move_to(at).scroll_into_view(height)
+    block = list_view(state, items, height)
+    shown = height if len(items) <= height else height - 1
+    for y, line in enumerate(items[state.scroll_offset : state.scroll_offset + shown]):
+        pointer = Span("▸ " if state.scroll_offset + y == at else "  ")
+        whole = Line((pointer, *line.spans)).to_block(block.width)
+        drawn = [(cell.char, block.cell_ref(x, y)) for x, cell in enumerate(block.row(y))]
+        assert drawn == [(cell.char, whole.cell_ref(x, 0)) for x, cell in enumerate(whole.row(0))]
 
 
 def test_equal_explorers_stay_equal_once_drawn() -> None:

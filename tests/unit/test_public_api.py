@@ -36,7 +36,7 @@ The second direction is deliberate. ``painted.core``/``painted.views``/
 ``__all__`` is already a published stable name — there is no "stage it now,
 commit to it later" state for these namespaces (that's what the evolving
 ``painted.cli``/``painted.tui`` are for). An earlier one-directional guard let an addition ship silently unsnapshotted
-— ``callout`` and ``Overflow`` both reached ``views.__all__`` in the 0.4.0 batch
+— ``callout`` and another name both reached ``views.__all__`` in the 0.4.0 batch
 while the snapshot, and the green suite, said nothing. Requiring equality forces
 every new stable export to be a conscious entry here, reviewed in the diff — it
 catches the *omission*, not just the removal.
@@ -183,13 +183,19 @@ STABLE_VIEWS_SURFACE = frozenset(
         "current_ref_schemes",
         "reset_refs",
         "resolve_ref",
-        # Stateless views
+        # Pictures
+        "Picture",
+        "Table",
+        "Column",
+        "AUTO",
+        "Fill",
+        "EllipsisSide",
+        "Tree",
         "NodeRenderer",
-        "shape_lens",
-        "table_lens",
-        "tree_lens",
-        "chart_lens",
-        "flame_lens",
+        "Chart",
+        "Flame",
+        "draw",
+        # Stateless views
         "render_traceback",
         "sparkline",
         "sparkline_with_range",
@@ -214,13 +220,6 @@ STABLE_VIEWS_SURFACE = frozenset(
         # Stateful views
         "ListState",
         "list_view",
-        "TableState",
-        "Column",
-        "AUTO",
-        "Fill",
-        "Overflow",
-        "EllipsisSide",
-        "table",
         "TextInputState",
         "text_input",
         "DataExplorerState",

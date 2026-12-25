@@ -91,10 +91,9 @@ _FACADE = Exempt("lazy facade: resolves names from its own table of painted modu
 _RENDERER_FACADES = {
     "painted.core::<module>[import_module]": _FACADE,
     "painted.views::__getattr__[import_module]": _FACADE,
-    "painted.views.lens::__getattr__[import_module]": _FACADE,
 }
 _COMPUTED_IMPORTS = Allow(
-    pin=7,
+    pin=6,
     entries={
         "painted::<module>[import_module]": _FACADE,
         "painted.cli::<module>[import_module]": _FACADE,
@@ -335,7 +334,7 @@ def len_guardrail(tree: Tree) -> Report:
         within=[
             "painted.core.block",
             "painted.core.compose",
-            "painted.views.lens.shape",
+            "painted.views.pictures._default",
             "painted.views.components._text_input",
             "painted.views.components._data_explorer",
         ],
@@ -371,14 +370,14 @@ _RENDERS = [
 ]
 _WRITER = "painted.core.writer"  # the one module of the renderer that meets the terminal
 _PURE = """
-    __future__ annotationlib ast bisect collections contextlib contextvars dataclasses datetime.timedelta enum functools hashlib html
+    __future__ abc annotationlib ast bisect collections contextlib contextvars dataclasses datetime.timedelta enum functools hashlib html
     importlib itertools math os.path.basename re sys.maxsize types typing unicodedata urllib.parse warnings wcwidth weakref
     painted.mouse
 """.split()
 _LOOKS_INTO_PYTHON = Allow(
     pin=5,
     entries={
-        "painted.views.lens._records -> sys.modules": Exempt("the names a class's module has"),
+        "painted.views.pictures._records -> sys.modules": Exempt("the names a class's module has"),
         "painted.views._traceback -> linecache": Exempt("shows the source of a frame"),
         "painted.views._traceback -> traceback": Exempt("reads the exception it is given"),
         "painted.views._profile -> cProfile": Exempt("runs the profile it then draws"),
@@ -397,7 +396,7 @@ def pure_render(tree: Tree) -> Report:
         forbid=[_WRITER],
         stdlib=False,
         allow=_LOOKS_INTO_PYTHON,
-        allow_computed=Allow(pin=3, entries=_RENDERER_FACADES),
+        allow_computed=Allow(pin=2, entries=_RENDERER_FACADES),
         fix="take the value as an argument, and read it in the writer or the host",
     )
 
@@ -556,9 +555,9 @@ _PLANTS: tuple[tuple[Callable[[Tree], Report], str, str, str], ...] = (
     ),
     (
         block_rows,
-        "painted/views/lens/shape.py",
+        "painted/views/pictures/_default.py",
         "def peek(block):\n    return block._rows",
-        "painted.views.lens.shape::peek[._rows]",
+        "painted.views.pictures._default::peek[._rows]",
     ),
     (
         buffer_cells,

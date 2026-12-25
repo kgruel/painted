@@ -1,6 +1,6 @@
 {
-  "width": 70,
-  "height": 22,
+  "width": 50,
+  "height": 24,
   "rows": [
     [
       {
@@ -8,7 +8,7 @@
         "bold": true
       },
       {
-        "text": "billing                                                      "
+        "text": "billing                                  "
       }
     ],
     [
@@ -21,7 +21,7 @@
         "fg": "yellow"
       },
       {
-        "text": "                                                     "
+        "text": "                                 "
       }
     ],
     [
@@ -30,7 +30,7 @@
         "bold": true
       },
       {
-        "text": "1.8G                                                         "
+        "text": "1.8G                                     "
       }
     ],
     [
@@ -39,115 +39,12 @@
         "bold": true
       },
       {
-        "text": "340ms                                                        "
+        "text": "340ms                                    "
       }
     ],
     [
       {
-        "text": "                                                                      "
-      }
-    ],
-    [
-      {
-        "text": "- ",
-        "dim": true
-      },
-      {
-        "text": "name: api, state: "
-      },
-      {
-        "text": "ok",
-        "fg": "green"
-      },
-      {
-        "text": ", memory: 393M, latency: 12ms                   "
-      }
-    ],
-    [
-      {
-        "text": "- ",
-        "dim": true
-      },
-      {
-        "text": "name: billing, state: "
-      },
-      {
-        "text": "degraded",
-        "fg": "yellow"
-      },
-      {
-        "text": ", memory: 1.8G, latency: 340ms        "
-      }
-    ],
-    [
-      {
-        "text": "- ",
-        "dim": true
-      },
-      {
-        "text": "name: search, state: "
-      },
-      {
-        "text": "down",
-        "fg": "red"
-      },
-      {
-        "text": ", memory: 0B, latency: 1m 5s               "
-      }
-    ],
-    [
-      {
-        "text": "- ",
-        "dim": true
-      },
-      {
-        "text": "name: cron, state: idle, memory: 4.9K, latency: 0s                  "
-      }
-    ],
-    [
-      {
-        "text": "- ",
-        "dim": true
-      },
-      {
-        "text": "name: queue, state: "
-      },
-      {
-        "text": "draining",
-        "bold": true
-      },
-      {
-        "text": ", memory: 92M, latency: 1.2s            "
-      }
-    ],
-    [
-      {
-        "text": "- ",
-        "dim": true
-      },
-      {
-        "text": "name: legacy, state: "
-      },
-      {
-        "text": "retired",
-        "dim": true
-      },
-      {
-        "text": ", memory: 1K, latency: 2h 5m            "
-      }
-    ],
-    [
-      {
-        "text": "- ",
-        "dim": true
-      },
-      {
-        "text": "name: odd, state: exploded, memory: 1B, latency: 1ms                "
-      }
-    ],
-    [
-      {
-        "text": "                                                                      "
+        "text": "                                                  "
       }
     ],
     [
@@ -157,7 +54,7 @@
         "bold": true
       },
       {
-        "text": "                                       "
+        "text": "                   "
       }
     ],
     [
@@ -166,7 +63,7 @@
         "dim": true
       },
       {
-        "text": "                                       "
+        "text": "                   "
       }
     ],
     [
@@ -178,7 +75,7 @@
         "fg": "green"
       },
       {
-        "text": "      │  393M│   12ms                                       "
+        "text": "      │  393M│   12ms                   "
       }
     ],
     [
@@ -190,7 +87,7 @@
         "fg": "yellow"
       },
       {
-        "text": "│  1.8G│  340ms                                       "
+        "text": "│  1.8G│  340ms                   "
       }
     ],
     [
@@ -202,12 +99,12 @@
         "fg": "red"
       },
       {
-        "text": "    │    0B│  1m 5s                                       "
+        "text": "    │    0B│  1m 5s                   "
       }
     ],
     [
       {
-        "text": "cron   │idle    │  4.9K│     0s                                       "
+        "text": "cron   │idle    │  4.9K│     0s                   "
       }
     ],
     [
@@ -219,7 +116,7 @@
         "bold": true
       },
       {
-        "text": "│   92M│   1.2s                                       "
+        "text": "│   92M│   1.2s                   "
       }
     ],
     [
@@ -231,12 +128,106 @@
         "dim": true
       },
       {
-        "text": " │    1K│  2h 5m                                       "
+        "text": " │    1K│  2h 5m                   "
       }
     ],
     [
       {
-        "text": "odd    │exploded│    1B│    1ms                                       "
+        "text": "odd    │exploded│    1B│    1ms                   "
+      }
+    ],
+    [
+      {
+        "text": "                                                  "
+      }
+    ],
+    [
+      {
+        "text": "name   │state   │memory│latency",
+        "fg": "cyan",
+        "bold": true
+      },
+      {
+        "text": "                   "
+      }
+    ],
+    [
+      {
+        "text": "───────┼────────┼──────┼───────",
+        "dim": true
+      },
+      {
+        "text": "                   "
+      }
+    ],
+    [
+      {
+        "text": "api    │"
+      },
+      {
+        "text": "ok",
+        "fg": "green"
+      },
+      {
+        "text": "      │  393M│   12ms                   "
+      }
+    ],
+    [
+      {
+        "text": "billing│"
+      },
+      {
+        "text": "degraded",
+        "fg": "yellow"
+      },
+      {
+        "text": "│  1.8G│  340ms                   "
+      }
+    ],
+    [
+      {
+        "text": "search │"
+      },
+      {
+        "text": "down",
+        "fg": "red"
+      },
+      {
+        "text": "    │    0B│  1m 5s                   "
+      }
+    ],
+    [
+      {
+        "text": "cron   │idle    │  4.9K│     0s                   "
+      }
+    ],
+    [
+      {
+        "text": "queue  │"
+      },
+      {
+        "text": "draining",
+        "bold": true
+      },
+      {
+        "text": "│   92M│   1.2s                   "
+      }
+    ],
+    [
+      {
+        "text": "legacy │"
+      },
+      {
+        "text": "retired",
+        "dim": true
+      },
+      {
+        "text": " │    1K│  2h 5m                   "
+      }
+    ],
+    [
+      {
+        "text": "odd    │exploded│    1B│    1ms                   "
       }
     ]
   ]

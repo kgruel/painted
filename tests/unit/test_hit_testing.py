@@ -4,7 +4,7 @@ import pytest
 
 from painted import Block, Line, Span, border, join_horizontal, join_vertical, pad, truncate, vslice
 from painted.tui import Buffer
-from painted.views import Column, ListState, TableState, list_view, table
+from painted.views import Column, ListState, Table, list_view
 
 A, B = Block.text("AA", ref="a"), Block.text("BB", ref="b")
 LINE_A, LINE_B = Line((Span("AA", ref="a"),)), Line((Span("BB", ref="b"),))
@@ -21,7 +21,7 @@ LINE_A, LINE_B = Line((Span("AA", ref="a"),)), Line((Span("BB", ref="b"),))
         (vslice(join_vertical(A, B), 1, 1), ["bb"]),
         (list_view(ListState(), [LINE_A, LINE_B], 2), ["  aa", "  bb"]),
         (
-            table(TableState(), [Column(LINE_A, 3), Column(LINE_B)], [[LINE_B, LINE_A]], 1),
+            Table([[LINE_B, LINE_A]], [Column("a", LINE_A, 3), Column("b", LINE_B)]).block(),
             ["aa  bb", " " * 6, "bb  aa"],
         ),
     ],

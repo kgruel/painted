@@ -18,7 +18,15 @@ from ...core.fidelity import Fidelity
 from ...core.zoom import Zoom
 from ...icon_set import current_icons
 from ._picture import Picture
-from ._records import amount, child_items, format_value, meant_fields, number, record_fields
+from ._records import (
+    amount,
+    child_items,
+    format_value,
+    meant_fields,
+    number,
+    record_fields,
+    text_of,
+)
 
 
 @dataclass(frozen=True)
@@ -67,9 +75,9 @@ class Chart(Picture):
         """The labels, if the data has any, and the values."""
         data = self.data
         if isinstance(data, (list, tuple)) and data and record_fields(data) is None:
-            rows = [meant_fields(item) for item in data]
-            if any(row is not None for row in rows):
-                return self._fields([row or {} for row in rows])
+            rows = [row for item in data if (row := meant_fields(item)) is not None]
+            if len(rows) == len(data):
+                return self._fields(rows)
         if self.value is not None:
             if data in ([], ()):
                 return None, []
@@ -86,17 +94,18 @@ class Chart(Picture):
 
     def _fields(self, rows: list[dict[Any, Any]]) -> tuple[list[str], list[Any]]:
         names = list(dict.fromkeys(name for row in rows for name in row))
+        if not names:
+            return [], []
+        known = ", ".join(map(text_of, names))
         if self.value is None:
             raise ContractError(
                 "a Chart of records needs the field to compare: Chart(data, "
-                f"{str(names[-1])!r}). They have {', '.join(map(str, names))}"
+                f"{text_of(names[-1])!r}). They have {known}"
             )
         label = names[0] if self.label is None else self.label
         for asked in (self.value, label):
             if asked not in names:
-                raise ContractError(
-                    f"no record has a field {asked!r}. They have {', '.join(map(str, names))}"
-                )
+                raise ContractError(f"no record has a field {asked!r}. They have {known}")
         labels = [" ".join(format_value(row.get(label, "")).splitlines()) for row in rows]
         return labels, [row.get(self.value) for row in rows]
 

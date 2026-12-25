@@ -378,7 +378,7 @@ def _flame_render_levels(
     widths, remainder = _flame_row_layout(segments, total, width)
     rows.append(_flame_build_row(segments, widths, remainder, width, palette))
 
-    if remaining_zoom <= 1:
+    if remaining_zoom <= 1 or not any(isinstance(v, dict) and v for _, v in segments):
         return
 
     # Expand children: each rendered parent's children occupy that parent's width.

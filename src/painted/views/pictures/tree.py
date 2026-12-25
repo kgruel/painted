@@ -68,7 +68,7 @@ class Tree(Picture):
             # A few lists, each in the next one twice, are more nodes than there is room for.
             levels = _EVERY_LEVEL if values_in(self.data, {}) < _MOST_NODES else fidelity.depth
         root = _read(Child(self.name or "", self.data), (), None if self.node else fidelity)
-        drawing = _Drawing(width, fidelity, self.node, [])
+        drawing = _Drawing(width, fidelity, self.node)
         if root.label:
             drawing.add(root, "", "", levels, 0, ())
         elif levels <= 0:
@@ -134,12 +134,12 @@ def _read(child: Child, above: tuple[int, ...], fidelity: Fidelity | None) -> _N
     return node(written(value if fidelity is None else child.meant), children)
 
 
-@dataclass(frozen=True)
 class _Drawing:
-    width: int | None
-    fidelity: Fidelity
-    own_node: NodeRenderer | None
-    rows: list[Block]
+    def __init__(
+        self, width: int | None, fidelity: Fidelity, own_node: NodeRenderer | None
+    ) -> None:
+        self.width, self.fidelity, self.own_node = width, fidelity, own_node
+        self.rows: list[Block] = []
 
     def read(self, child: Child, above: tuple[int, ...]) -> _Node:
         return _read(child, above, None if self.own_node else self.fidelity)

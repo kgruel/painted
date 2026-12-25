@@ -99,14 +99,13 @@ def test_an_enum_is_its_name_whatever_its_value(capsys):
 
 
 def test_a_limited_row_still_fits_the_terminal():
-    from painted.core.fidelity import Fidelity
-    from painted.views.lens.shape import transcribe
+    from painted import Fidelity, draw
     from tests.helpers import row_text
 
-    budget = Fidelity(depth=1, lines=3, chars=4)
+    budget = Fidelity(depth=0, lines=3, chars=4)
     for fetch in LONG_COLLECTIONS.values():
         for width in (1, 5, 12, 20, 40):
-            block = transcribe(fetch(), 1, width, fidelity=budget)
+            block = draw(fetch(), width, budget)
             assert (block.width, block.height) == (width, 1), row_text(block, 0)
 
 
@@ -119,6 +118,7 @@ class Records(list):
     [
         ([{"n": 1}, {"n": 2}], "list[2]"),
         (Records([{"n": 1}, {"n": 2}]), "list[2]"),
+        ([Point("a"), Point("b")], "2 rows"),
         ({"n": 1, "tags": ["a", "b"]}, "n: 1, tags: ['a', 'b']"),
         ({"error": "one\ntwo"}, "error: one two"),
         ("one\ntwo", "one two"),

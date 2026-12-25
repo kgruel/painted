@@ -56,7 +56,7 @@ def flatten(
     hidden = len(items) - max_children
 
     nodes: list[DataNode] = []
-    for key, value, declared in items[:max_children]:
+    for key, value, declared, _ in items[:max_children]:
         path = _path + (key,)
         expandable = child_count(value) > 0
         is_expanded = path in expanded

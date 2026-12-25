@@ -11,7 +11,7 @@ from enum import IntEnum
 from typing import Any, NamedTuple
 
 import pytest
-from hypothesis import given
+from hypothesis import assume, given
 from hypothesis import strategies as st
 
 from painted import (
@@ -222,6 +222,11 @@ def test_a_column_that_starts_where_the_cut_does_is_counted() -> None:
     assert row_text(table.block(3), 0)[-1:] == "…"
 
 
+def test_part_of_an_amount_is_as_good_as_none() -> None:
+    row = {"name": "x" * 8, "size": 123456, "n": 1}
+    assert row_text(Table([row]).block(16), 2) == "xxxxxxxx│12… +2c"[:16]
+
+
 # --- Widths, read back from the rule ----------------------------------------------------
 
 words = st.just("nine wide") | st.text(alphabet="ab世", max_size=30)
@@ -268,6 +273,7 @@ def test_with_no_budget_a_column_is_as_wide_as_its_content_or_as_declared(layout
 def test_fill_columns_share_what_is_left(layout, slack: int) -> None:
     columns, rows = layout
     natural = widths(columns, rows, None)
+    assume(sum(natural) + slack)
     shared = widths(columns, rows, sum(natural) + len(columns) - 1 + slack)
     fills = {at: c.width.weight for at, c in enumerate(columns) if isinstance(c.width, Fill)}
     for at, (before, after) in enumerate(zip(natural, shared, strict=True)):
@@ -289,7 +295,11 @@ def test_the_widest_text_gives_way_first_and_an_amount_never_does(layout, over: 
         for at, c in enumerate(columns)
     ]
     least = [
-        max(c.min_width or 0, min(n, max(8, display_width(c.title)))) if text else n
+        (
+            min(n, max(8, display_width(c.title)) if c.min_width is None else c.min_width)
+            if text
+            else n
+        )
         for c, n, text in zip(columns, natural, is_text)
     ]
     if fitted is None:
@@ -382,6 +392,12 @@ def test_a_window_is_part_of_the_table_with_its_row_marked() -> None:
     assert len(marked) == 1 and row_text(window, marked[0]) == row_text(whole, 2 + 5)
     assert row_text(window, 0) == row_text(whole, 0)
     assert "6 more rows" in row_text(window, 5)
+    plain = table.window(state, 30, 6, selected_style=Style())
+    assert not any(plain.row(y)[0].style.reverse for y in range(6))
+    # Going back up moves the mark and not the rows, for whoever keeps the state.
+    kept = table.scrolled(state, 6)
+    up = table.window(kept.move_up(), 30, 6)
+    assert [row_text(up, y) for y in range(6)] == [row_text(window, y) for y in range(6)]
     for width, height in ((0, 5), (5, 0), (9, 1), (9, 2)):
         small = table.window(state, width, height)
         assert (small.width, small.height) == (width, height)

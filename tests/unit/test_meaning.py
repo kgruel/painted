@@ -17,7 +17,7 @@ from unittest import mock
 
 import pytest
 
-from painted import Block, Fidelity, meaning, paint
+from painted import Block, Fidelity, Table, Tree, draw, meaning, paint
 from painted.core.errors import DeclarationError
 from painted.meaning import (
     Bytes,
@@ -31,10 +31,9 @@ from painted.meaning import (
     understood,
     warn,
 )
-from painted.views import flatten, table_lens, tree_lens
-from painted.views.lens import _records
-from painted.views.lens._records import meant_fields, record_fields, record_kinds
-from painted.views.lens.shape import transcribe
+from painted.views import flatten
+from painted.views.pictures import _records
+from painted.views.pictures._records import meant_fields, record_fields, record_kinds
 from painted.vocabulary import Vocabulary, meant_style
 from tests.cli_run import run
 from tests.helpers import row_text
@@ -80,6 +79,9 @@ def test_a_plain_value_is_what_its_field_says_it_is() -> None:
 def test_painting_it_changes_nothing_in_it() -> None:
     paint(BILLING)
     assert type(BILLING.state) is str and type(BILLING.memory) is int
+
+
+ROW = Fidelity(0)
 
 
 def test_paint(capsys) -> None:
@@ -207,7 +209,7 @@ def written(first: str, source: str, **names: object) -> Iterator[ModuleType]:
 
 def color_of(record: object) -> str | None:
     """How the last thing on its one row is drawn."""
-    color = transcribe(record, 1, None).row(0)[-1].style.fg
+    color = draw(record, None, ROW).row(0)[-1].style.fg
     assert color is None or isinstance(color, str)
     return color
 
@@ -298,7 +300,7 @@ def test_a_class_that_cant_be_a_key_is_still_a_record() -> None:
     record = Record(5000)  # ty: ignore[invalid-argument-type]
     assert type((meant_fields(record) or {})["size"]) is Bytes
     assert meant_fields(Pairs((5000,))) == {"n": 5000}
-    assert row_text(transcribe({"r": record}, 1, None), 0) == "r: Record(size=5000)"
+    assert row_text(draw({"r": record}, None, ROW), 0) == "r: {size: 4.9K}"
 
 
 # --- An app gets its own values back ----------------------------------------------------
@@ -312,12 +314,12 @@ def test_what_an_app_is_handed_is_what_it_put_in() -> None:
 
     given: list[object] = []
 
-    def draw(key: str, value: object, depth: int) -> Block:
+    def own(key: str, value: object, depth: int) -> Block:
         given.append(value)
         return Block.text(key)
 
-    tree_lens(BILLING, 2, 40, node_renderer=draw)
-    assert [type(value) for value in given[1:4]] == [str, str, int]
+    Tree(BILLING, node=own).block(40)
+    assert [type(value) for value in given[:3]] == [str, str, int]
 
 
 def test_an_apps_own_amount_that_changes_a_value_or_refuses_it_is_not_used() -> None:
@@ -359,30 +361,27 @@ class Probe(NamedTuple):
 """
     with written(first, source, ran=[]) as here:
         here.ran.clear()
-        assert (
-            row_text(transcribe(here.Probe(5000, "down"), 1, None), 0) == "size: 5000, state: down"
-        )
+        assert row_text(draw(here.Probe(5000, "down"), None, ROW), 0) == "size: 5000, state: down"
         assert color_of(here.Probe(5000, "down")) is None
         said = here.Probe(Bytes(5000), here.State.down)
-        assert row_text(transcribe(said, 1, None), 0) == "size: 4.9K, state: down"
+        assert row_text(draw(said, None, ROW), 0) == "size: 4.9K, state: down"
         assert color_of(said) == "red"
-        tree_lens(said, 2, 20), flatten(said), table_lens([said], 1, 40)
+        Tree(said).block(20), flatten(said), Table([said]).block(40)
         assert here.ran == []
 
 
 def test_a_word_and_what_goes_with_it_are_not_a_label_and_its_children() -> None:
-    assert [row_text(tree_lens(Pair(State.down), 2, 20), y).rstrip() for y in range(3)] == [
-        "root",
-        "├─ status: down",
-        "└─ payload: None",
+    assert [row_text(Tree(Pair(State.down)).block(20), y).rstrip() for y in range(2)] == [
+        "status: down",
+        "payload: None",
     ]
-    assert tree_lens((State.down, ["a"]), 2, 20).height == 4
+    assert Tree((State.down, ["a"])).block(20).height == 3
 
 
 def test_a_pair_that_means_nothing_is_still_a_label_and_its_children() -> None:
     menu = namedtuple("menu", "label items")("settings", ["save"])
     for pair in (menu, ("settings", ["save"])):
-        assert row_text(tree_lens(pair, 2, 20), 0).rstrip() == "settings"
+        assert row_text(Tree(pair).block(20), 0).rstrip() == "settings"
 
 
 class Same(type):
@@ -468,20 +467,18 @@ def test_a_callers_own_drawing_makes_nothing_of_the_values() -> None:
             return super().__new__(cls, value)
 
     record = make_dataclass("Record", [("n", Audit)])(5000)
-    tree_lens(record, 1, 20, node_renderer=lambda key, value, depth: Block.text(key))
+    Tree(record, node=lambda key, value, depth: Block.text(key)).block(20)
     assert not made
-    assert row_text(tree_lens(record, 1, 20), 1).rstrip() == "└─ n: 4.9K" and made == [5000]
+    assert row_text(Tree(record).block(20), 0).rstrip() == "n: 4.9K" and made == [5000]
 
 
 def test_words_in_a_list_on_one_row_are_words() -> None:
     data = {"checks": [State.ok, State.down], "seen": {State.down}, "one": (State.ok,), "none": []}
-    row = transcribe(data, 1, None)
+    row = draw(data, None, ROW)
     assert row_text(row, 0) == "checks: [ok, down], seen: {down}, one: (ok,), none: []"
     at = row_text(row, 0).index("down")
     assert {cell.style for cell in row.row(0)[at : at + 4]} == {meant_style(State.down)}
-    assert row_text(transcribe(data, 1, None, fidelity=Fidelity(1, lines=1)), 0).startswith(
-        "checks: list[2]"
-    )
+    assert row_text(draw(data, None, Fidelity(0, lines=1)), 0).startswith("checks: list[2]")
 
 
 @pytest.mark.parametrize(
@@ -506,7 +503,7 @@ def test_an_apps_own_container_is_written_and_not_read() -> None:
         def __iter__(self) -> Iterator:
             raise RuntimeError("read")
 
-    assert row_text(transcribe({"batch": Batch([1])}, 1, None), 0) == "batch: [1]"
+    assert row_text(draw({"batch": Batch([1])}, None, ROW), 0) == "batch: [1]"
 
 
 def test_a_named_amount_keeps_its_name() -> None:
@@ -518,8 +515,8 @@ def test_a_named_amount_keeps_its_name() -> None:
 
     for named, name in ((Every.day, "Every.day"), (Limit.small, "Limit.small")):
         assert reads(named) is None
-        assert row_text(transcribe(named, 1, None), 0) == name
-        assert row_text(table_lens([{"n": named}], 1, 20), 2).rstrip() == name
+        assert row_text(draw(named, None, ROW), 0) == name
+        assert row_text(Table([{"n": named}]).block(20), 2).rstrip() == name
 
 
 @dataclass
@@ -534,14 +531,14 @@ class Ready(Words):
 def test_a_word_is_shown_the_way_the_data_writes_it() -> None:
     for text in ("not_ready", "not-ready", "not ready"):
         node = Node(text)  # ty: ignore[invalid-argument-type]
-        assert row_text(transcribe(node, 1, None), 0) == f"state: {text}"
+        assert row_text(draw(node, None, ROW), 0) == f"state: {text}"
         assert color_of(node) == "yellow"
-        assert "-" not in row_text(table_lens([Node(Ready(text))], 1, 20), 2)
+        assert "-" not in row_text(Table([Node(Ready(text))]).block(20), 2)
 
 
 def test_only_a_mark_left_of_a_word_has_its_style() -> None:
-    row = tree_lens({"state": State.down}, 1, 11).row(1)
-    assert "".join(cell.char for cell in row) == "└─ state: …"
+    row = Tree({"state": State.down}).block(8).row(0)
+    assert "".join(cell.char for cell in row) == "state: …"
     assert row[-1].style == meant_style(State.down) != row[-3].style
 
 
@@ -573,5 +570,5 @@ def test_full_says_all_of_an_amount_that_was_rounded(amount, said, all_of_it) ->
     assert exactly(amount) == all_of_it
     whole = said if all_of_it is None else f"{said} ({all_of_it})"
     # However deep it is, and only when it's asked for.
-    assert row_text(transcribe([{"n": amount}], 3, None), 0) == f"- n: {whole}"
-    assert row_text(transcribe([{"n": amount}], 2, None), 0) == f"- n: {said}"
+    assert row_text(draw([{"n": amount}], None, Fidelity(3)), 0) == f"- n: {whole}"
+    assert row_text(draw([{"n": amount}]), 0) == f"- n: {said}"

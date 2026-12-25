@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
 from enum import Enum
+from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
 from ...core._normalize import freeze_fields
@@ -102,7 +103,7 @@ class Table(Picture):
                 f"a Table needs a list of rows, not a {type(self.data).__name__}"
                 + ("; put it in a list for one row" if meant_fields(self.data) is not None else "")
             )
-        freeze_fields(self, "more")
+        freeze_fields(self, "data", "more")
         if self.columns is not None:
             freeze_fields(self, "columns")
 
@@ -142,30 +143,39 @@ class Table(Picture):
         width: int,
         height: int,
         fidelity: Fidelity = Fidelity(),
+        *,
+        selected_style: Style = Style(reverse=True),
     ) -> Block:
-        """The part of the table that ``state`` is at, with its row marked, exactly ``width``
-        by ``height``. For an app of your own that has the keys.
+        """The part of the table that ``state`` is at, its row in ``selected_style``, exactly
+        ``width`` by ``height``. For an app of your own that has the keys: keep the state that
+        ``scrolled`` gives you between frames, so that it moves only as far as it has to.
 
         Every row is read once to find how wide the columns are, so keep the ``Table`` for as
         long as its rows are the same, and make a new one when they change."""
         if width <= 0 or height <= 0:
             return Block.empty(max(width, 0), max(height, 0))
         # What is said about a value can change with the palette.
-        asked = (fidelity, current_palette(), len(self.data))
+        asked = (fidelity, current_palette())
         if (grid := self._grids.get(asked)) is None:
             self._grids.clear()
             grid = self._grids[asked] = _Grid.of(*self._read(fidelity), fidelity)
         rows = height - 2
         if not grid.columns or rows < 1:
             return pad(evidence_row(0, len(self.data), width), bottom=height - 1)
-        state = state.with_count(len(self.data)).with_visible(rows)
+        state = self.scrolled(state, height)
         start = state.scroll_offset
         shown = frame_capacity(rows, len(grid.cells))
-        block = grid.block(width, cursor=state.selected, start=start, height=shown)
+        block = grid.block(
+            width, start=start, height=shown, selected=(state.selected, selected_style)
+        )
         below = len(grid.cells) - start - shown
         if rows > shown and below + start > 0:
             block = join_vertical(block, evidence_row(start, max(below, 0), width))
         return fit_to_width(pad(block, bottom=height - block.height), width)
+
+    def scrolled(self, state: ListState, height: int) -> ListState:
+        """``state`` over these rows, with the one it's at in a ``window`` of this height."""
+        return state.with_count(len(self.data)).with_visible(max(0, height - 2))
 
     def _read(self, fidelity: Fidelity) -> tuple[list[Column], list[dict[Any, Any]]]:
         """The columns to show, and each row by the names of its fields."""
@@ -251,7 +261,9 @@ class _Grid:
         )
         return cls(tuple(columns), heads, cells, amounts)
 
+    @cached_property
     def natural(self) -> list[int]:
+        """Each column's width with all the room there is."""
         return [
             c.width
             if isinstance(c.width, int)
@@ -261,14 +273,14 @@ class _Grid:
 
     def hides_something(self, records: list[dict[Any, Any]], width: int | None) -> bool:
         gaps = display_width(current_borders().vertical) * (len(self.columns) - 1)
-        if width is not None and sum(self.natural()) + gaps > width:
+        if width is not None and sum(self.natural) + gaps > width:
             return True
         return any(holds_records(r.get(c.name)) for r in records for c in self.columns)
 
     def widths(self, available: int | None) -> list[int]:
         """Each column's width: what is in it, with what's left over for ``Fill``. Too wide,
         the widest text gives way first."""
-        widths = self.natural()
+        widths = list(self.natural)
         if available is None:
             return widths
         room = available - sum(widths)
@@ -285,7 +297,7 @@ class _Grid:
         least = [
             w
             if isinstance(c.width, int) or self.amounts[i]
-            else max(c.min_width or 0, min(w, max(_LEAST, self.heads[i].width)))
+            else min(w, max(_LEAST, self.heads[i].width) if c.min_width is None else c.min_width)
             for i, (c, w) in enumerate(zip(self.columns, widths))
         ]
         low, high = 0, max(widths)  # the width that no column of text goes over
@@ -301,9 +313,9 @@ class _Grid:
         self,
         width: int | None,
         *,
-        cursor: int | None = None,
         start: int = 0,
         height: int | None = None,
+        selected: tuple[int, Style] | None = None,
     ) -> Block:
         borders, palette = current_borders(), current_palette()
         bar = borders.vertical
@@ -340,19 +352,19 @@ class _Grid:
             buf.put_text(x, 1, borders.horizontal * wide, palette.muted)
             x += wide + gap
         for n, row in enumerate(rows):
-            draw(2 + n, row, Style(reverse=True) if start + n == cursor else Style())
+            draw(2 + n, row, selected[1] if selected and start + n == selected[0] else Style())
         block = Block._painted(buf)
         if width is not None and block.width > width:
-            block = truncate(block, width, ellipsis=_clip_marker(width, widths, gap))
+            block = truncate(block, width, ellipsis=_clip_marker(width, widths, gap, self.amounts))
         return block
 
 
-def _clip_marker(width: int, resolved: list[int], sep_width: int) -> str:
+def _clip_marker(width: int, resolved: list[int], sep_width: int, amounts: Sequence[bool]) -> str:
     """The right-edge clip marker for an table that is too wide.
 
     Plain ambient ellipsis when the cut merely shortens the last visible
-    column; ``"{ellipsis} +Nc"`` when the cut drops N columns entirely — zero
-    visible cells, counted exactly (RENDER_MODEL law 6: a table dropping
+    column; ``"{ellipsis} +Nc"`` when the cut drops N columns, counted exactly:
+    those with no cell left, and the amounts, of which a part says nothing (RENDER_MODEL law 6: a table dropping
     semantic columns owes an exposed count). A wider marker reserves more
     space, which can itself push another column past the cutoff, so the count
     is found by fixed point. When even the badge alone can't fit inside
@@ -379,7 +391,10 @@ def _clip_marker(width: int, resolved: list[int], sep_width: int) -> str:
         return width - marker_width
 
     def hidden_count(cutoff: int) -> int:
-        return sum(1 for start in starts if start >= cutoff)
+        return sum(
+            start >= cutoff or (amount and start + wide > cutoff)
+            for start, wide, amount in zip(starts, resolved, amounts)
+        )
 
     n = hidden_count(prefix_budget(display_width(ellipsis)))
     if n == 0:
