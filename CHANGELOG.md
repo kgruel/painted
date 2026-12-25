@@ -105,7 +105,8 @@ breaking changes.
   ids or of numbers you wrote as text says `min_width=AUTO` to be whole or left out. The height
   of a window has its two rows of heading in it, so `n` rows is `n + 2`. Nothing draws a table
   wider than it's told: for that, take `.block()` and move a `vslice` or a `Buffer` over it.
-  ([428f79e](https://github.com/kgruel/painted/commit/428f79e))
+  ([428f79e](https://github.com/kgruel/painted/commit/428f79e),
+  [1dd52b8](https://github.com/kgruel/painted/commit/1dd52b8))
 - **Breaking: `data_explorer`, `DataExplorerState`, `DataNode` and `flatten` are gone.** Migrate:
   `Tree(data).window(TreeState(), width, height)`, and `tree.toggled(state)` opens a node. Lists,
   tuples, sets and dataclasses open too, and nothing stops at 50 items. A tree starts open; with
