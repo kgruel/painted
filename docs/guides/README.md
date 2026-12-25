@@ -1,14 +1,11 @@
 # Guides
 
-These are narrative “learn the mental model” docs (as opposed to quick reference).
+Narrative guides, published on the site.
 
-Current set:
-- `01-primitives-and-blocks.md`
-- `02-composition-layout.md`
+- `03-data-and-lenses.md`
 - `04-cli-harness-fidelity.md`
-- `05-tui-core-surface-layers.md`
 
-Notes:
-- Code blocks between `docgen` markers are copied from `src/painted/` by `./dev docs`;
-  `./dev check` fails when one is stale. The tour's slides (`demos/slides/`) are too.
+The quick reference for blocks and composition is `../PRIMITIVES.md`; the full-screen guide
+is `../../src/painted/tui/README.md`.
 
+`tests/smoke/test_guide_samples.py` runs every `python` sample, each guide top to bottom.

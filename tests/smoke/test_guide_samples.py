@@ -1,4 +1,4 @@
-"""The Python in README.md and the guides under ``src/painted`` runs.
+"""The Python in README.md, ``docs/guides`` and the guides under ``src/painted`` runs.
 
 Each guide runs top to bottom as one program, as a reader would paste it, so a sample
 may lean on the ones above it. A sample fails by raising, by warning (it uses something
@@ -28,7 +28,11 @@ from tests.helpers import REPO_ROOT
 
 GUIDES = sorted(
     str(path.relative_to(REPO_ROOT))
-    for path in [REPO_ROOT / "README.md", *(REPO_ROOT / "src/painted").rglob("*.md")]
+    for path in [
+        REPO_ROOT / "README.md",
+        *(REPO_ROOT / "docs/guides").glob("*.md"),
+        *(REPO_ROOT / "src/painted").rglob("*.md"),
+    ]
     if not path.is_symlink()
 )
 

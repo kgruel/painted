@@ -40,7 +40,8 @@ merged = base_style.merge(overlay_style)  # overlay wins non-None
 ```
 
 **Cell** — One column: a character + style. Atomic unit. A wide character takes two cells,
-its own and then its right half, `Cell("", style)`.
+its own and then its right half, `Cell("", style)`. A control character is a space, and
+more than one character raises `ContractError`.
 
 ```python
 cell = Cell("x", style)
@@ -90,7 +91,7 @@ view.put(0, 0, "X", style)        # writes to buf[10,5]
 
 | Method | Description |
 |--------|-------------|
-| `Block.text(s, style, width=, wrap=)` | Create from string |
+| `Block.text(s, style, width=, wrap=, ref=)` | Create from string |
 | `Block.empty(w, h, style=)` | Space-filled block |
 | `paint(buffer, x, y)` | Transfer cells to buffer |
 | `row(y)` | Access row by index |
@@ -137,7 +138,8 @@ truncate_ellipsis("billing-service", 8)    # "billing…"
 
 ## Span / Line
 
-**Span** — Text run with single style. Immutable.
+**Span** — Text run with single style. Immutable. `Span(text, style, ref=…)` puts the ref
+on every cell it makes, through `to_block`, `wrap` and `paint`.
 
 ```python
 span = Span("error", Style(fg="red", bold=True))
@@ -152,6 +154,8 @@ print(span.width)  # display width (wide-char aware)
 | `paint(view, x, y)` | Render to BufferView |
 | `truncate(max_width)` | Return truncated Line |
 | `to_block(width)` | Convert to Block |
+| `wrap(width, wrap=)` | Reflow into a Block of rows |
+| `width` | Display width |
 
 ```python
 line = Line((Span("Name: "), Span("Alice", Style(bold=True))))
@@ -348,13 +352,13 @@ Not a primitive, but essential for combining Blocks.
 | Function | Description |
 |----------|-------------|
 | `join_horizontal(*blocks, gap=, align=)` | Left-to-right |
-| `join_vertical(*blocks, align=)` | Top-to-bottom |
+| `join_vertical(*blocks, gap=, align=)` | Top-to-bottom |
 | `join_responsive(*blocks, available_width, gap=)` | Horizontal if blocks fit in available_width, else vertical |
-| `pad(block, left=, right=, top=, bottom=)` | Add spacing |
-| `border(block, chars=, style=, title=)` | Wrap with border |
-| `truncate(block, width)` | Clip with an ellipsis, in the style and with the ref of what it hides |
+| `pad(block, left=, right=, top=, bottom=, style=)` | Add spacing |
+| `border(block, chars=, style=, title=, title_style=)` | Wrap with border, `ROUNDED` by default |
+| `truncate(block, width, ellipsis=)` | Clip with an ellipsis, in the style and with the ref of what it hides |
 | `fit_to_width(block, width)` | Resize to exactly width (clip or pad) |
-| `vslice(block, offset, visible)` | Vertical slice for scrolling |
+| `vslice(block, offset, height)` | Rows `offset` onward: build the whole block, then window it |
 | `budget_fields(fields, width, *, min_field=, sep=)` | Fit ordered labelled fields into a width budget, shrink-then-drop → `BudgetFit(text, dropped)` |
 
 ```python
@@ -362,6 +366,9 @@ panel = border(pad(content, left=1, right=1), title="Info")
 layout = join_horizontal(sidebar, main, gap=1)
 ```
 
-**Align:** `Align.START`, `Align.CENTER`, `Align.END`
+**Align:** `Align.START`, `Align.CENTER`, `Align.END` — top or left, middle, bottom or right.
+
+Each returns a new Block and keeps no layout: make blocks from state, compose them, then
+`print_block` the result or `paint` it into a buffer.
 
 All composition functions are importable directly from `painted`.
