@@ -172,8 +172,8 @@ Rome│   0
 ```
 
 A `Column` says what the name of a field can't: a title, a `width`, how it's aligned, which end
-is cut. Where there isn't room, text gives way first and amounts never do. If it still doesn't
-fit, the last columns go and the edge says how many. `-v` then shows every row as its fields.
+is cut. A list of values needs a column for each. Where there isn't room, text gives way first
+and amounts never do. If it still doesn't fit, the last columns go and the edge says how many. `-v` then shows every row as its fields.
 
 ### Tree
 
@@ -197,7 +197,7 @@ worker
 ```
 
 A node left closed says how many are inside, and each `-v` opens a level. A class of yours that
-holds more of its own kind is a node with its first field as the name:
+holds more of its own kind is a node with its first field as the name, and its others beside it:
 
 ```python
 from dataclasses import field
@@ -255,7 +255,8 @@ paint(Flame({"parse": 120 * ms, "render": {"diff": 80 * ms, "write": 40 * ms}}),
 ```
 
 At any other depth it's a row for each level, each part as wide as its share. The parts are
-told apart by color, so it's for a terminal more than a file.
+told apart by color, so it's for a terminal more than a file. Parts too small to see are one
+at the end that says how many. They're added up, so they all have to be of one kind.
 
 ## Draw your own
 

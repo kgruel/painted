@@ -475,8 +475,11 @@ def run_host_surface(
 
 
 def run_browser(value: object, fidelity: Fidelity, *, no_color: bool | None = None) -> bool:
-    """Browse a value that is a table or a tree, until someone quits. False for one that is
-    neither, with nothing done."""
+    """Browse a value that is a table or a tree, until someone quits. False with nothing done
+    for one that is neither, or when only a part of it is asked for: ``-q``, or a limit on the
+    lines or characters, since a table's window has all of its rows."""
+    if fidelity.depth <= 0 or fidelity.has_line_limit or fidelity.has_char_limit:
+        return False
     import asyncio
 
     from ..tui._browse import BrowseSurface

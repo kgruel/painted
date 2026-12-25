@@ -24,18 +24,24 @@ from painted import (
     Span,
     Style,
     Table,
+    Tree,
     fit_to_width,
     truncate,
     use_borders,
     use_icons,
 )
-from painted.core import ContractError, display_width
+from painted.core import ContractError, DeclarationError, display_width
 from painted.core.borders import HEAVY, BorderChars
-from painted.meaning import Bytes
-from painted.views import AUTO, Column, EllipsisSide, Fill, ListState
+from painted.meaning import Bytes, Words, bad
+from painted.views import AUTO, Column, EllipsisSide, Fill, ListState, TreeState
+from painted.vocabulary import use_role_overrides
 from tests.helpers import assert_blocks_equal, row_text
 from tests.helpers import visible_lines as rows_of
 from tests.property.strategies import lines
+
+
+class State(Words):
+    down = bad
 
 
 class Level(IntEnum):
@@ -200,31 +206,48 @@ def test_a_table_wider_than_asked_counts_the_columns_that_are_gone(
     if whole.width <= width:
         assert_blocks_equal(block, fit_to_width(whole, width))
         return
-    starts = [sum(sizes[:i]) + i for i in range(len(sizes))]
-    mark = re.escape(icons.ellipsis)
+    ellipsis = icons.ellipsis
+    rule = row_text(block, 1)
+    found = re.fullmatch(rf"([─┼]*) *({re.escape(ellipsis)}(?: \+(\d+)c)?)?", rule)
+    shown = [len(part) for part in found[1].split("┼")] if found and found[1] else []
+    gone = len(sizes) - len(shown)
+    if shown:
+        least = 1 if len(sizes) == 1 else min(3, sizes[len(shown) - 1])
+        assert shown[:-1] == sizes[: len(shown) - 1] and least <= shown[-1] <= sizes[len(shown) - 1]
+    if gone and width >= len(ellipsis):
+        assert found[2] and int(found[3] or gone) == gone
+    if gone and found and found[3]:  # one more, and the count of one less, had no room
+        rest = f" {ellipsis} +{gone - 1}c" if gone > 1 else ""
+        more = [*sizes[: len(shown)], min(3, sizes[len(shown)])]
+        assert sum(more) + len(more) - 1 + len(rest) > width
     for y in range(block.height):
-        found = re.fullmatch(rf"(.*?)({mark}(?: \+(\d+)c)?)?", row_text(block, y))
-        kept, counted = found[1], int(found[3] or 0)
-        assert len(row_text(block, y)) == width
-        assert row_text(whole, y).startswith(kept) or width < len(icons.ellipsis)
-        gone = sum(start >= len(kept) for start in starts)
-        if counted:
-            assert counted == gone
-        elif found[2]:
-            assert not gone or len(f"{icons.ellipsis} +{gone}c") > width
-        else:
-            assert width <= len(icons.ellipsis)
+        row = row_text(block, y)
+        assert len(row) == width
+        assert [at for at, char in enumerate(row) if char in "│┼"] == [
+            at for at, char in enumerate(rule) if char == "┼"
+        ]
+        assert y == 1 or not gone or row.endswith(rule.split("─")[-1].strip() if shown else rule)
 
 
-def test_a_column_that_starts_where_the_cut_does_is_counted() -> None:
-    table = Table([["aaaaa"] * 3], [Column(name, width=5) for name in "ABC"])
-    assert row_text(table.block(5), 0) == "… +3c"
-    assert row_text(table.block(3), 0)[-1:] == "…"
+def test_the_columns_there_is_room_for_are_decided_before_any_is_drawn() -> None:
+    table = Table([["aaaaa", "b" * 10_000, "ccccc"]], [Column("A"), Column("B"), Column("C")])
+    shown = {width: row_text(table.block(width), 2) for width in (1, 3, 5, 9, 11, 17, 18)}
+    assert shown == {
+        1: "…",
+        3: "  …",
+        5: "aa… …"[:5],
+        9: "aa… … +2c",
+        11: "aaaaa … +2c",
+        17: "aaaaa│bbbb… … +1c",
+        18: "aaaaa│bbbbbbb…│cc…",
+    }
 
 
-def test_part_of_an_amount_is_as_good_as_none() -> None:
+def test_an_amount_is_whole_or_its_column_is_gone() -> None:
     row = {"name": "x" * 8, "size": 123456, "n": 1}
-    assert row_text(Table([row]).block(16), 2) == "xxxxxxxx│12… +2c"[:16]
+    assert row_text(Table([row]).block(16), 2) == "xxxxxxxx   … +2c"
+    row["size"] = 1234567890
+    assert row_text(Table([row]).block(20), 2) == "xxxxxxxx       … +2c"
 
 
 # --- Widths, read back from the rule ----------------------------------------------------
@@ -303,7 +326,7 @@ def test_the_widest_text_gives_way_first_and_an_amount_never_does(layout, over: 
         )
         for c, n, text in zip(columns, natural, is_text)
     ]
-    if fitted is None:
+    if fitted is None or any(a > b for a, b in zip(least, fitted)):  # and then the last is cut
         assert sum(least) + len(columns) - 1 > budget
         return
     assert all(a <= b <= c for a, b, c in zip(least, fitted, natural, strict=True))
@@ -378,6 +401,32 @@ def test_each_cell_of_a_table_keeps_the_refs_of_its_line(head, data) -> None:
             cell = truncate(whole, width) if whole.width > width else line.to_block(width)
             assert links(block, y, start, width) == links(cell, 0, 0, width)
             start += width + 1
+
+
+def test_a_window_is_drawn_again_when_the_theme_is_another() -> None:
+    table, tree = Table([{"at": State.down}]), Tree({"at": State.down})
+    for picture, state, y in ((table, ListState(), 2), (tree, TreeState(), 0)):
+        styles = []
+        for style in (None, Style(fg="blue"), Style(fg="green")):
+            with use_role_overrides({} if style is None else {"error": style}):
+                window = picture.window(state, 20, 4, selected_style=Style())
+                styles.append({cell.style.fg for cell in window.row(y)} - {None})
+        assert styles[1:] == [{"blue"}, {"green"}] and styles[0] not in styles[1:]
+
+
+def test_values_without_a_name_and_impossible_columns_are_refused() -> None:
+    with pytest.raises(ContractError, match="row 1 of the Table has 3 values and columns= names 2"):
+        Table([(1, 2), (1, 2, 3)], ["a", "b"]).block()
+    assert row_text(Table([(1,)], ["a", "b"]).block(), 2) == "1│ "
+    # Named once in all, whether it's shown or in what opens.
+    both = Table([(1, 2)], ["a"], more=["a", "b"])
+    assert both.selected(ListState().with_count(1)) == {"a": 1, "b": 2}
+    for bad in ({"width": -1}, {"min_width": -1}, {"max_width": -2}):
+        with pytest.raises(DeclarationError, match="less than nothing"):
+            Column("a", **bad)
+    for weight in (0, -1, float("nan"), float("inf")):
+        with pytest.raises(DeclarationError, match="share of the room"):
+            Fill(weight)
 
 
 # --- A window ---------------------------------------------------------------------------

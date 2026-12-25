@@ -9,14 +9,17 @@ from typing import Any, NamedTuple
 
 from ..._sparkline_core import fraction, sparkline_text
 from ...core._row_ops import row_text, tiled
-from ...core._text_width import display_width, truncate_count, truncate_ellipsis
+from ...core._text_width import display_width, truncate_ellipsis
 from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import join_vertical
 from ...core.errors import ContractError
 from ...core.fidelity import Fidelity
+from ...core.span import Line, Span
 from ...core.zoom import Zoom
 from ...icon_set import current_icons
+from ...palette import current_palette
+from ..components._line_ellipsis import Amount, ellipsize_line
 from ._picture import Picture
 from ._records import (
     amount,
@@ -69,7 +72,12 @@ class Chart(Picture):
             if fidelity.depth < Zoom.DETAILED:
                 return join_vertical(_range(marks, width), _line([m.at for m in marks], width))
             labels = [str(n) for n in range(len(marks))]
-        return _bars(labels, marks, width)
+        shown = fidelity.lines if fidelity.has_line_limit else len(marks)
+        bars = _bars(labels[:shown], marks[:shown], width)
+        if left_out := len(marks) - shown:
+            text = truncate_ellipsis(f"... +{left_out} more", width)
+            return join_vertical(bars, Block.text(text, current_palette().muted, width=width))
+        return bars
 
     def _read(self) -> tuple[list[str] | None, list[Any]]:
         """The labels, if the data has any, and the values."""
@@ -79,7 +87,7 @@ class Chart(Picture):
             if len(rows) == len(data):
                 return self._fields(rows)
         if self.value is not None:
-            if data in ([], ()):
+            if isinstance(data, (list, tuple)) and not data:
                 return None, []
             raise ContractError(
                 f"value={self.value!r} names a field of your records, and this is a "
@@ -113,30 +121,39 @@ class Chart(Picture):
 class _Mark(NamedTuple):
     at: float  # nan for what has no place on the scale
     text: str
+    value: Any
 
 
 def _mark(value: Any, fidelity: Fidelity) -> _Mark:
     at = number(value)
     if at is None:
-        return _Mark(nan, "-")
-    return _Mark(at, amount(value, fidelity))
+        return _Mark(nan, "-", value)
+    return _Mark(at, amount(value, fidelity), value)
 
 
 def _range(marks: list[_Mark], width: int) -> Block:
     """How many there are, and between what."""
-    n = len(marks)
-    finite = [mark for mark in marks if isfinite(mark.at)]
-    values = f"{n} value" if n == 1 else f"{n} values"
+    n, finite = len(marks), [mark for mark in marks if isfinite(mark.at)]
+    count, values = Amount(str(n)), " value" if n == 1 else " values"
     if not finite:
-        text = f"{values}, none of them a number"
+        said = [count, Span(f"{values}, none of them a number")]
     else:
-        low, high = min(finite), max(finite)
-        spread = low.text if low.at == high.at else f"{low.text} to {high.text}"
-        if low.at == high.at and n > 1:
-            spread = f"all {spread}"
-        rest = f", {n - len(finite)} not a number" if len(finite) < n else ""
-        text = f"{values}, {spread}{rest}"
-    return Block.text(truncate_count(text, width), Style(), width=width)
+        # The values themselves, since two of them can be one float.
+        try:
+            low = min(finite, key=lambda mark: mark.value)
+            high = max(finite, key=lambda mark: mark.value)
+        except TypeError:  # of two kinds
+            low, high = min(finite), max(finite)
+        if len(finite) < n:
+            verb = "is a number" if len(finite) == 1 else "are numbers"
+            said = [Amount(str(len(finite))), Span(" of "), count, Span(f"{values} {verb}: ")]
+        else:
+            said = [count, Span(f"{values}, ")]
+        if low.value != high.value:
+            said += [Amount(low.text), Span(" to "), Amount(high.text)]
+        else:
+            said += [Span("all " if len(finite) > 1 else ""), Amount(low.text)]
+    return ellipsize_line(Line(tuple(said)), width).to_block(width)
 
 
 def _line(values: Sequence[float], width: int) -> Block:
@@ -165,11 +182,14 @@ def _bars(labels: list[str], marks: list[_Mark], width: int) -> Block:
     bar_width = width - label_col - value_col
 
     if bar_width < 2:
-        # Not enough room for bars, just show values
+        # Not enough room for bars: each one's amount, beside as much of its label as fits.
         rows = []
         for lbl, val_text in zip(labels, texts):
-            text = f"{lbl}: {val_text}"
-            rows.append(Block.text(truncate_ellipsis(text, width), Style(), width=width))
+            room = width - display_width(val_text) - 2
+            named = (Span(f"{lbl if room <= 0 else truncate_ellipsis(lbl, room)}: "),)
+            # With room for the amount alone, that says more than its label.
+            line = Line((*(named if room > 0 or room < -2 else ()), Amount(val_text)))
+            rows.append(ellipsize_line(line, width).to_block(width))
         return join_vertical(*rows)
 
     scale = [0.0, *(val for val in values if isfinite(val))]

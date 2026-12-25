@@ -175,11 +175,11 @@ One dependency: [wcwidth](https://pypi.org/project/wcwidth/) (wide character dis
 
 ## API
 
-Two stability tiers: `painted.core` + `painted.views` + `painted.display` +
-`painted.publish` are semver-stable (removing or renaming a public name is a major version —
-`show()`'s removal at 1.0 is that pre-declared event); `painted.cli` +
-`painted.tui` are the evolving framework surface and may change across minor
-versions — pre-1.0, pin accordingly. Names found only on the `painted` root
+Before 1.0 a minor version can still remove a name, and the changelog says what to write
+instead, so pin the minor version. From 1.0 there are two stability tiers: `painted.core` +
+`painted.views` + `painted.display` + `painted.publish` are semver-stable (removing or renaming
+a public name is a major version), and `painted.cli` + `painted.tui` are the evolving framework
+surface, which may change across minor versions. Names found only on the `painted` root
 (`Fidelity`, `InPlaceRenderer`, the host viewport, diagnostics, capabilities)
 have not been given a tier yet; `tests/unit/test_public_api.py` lists them.
 

@@ -171,13 +171,15 @@ def test_a_chart_counts_every_value(data, depth: int, width: int, icons: IconSet
         assert block.height == len(values)
     elif width >= 60:
         said = rows(block)[0]
-        counted = re.match(r"(\d+) values?, (.*?)(?:, (\d+) not a number)?$", said)
-        assert counted and int(counted[1]) == len(values)
+        counted = re.match(
+            r"(?:(\d+) of )?(\d+) values?(?: \w+ \w+ \w+:| are numbers:|,) (.*)$", said
+        )
+        assert counted and int(counted[2]) == len(values)
         if not finite:
-            assert counted[2] == "none of them a number"
+            assert counted[3] == "none of them a number"
             return
-        assert int(counted[3] or 0) == len(values) - len(finite)
-        ends = [float(end) for end in counted[2].removeprefix("all ").split(" to ")]
+        assert int(counted[1] or counted[2]) == len(finite)
+        ends = [float(end) for end in counted[3].removeprefix("all ").split(" to ")]
         assert ends == pytest.approx([min(finite), max(finite)][-len(ends) :], rel=1e-3)
 
 
@@ -197,7 +199,14 @@ def test_a_chart_reads_as_what_its_values_are() -> None:
     assert rows(chart({"cpu": 70, "mem": None}, 1, 10)) == ["cpu: 70", "mem: -"]
     assert rows(chart([5, 5, 5], 0, 40)) == ["3 values, all 5"]
     assert rows(chart(5, 0, 40)) == ["1 value, 5"]
-    assert rows(chart({"huge": 10**400}, 1, 12)) == ["huge: 10000…"]
+    assert rows(chart([None, 1], 0, 40)) == ["1 of 2 values is a number: 1"]
+    # Compared as what they are, since two of them can be one float.
+    assert rows(chart([2**60, 2**60 + 1], 0, 60)) == [f"2 values, {2**60} to {2**60 + 1}"]
+    narrow = {"memory": 123456}
+    shown = [rows(chart(narrow, 1, width))[0] for width in (5, 6, 8, 9, 10)]
+    assert shown == ["memo…", "123456", "123456", "…: 123456", "m…: 123456"]
+    assert rows(Chart([3, 1, 2]).block(12, Fidelity(2, lines=1)))[1:] == ["... +2 more"]
+    assert rows(chart({"huge": 10**400}, 1, 12)) == ["huge: …"]
     probes = [
         Probe("api", timedelta(milliseconds=250), 1_000_000),  # ty: ignore[invalid-argument-type]
         Probe("db", timedelta(seconds=1)),
@@ -208,7 +217,7 @@ def test_a_chart_reads_as_what_its_values_are() -> None:
         "db   ████████    1s",
         "mail              -",
     ]
-    assert rows(chart(probes, 0, 60, "took")) == ["3 values, 250ms to 1s, 1 not a number"]
+    assert rows(chart(probes, 0, 60, "took")) == ["2 of 3 values are numbers: 250ms to 1s"]
     assert rows(chart(probes[:1], 3, 60, "size", "took"))[0].split()[0] == "250ms"
     assert rows(chart(probes[:1], 3, 60, "size"))[0].endswith(" 1,000,000 bytes")
     assert rows(chart(Probe("api", timedelta(seconds=1)), 1, 30))[0].split() == ["host", "-"]

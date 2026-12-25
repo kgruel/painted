@@ -705,14 +705,14 @@ evidence_row(start, n - end - 1, max_width)'''
 [[fault]]
 id = "O7"
 promise = "omission evidence"
-what = "table +Nc badge misses a column that starts exactly at the cut"
+what = "a table counts one column less than are gone"
 caught_by = ["tests/property/test_tables.py::test_a_table_wider_than_asked_counts_the_columns_that_are_gone"]
 [[fault.edits]]
 file = "views/pictures/table.py"
 old = '''
-            start >= cutoff or'''
+gone = last - shown'''
 new = '''
-            start > cutoff or'''
+gone = max(0, last - shown - 1)'''
 
 [[fault]]
 id = "O8"
@@ -1916,9 +1916,9 @@ caught_by = ["tests/property/test_flame.py::test_every_cost_is_a_segment_under_i
 [[fault.edits]]
 file = "views/pictures/flame.py"
 old = '''
-            rem_w = max(1, int(width * rem_value / total)) if total > 0 else 1'''
+rest = min(width, max(1, round(width * (whole.size - shown_size) / whole.size)))'''
 new = '''
-            rem_w = 1'''
+rest = 1'''
 
 [[fault]]
 id = "X7"
@@ -1928,9 +1928,9 @@ caught_by = ["tests/property/test_flame.py::test_every_cost_is_a_segment_under_i
 [[fault.edits]]
 file = "views/pictures/flame.py"
 old = '''
-if cells[j] <= 0 and values[keep[j]] > 0]'''
+sized = [part for part in whole.parts if part.size]'''
 new = '''
-if cells[j] <= 0]'''
+sized = whole.parts'''
 
 [[fault]]
 id = "X8"
@@ -1940,9 +1940,9 @@ caught_by = ["tests/property/test_flame.py::test_every_cost_is_a_segment_under_i
 [[fault.edits]]
 file = "views/pictures/flame.py"
 old = '''
-        remainder = (rem_w, len(merged)) if merged else None'''
+return list(zip(shown, widths)), (rest, others) if others else None'''
 new = '''
-        remainder = (rem_w, len(merged) - 1) if merged else None'''
+return list(zip(shown, widths)), (rest, others - 1) if others else None'''
 
 [[fault]]
 id = "X9"
@@ -2124,11 +2124,13 @@ promise = "a table is its rows"
 what = "bool counts as numeric"
 caught_by = ["tests/property/test_tables.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
-file = "views/pictures/table.py"
+file = "views/pictures/_records.py"
 old = '''
-not isinstance(value, (bool, Enum))'''
+        value, (bool, Enum)
+'''
 new = '''
-not isinstance(value, Enum)'''
+        value, Enum
+'''
 
 [[fault]]
 id = "L11"
@@ -2136,11 +2138,13 @@ promise = "a table is its rows"
 what = "IntEnum counts as numeric"
 caught_by = ["tests/property/test_tables.py::test_a_table_is_a_header_a_rule_and_a_row_for_each_record"]
 [[fault.edits]]
-file = "views/pictures/table.py"
+file = "views/pictures/_records.py"
 old = '''
-not isinstance(value, (bool, Enum))'''
+        value, (bool, Enum)
+'''
 new = '''
-not isinstance(value, bool)'''
+        value, bool
+'''
 
 [[fault]]
 id = "L12"
@@ -2162,9 +2166,9 @@ caught_by = ["tests/property/test_tables.py::test_a_row_that_is_not_a_record_is_
 [[fault.edits]]
 file = "views/pictures/table.py"
 old = '''
-f"row {index} of the'''
+f"row {index} of the Table is a'''
 new = '''
-f"row {index + 1} of the'''
+f"row {index + 1} of the Table is a'''
 
 [[fault]]
 id = "L19"
@@ -2832,9 +2836,9 @@ caught_by = ["tests/property/test_windows.py::test_a_node_is_whole_or_marked_as_
 [[fault.edits]]
 file = "views/pictures/tree.py"
 old = '''
-label = ellipsize_line(label, room, whole'''
+label = ellipsize_line(label, room)'''
 new = '''
-label = Line(label.truncate(room).spans) if self.keeps_all else ellipsize_line(label, room, whole'''
+label = Line(label.truncate(room).spans) if self.keeps_all else ellipsize_line(label, room)'''
 
 [[fault]]
 id = "V7"
@@ -3743,9 +3747,12 @@ caught_by = ["tests/property/test_draw.py::test_a_text_budget_is_for_text"]
 [[fault.edits]]
 file = "views/pictures/_default.py"
 old = '''
-min(width, max_str) if isinstance(value, str) and max_str else width'''
+    if not isinstance(value, str):
+        line'''
 new = '''
-min(width, max_str) if max_str else width'''
+    value = str(value) if fidelity.chars else value
+    if not isinstance(value, str):
+        line'''
 
 [[fault]]
 id = "M14"
@@ -3933,9 +3940,11 @@ caught_by = ["tests/property/test_text.py::test_either_end_of_a_line_can_be_kept
 [[fault.edits]]
 file = "views/components/_line_ellipsis.py"
 old = '''
-spare = " " * (max_width - display_width(marker) - kept.width - digits)'''
+ - kept.width - left_out)
+    mark'''
 new = '''
-spare = ""'''
+)
+    mark'''
 
 [[fault]]
 id = "CU11"
@@ -3982,9 +3991,9 @@ caught_by = ["tests/property/test_draw.py::test_a_count_is_whole_or_left_out"]
 [[fault.edits]]
 file = "views/pictures/tree.py"
 old = '''
-whole_numbers=closed and bool(node.inside)'''
+spans.append(Amount(f" [{len(node.inside)}]"))'''
 new = '''
-whole_numbers=False'''
+spans.append(Span(f" [{len(node.inside)}]"))'''
 
 [[fault]]
 id = "CU15"
@@ -4286,11 +4295,9 @@ caught_by = ["tests/property/test_flame.py::test_nothing_has_no_bar_and_a_label_
 [[fault.edits]]
 file = "views/pictures/flame.py"
 old = '''
- if val > 0 else 0
-        bar_height'''
+ if part.size and height > 1 else 0'''
 new = '''
-
-        bar_height'''
+ if height > 1 else 0'''
 
 [[fault]]
 id = "AS18"
@@ -4470,9 +4477,9 @@ caught_by = ["tests/unit/test_meaning.py::test_a_word_and_what_goes_with_it_are_
 [[fault.edits]]
 file = "views/pictures/tree.py"
 old = '''
-len(value) == 2 and not isinstance(value[0], Words):'''
+if is_pair and not isinstance(value[0], Words):'''
 new = '''
-len(value) == 2:'''
+if is_pair:'''
 
 [[fault]]
 id = "SAY9"
@@ -4506,19 +4513,25 @@ caught_by = ["tests/unit/test_meaning.py::test_an_apps_own_container_is_written_
 [[fault.edits]]
 file = "views/pictures/_records.py"
 old = '''
-        if type(value) is kind and value and'''
+    around = next(((a, b) for kind, a, b in _AROUND if type(value) is kind), None)'''
 new = '''
-        if isinstance(value, kind) and value and'''
+    around = next(((a, b) for kind, a, b in _AROUND if isinstance(value, kind)), None)'''
+[[fault.edits]]
+file = "views/pictures/_records.py"
+old = '''
+any(type(value) is kind for kind, _, _ in _AROUND)'''
+new = '''
+any(isinstance(value, kind) for kind, _, _ in _AROUND)'''
 
 [[fault]]
 id = "SAY12"
 promise = "what a value means"
 what = "the blank left where a number didn't fit is drawn as the number"
-caught_by = ["tests/property/test_meaning.py::test_every_view_gives_a_word_its_style_and_nothing_else_any"]
+caught_by = ["tests/property/test_text.py::test_an_amount_in_a_line_is_whole_or_left_out"]
 [[fault.edits]]
 file = "views/components/_line_ellipsis.py"
 old = '''
- - kept.width - digits)'''
+ - kept.width - left_out)'''
 new = '''
  - kept.width)'''
 
@@ -4618,9 +4631,10 @@ caught_by = ["tests/property/test_tables.py::test_what_a_table_hides_is_open_wit
 [[fault.edits]]
 file = "views/pictures/table.py"
 old = '''
-return any(holds_records(r.get(c.name)) for r in records for c in self.columns)'''
+            or any(holds_records(r.get(c.name)) for r in records for c in self.columns)
+'''
 new = '''
-return False'''
+'''
 
 [[fault]]
 id = "PI4"
@@ -4678,9 +4692,9 @@ caught_by = ["tests/property/test_flame.py::test_amounts_have_their_unit_when_th
 [[fault.edits]]
 file = "views/pictures/flame.py"
 old = '''
-kind = next(iter(kinds)) if len(kinds) == 1 else float'''
+total if unit in (None, timedelta) else unit(total)'''
 new = '''
-kind = float'''
+total if unit is timedelta else total * 1.0'''
 
 [[fault]]
 id = "PI9"
@@ -4716,6 +4730,142 @@ caught_by = ["tests/property/test_browsing.py::test_a_table_and_a_tree_are_brows
 [[fault.edits]]
 file = "cli/runner.py"
 old = '''
-        if self._draws_itself and self.on_host_event is None and'''
+                    if self.on_host_event is None and run_browser('''
 new = '''
-        if self._draws_itself and'''
+                    if run_browser('''
+
+[[fault]]
+id = "PI12"
+promise = "an amount is whole or left out"
+what = "part of an amount stands in a table that is too narrow"
+caught_by = ["tests/property/test_tables.py::test_an_amount_is_whole_or_its_column_is_gone"]
+[[fault.edits]]
+file = "views/pictures/table.py"
+old = '''
+if not self.amounts[shown - 1] and room'''
+new = '''
+if room'''
+
+[[fault]]
+id = "PI13"
+promise = "an amount is whole or left out"
+what = "a sum is cut to a smaller one"
+caught_by = ["tests/property/test_flame.py::test_what_is_nothing_has_no_segment_and_a_huge_amount_is_still_one"]
+[[fault.edits]]
+file = "views/pictures/flame.py"
+old = '''
+ellipsize_line(_summary(amounts, unit, fidelity), width)'''
+new = '''
+ellipsize_line(Line.plain("".join(s.text for s in _summary(amounts, unit, fidelity).spans)), width)'''
+
+[[fault]]
+id = "PI14"
+promise = "a flame's widths are its shares"
+what = "every part is as wide as the others"
+caught_by = ["tests/property/test_flame.py::test_a_segment_is_as_wide_as_its_share"]
+[[fault.edits]]
+file = "views/pictures/flame.py"
+old = '''
+accumulate(part.size for part in shown)'''
+new = '''
+accumulate(shown_size / len(shown) for _ in shown)'''
+
+[[fault]]
+id = "PI15"
+promise = "a flame's widths are its shares"
+what = "sizes and lengths of time are added up"
+caught_by = ["tests/property/test_flame.py::test_amounts_have_their_unit_when_they_are_all_the_same"]
+[[fault.edits]]
+file = "views/pictures/flame.py"
+old = '''
+    if any(unit is not units[0] for unit in units):
+'''
+new = '''
+    if False:
+'''
+
+[[fault]]
+id = "PI16"
+promise = "a chart's range is of its values"
+what = "two amounts that are one float are called the same"
+caught_by = ["tests/property/test_gauges.py::test_a_chart_reads_as_what_its_values_are"]
+[[fault.edits]]
+file = "views/pictures/chart.py"
+old = '''
+if low.value != high.value:'''
+new = '''
+if low.at != high.at:'''
+
+[[fault]]
+id = "PI17"
+promise = "a row is all of its values"
+what = "a value that no column is named for is dropped without a word"
+caught_by = ["tests/property/test_tables.py::test_values_without_a_name_and_impossible_columns_are_refused"]
+[[fault.edits]]
+file = "views/pictures/table.py"
+old = '''
+if len(row) > len(order):'''
+new = '''
+if False:'''
+
+[[fault]]
+id = "PI18"
+promise = "cost"
+what = "what is in many places is drawn in all of them"
+caught_by = ["tests/property/test_cost.py::test_what_is_in_many_places_is_not_drawn_in_all_of_them"]
+[[fault.edits]]
+file = "views/pictures/tree.py"
+old = '''
+> 10_000 + 10 * len(self.values):'''
+new = '''
+> 10**9:'''
+
+[[fault]]
+id = "PI19"
+promise = "browsing"
+what = "a limit on the lines is dropped"
+caught_by = ["tests/property/test_browsing.py::test_a_table_and_a_tree_are_browsed_and_anything_else_is_scrolled"]
+[[fault.edits]]
+file = "cli/stream_surface.py"
+old = '''
+fidelity.depth <= 0 or fidelity.has_line_limit or'''
+new = '''
+fidelity.depth <= 0 or'''
+
+[[fault]]
+id = "PI20"
+promise = "browsing"
+what = "a picture is made for each frame"
+caught_by = ["tests/property/test_browsing.py::test_a_picture_is_made_once_however_often_it_is_drawn"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+return draw(shown, offered, ctx.fidelity)'''
+new = '''
+return draw(_pictured(self.picture, state), offered, ctx.fidelity)'''
+
+[[fault]]
+id = "PI21"
+promise = "browsing"
+what = "a window keeps the colors of the theme before"
+caught_by = ["tests/property/test_tables.py::test_a_window_is_drawn_again_when_the_theme_is_another"]
+[[fault.edits]]
+file = "views/pictures/tree.py"
+old = '''
+current_icons(), tuple(current_role_overrides().items()))'''
+new = '''
+current_icons(), ())'''
+
+[[fault]]
+id = "PI22"
+promise = "a folder of folders is a tree"
+what = "an empty one is a table of one"
+caught_by = ["tests/property/test_draw.py::test_several_of_a_class_are_a_table_and_of_its_own_kind_a_tree"]
+[[fault.edits]]
+file = "views/pictures/_records.py"
+old = '''
+    if len(said_so) == 1:
+'''
+new = '''
+    if len(said_so) == 1 and fields.get(said_so[0]):
+'''

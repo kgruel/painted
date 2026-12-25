@@ -3,29 +3,39 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
-from datetime import timedelta
-from enum import Enum
+from dataclasses import dataclass, field, replace
 from functools import cached_property
+from math import isfinite
 from typing import TYPE_CHECKING, Any
 
 from ...core._normalize import freeze_fields
 from ...core._text_width import display_width, truncate_count
+from ...core._text_width import truncate as core_truncate
 from ...core.block import Block
 from ...core.borders import current_borders
 from ...core.buffer import Buffer
 from ...core.cell import Style
-from ...core.compose import Align, fit_to_width, join_vertical, pad, truncate
-from ...core.errors import ContractError
+from ...core.compose import Align, fit_to_width, join_vertical, pad
+from ...core.errors import ContractError, DeclarationError
 from ...core.fidelity import Fidelity
 from ...core.span import Line, Span
 from ...core.zoom import Zoom
+from ...icon_set import current_icons
 from ...palette import current_palette
 from ...viewport import frame_capacity
+from ...vocabulary import current_role_overrides
 from .._frame import evidence_row
 from ..components._line_ellipsis import EllipsisSide, ellipsize_line
 from ._picture import Picture
-from ._records import child_count, holds_records, inline, meant_fields, text_of
+from ._records import (
+    Amount,
+    child_count,
+    holds_records,
+    inline,
+    is_amount,
+    meant_fields,
+    text_of,
+)
 
 if TYPE_CHECKING:
     from ..components._list_view import ListState
@@ -48,6 +58,10 @@ class Fill:
 
     weight: float = 1.0
 
+    def __post_init__(self) -> None:
+        if not (isfinite(self.weight) and self.weight > 0):
+            raise DeclarationError(f"Fill({self.weight}): a share of the room is more than 0")
+
 
 @dataclass(frozen=True)
 class Column:
@@ -67,6 +81,14 @@ class Column:
     min_width: int | None = None
     max_width: int | None = None
     ellipsis_side: EllipsisSide = EllipsisSide.END
+
+    def __post_init__(self) -> None:
+        for what in ("width", "min_width", "max_width"):
+            given = getattr(self, what)
+            if isinstance(given, int) and given < 0:
+                raise DeclarationError(
+                    f"Column({self.name!r}, {what}={given}) is less than nothing"
+                )
 
     def clamped(self, width: int) -> int:
         if self.max_width is not None:
@@ -151,11 +173,12 @@ class Table(Picture):
         ``scrolled`` gives you between frames, so that it moves only as far as it has to.
 
         Every row is read once to find how wide the columns are, so keep the ``Table`` for as
-        long as its rows are the same, and make a new one when they change."""
+        long as its rows are the same, and make a new one when they change. All of them are in
+        the window, whatever limit ``fidelity`` has on lines."""
         if width <= 0 or height <= 0:
             return Block.empty(max(width, 0), max(height, 0))
-        # What is said about a value can change with the palette.
-        asked = (fidelity, current_palette())
+        # How a value looks can change with the theme.
+        asked = (fidelity, current_palette(), tuple(current_role_overrides().items()))
         if (grid := self._grids.get(asked)) is None:
             self._grids.clear()
             grid = self._grids[asked] = _Grid.of(*self._read(fidelity), fidelity)
@@ -189,7 +212,7 @@ class Table(Picture):
 
     def _order(self) -> list[Any]:
         """The names that ``columns`` and ``more`` give the values of a row, in order."""
-        return [_column(c).name for c in (*(self.columns or ()), *self.more)]
+        return list(dict.fromkeys(_column(c).name for c in (*(self.columns or ()), *self.more)))
 
     def _read(self, fidelity: Fidelity) -> tuple[list[Column], list[dict[Any, Any]]]:
         """The columns to show, and each row by the names of its fields."""
@@ -204,6 +227,11 @@ class Table(Picture):
                     raise ContractError(
                         f"row {index} of the Table is a {type(row).__name__}: a row is a record, "
                         "or a list of values when columns= names them"
+                    )
+                if len(row) > len(order):
+                    raise ContractError(
+                        f"row {index} of the Table has {len(row)} values and columns= names "
+                        f"{len(order)}: name them all, and leave out of the data what not to show"
                     )
                 record = dict(zip(order, row))
             records.append(record)
@@ -223,10 +251,6 @@ def _column(given: Any) -> Column:
     return given if isinstance(given, Column) else Column(given)
 
 
-def _is_amount(value: Any) -> bool:
-    return isinstance(value, (int, float, timedelta)) and not isinstance(value, (bool, Enum))
-
-
 def _one_line(text: str) -> str:
     return " ".join(text.splitlines()) if "\n" in text or "\r" in text else text
 
@@ -237,13 +261,15 @@ def _cell(value: Any, fidelity: Fidelity) -> Line:
     if isinstance(value, Span):
         return Line((value,))
     if holds_records(value):
-        return Line.plain(f"[{child_count(value)}]", current_palette().muted)
+        return Line((Amount(f"[{child_count(value)}]", current_palette().muted),))
     spans = inline(value, fidelity)
-    return Line(tuple(Span(_one_line(s.text), s.style, ref=s.ref) for s in spans))
+    return Line(tuple(replace(s, text=_one_line(s.text)) for s in spans))
 
 
 # How far a column of text gives way before a column is left out.
 _LEAST = 8
+# How little of the last column is worth a place.
+_LEAST_CUT = 3
 
 
 @dataclass(frozen=True)
@@ -270,7 +296,7 @@ class _Grid:
         )
         amounts = tuple(
             bool(present := [r[c.name] for r in records if c.name in r])
-            and all(map(_is_amount, present))
+            and all(map(is_amount, present))
             for c in columns
         )
         return cls(tuple(columns), heads, cells, amounts)
@@ -286,10 +312,36 @@ class _Grid:
         ]
 
     def hides_something(self, records: list[dict[Any, Any]], width: int | None) -> bool:
-        gaps = display_width(current_borders().vertical) * (len(self.columns) - 1)
-        if width is not None and sum(self.natural) + gaps > width:
-            return True
-        return any(holds_records(r.get(c.name)) for r in records for c in self.columns)
+        """Whether a column is missing, a value is cut, or one is only a count of its records."""
+        widths, marker = self.laid_out(width)
+        return (
+            bool(marker)
+            or any(cell.width > wide for row in self.cells for cell, wide in zip(row, widths))
+            or any(holds_records(r.get(c.name)) for r in records for c in self.columns)
+        )
+
+    def laid_out(self, width: int | None) -> tuple[list[int], str]:
+        """The widths of the columns there is room for, and how to say that others are gone.
+        The last one shown can be cut, if it's text: part of an amount says nothing."""
+        gap = display_width(current_borders().vertical)
+        gaps = gap * (len(self.columns) - 1)
+        widths = self.widths(None if width is None else width - gaps)
+        if width is None or sum(widths) + gaps <= width:
+            return widths, ""
+        ellipsis, last = current_icons().ellipsis, len(widths)
+        # A column with no count of the others says more than a count of all of them.
+        for counted in (True, False):
+            for shown in range(last, 0, -1):
+                gone = last - shown
+                marker = f"{ellipsis} +{gone}c" if counted and gone else ellipsis if gone else ""
+                before = sum(widths[: shown - 1]) + gap * (shown - 1)
+                room = width - display_width(marker) - (1 if gone else 0) - before
+                if room >= widths[shown - 1]:
+                    return widths[:shown], marker
+                if not self.amounts[shown - 1] and room >= (1 if last == 1 else _LEAST_CUT):
+                    return [*widths[: shown - 1], room], marker
+        marker = f"{ellipsis} +{last}c"
+        return [], marker if display_width(marker) <= width else core_truncate(ellipsis, width)
 
     def widths(self, available: int | None) -> list[int]:
         """Each column's width: what is in it, with what's left over for ``Fill``. Too wide,
@@ -334,12 +386,12 @@ class _Grid:
         borders, palette = current_borders(), current_palette()
         bar = borders.vertical
         gap = display_width(bar)
-        gaps = gap * (len(self.columns) - 1)
-        widths = self.widths(None if width is None else width - gaps)
+        widths, marker = self.laid_out(width)
         if height is None:
             height = len(self.cells)
         rows = self.cells[start : start + height]
-        buf = Buffer(sum(widths) + gaps, 2 + len(rows))
+        natural = sum(widths) + gap * max(len(widths) - 1, 0)
+        buf = Buffer(width if marker and width is not None else natural, 2 + len(rows))
 
         def draw(y: int, cells: Sequence[Line], style: Style) -> None:
             x = 0
@@ -347,18 +399,21 @@ class _Grid:
                 if i:
                     buf.put_text(x - gap, y, bar, style)
                 buf.fill(x, y, wide, 1, " ", style)
-                side = self.columns[i].ellipsis_side
                 if cell.width > wide:
-                    cell = ellipsize_line(cell, wide, side, whole_numbers=self.amounts[i])
+                    cell = ellipsize_line(cell, wide, self.columns[i].ellipsis_side)
                 align = self.columns[i].align or (Align.END if self.amounts[i] else Align.START)
                 free = wide - cell.width
                 left = {Align.START: 0, Align.END: free}.get(align, free // 2)
                 line = Line(cell.spans, style.merge(cell.style))
                 line.paint(buf.region(x + left, y, wide - left, 1), 0, 0)
                 x += wide + gap
+            if marker:
+                buf.fill(natural, y, buf.width - natural, 1, " ", style)
+                buf.put_text(buf.width - display_width(marker), y, marker, style)
 
         heading = palette.accent.merge(Style(bold=True))
         draw(0, self.heads, heading)
+        draw(1, (), palette.muted)
         x = 0
         for i, wide in enumerate(widths):
             if i:
@@ -366,61 +421,6 @@ class _Grid:
             buf.put_text(x, 1, borders.horizontal * wide, palette.muted)
             x += wide + gap
         for n, row in enumerate(rows):
-            draw(2 + n, row, selected[1] if selected and start + n == selected[0] else Style())
-        block = Block._painted(buf)
-        if width is not None and block.width > width:
-            block = truncate(block, width, ellipsis=_clip_marker(width, widths, gap, self.amounts))
-        return block
-
-
-def _clip_marker(width: int, resolved: list[int], sep_width: int, amounts: Sequence[bool]) -> str:
-    """The right-edge clip marker for an table that is too wide.
-
-    Plain ambient ellipsis when the cut merely shortens the last visible
-    column; ``"{ellipsis} +Nc"`` when the cut drops N columns, counted exactly:
-    those with no cell left, and the amounts, of which a part says nothing (RENDER_MODEL law 6: a table dropping
-    semantic columns owes an exposed count). A wider marker reserves more
-    space, which can itself push another column past the cutoff, so the count
-    is found by fixed point. When even the badge alone can't fit inside
-    ``width``, the ambient ellipsis is the physical-space waiver — the
-    minimal resolution-loss mark still applies.
-    """
-    from ...icon_set import current_icons
-
-    ellipsis = current_icons().ellipsis
-
-    starts: list[int] = []
-    col_x = 0
-    for i, cw in enumerate(resolved):
-        starts.append(col_x)
-        col_x += cw
-        if i < len(resolved) - 1:
-            col_x += sep_width
-
-    def prefix_budget(marker_width: int) -> int:
-        if marker_width <= 0:
-            return width
-        if marker_width >= width:
-            return 0
-        return width - marker_width
-
-    def hidden_count(cutoff: int) -> int:
-        return sum(
-            start >= cutoff or (amount and start + wide > cutoff)
-            for start, wide, amount in zip(starts, resolved, amounts)
-        )
-
-    n = hidden_count(prefix_budget(display_width(ellipsis)))
-    if n == 0:
-        return ellipsis
-
-    for _ in range(len(resolved) + 1):
-        candidate = f"{ellipsis} +{n}c"
-        cw = display_width(candidate)
-        if cw > width:
-            return ellipsis  # degenerate: the badge itself can't fit — waive it
-        new_n = hidden_count(prefix_budget(cw))
-        if new_n == n:
-            return candidate
-        n = new_n
-    return ellipsis
+            is_at = selected is not None and start + n == selected[0]
+            draw(2 + n, row, selected[1] if selected and is_at else Style())
+        return Block._painted(buf)

@@ -16,11 +16,12 @@ from ...core.fidelity import Fidelity
 from ...core.span import Line, Span
 from ...core.zoom import Zoom
 from ...icon_set import current_icons
-from ...meaning import Words
+from ...meaning import KINDS, Words
 from ...palette import current_palette
 from ...viewport import frame_capacity
+from ...vocabulary import current_role_overrides
 from .._frame import evidence_row
-from ..components._line_ellipsis import ellipsize_line
+from ..components._line_ellipsis import Amount, ellipsize_line
 from ..components._list_view import ListState
 from ._picture import Picture
 from ._records import (
@@ -31,7 +32,6 @@ from ._records import (
     meant_fields,
     record_fields,
     text_of,
-    values_in,
 )
 
 NodeRenderer = Callable[[str, Any, int], Block]
@@ -65,9 +65,8 @@ class Tree(Picture):
     ``name`` puts them under one. The default opens two levels under the first, ``-v`` three
     and ``-vv`` all of them. A node left closed says how many are inside.
 
-    ``node`` draws a node
-    yourself: it's given the key, the value and how deep it is, and returns a ``Block`` of one
-    row, without the branch.
+    ``node`` draws a node yourself: it's given the key, the value and how deep it is, and
+    returns a ``Block`` of one row, without the branch.
     """
 
     data: Any
@@ -129,9 +128,10 @@ class Tree(Picture):
         return nodes[state.selected] if 0 <= state.selected < len(nodes) else None
 
     def _kept(self, width: int | None, fidelity: Fidelity, changed: frozenset[Way]) -> _Drawing:
-        # Moving asks for the same rows again and again. What is said about a value can change
-        # with the palette and the icons.
-        asked = (width, fidelity, changed, current_palette(), current_icons())
+        # Moving asks for the same rows again and again. How a value looks can change with
+        # the theme.
+        theme = (current_palette(), current_icons(), tuple(current_role_overrides().items()))
+        asked = (width, fidelity, changed, theme)
         if asked not in self._drawn:
             if len(self._drawn) > 3:
                 self._drawn.clear()
@@ -141,15 +141,23 @@ class Tree(Picture):
     def _draw(
         self, width: int | None, fidelity: Fidelity, changed: frozenset[Way] | None = None
     ) -> _Drawing:
-        levels = fidelity.depth + 1 if fidelity.depth > 0 else 0
         if fidelity.depth >= Zoom.FULL:
-            # A few lists, each in the next one twice, are more nodes than there is room for.
-            levels = _EVERY_LEVEL if values_in(self.data, {}) < _MOST_NODES else fidelity.depth
+            try:
+                return self._opened(width, fidelity, changed, _EVERY_LEVEL)
+            except _TooMany:
+                pass
+        return self._opened(
+            width, fidelity, changed, fidelity.depth + 1 if fidelity.depth > 0 else 0
+        )
+
+    def _opened(
+        self, width: int | None, fidelity: Fidelity, changed: frozenset[Way] | None, levels: int
+    ) -> _Drawing:
         root = _read(Child(self.name or "", self.data), (), None if self.node else fidelity)
-        drawing = _Drawing(width, fidelity, self.node, changed)
+        drawing = _Drawing(width, fidelity, self.node, changed, every=levels == _EVERY_LEVEL)
         if root.label:
             drawing.add(root, "", "", levels, 0, (), ())
-        elif levels <= 0:
+        elif levels <= 0 and changed is None:
             n = len(root.inside)
             text = truncate_count("1 node" if n == 1 else f"{n} nodes", width)
             drawing.rows.append(Block.text(text, Style(), width=width))
@@ -161,7 +169,11 @@ class Tree(Picture):
 
 # Deeper than any tree that can be read. One that is inside itself ends sooner.
 _EVERY_LEVEL = 100
-_MOST_NODES = 100_000
+
+
+class _TooMany(Exception):
+    """What is in more than one place makes many more nodes than there are values: a few
+    lists, each in the next one twice, are more than there is room for."""
 
 
 class _Node(NamedTuple):
@@ -190,21 +202,27 @@ def _read(child: Child, above: tuple[int, ...], fidelity: Fidelity | None) -> _N
         return _Node(child, (*named, *between, *own), inside)
 
     # A node by its shape: (label, children)
-    if isinstance(value, tuple) and len(value) == 2 and not isinstance(value[0], Words):
+    is_record = record_fields(value) is not None
+    is_pair = isinstance(value, tuple) and len(value) == 2 and not is_record
+    if is_pair and not isinstance(value[0], Words):
         label, children = value
         if isinstance(label, str) and (children is None or isinstance(children, (list, dict))):
             return node([Span(" ".join(label.splitlines()))], child_items(children))
-    if hasattr(value, "children") and not isinstance(value, dict) and record_fields(value) is None:
-        held = value.children
-        listed = child_items(held) if isinstance(held, (list, tuple)) else []
-        return node([Span(" ".join(text_of(value).splitlines()))], listed)
+    if not is_record and isinstance(held := _children(value), (list, tuple)):
+        return node([Span(" ".join(text_of(value).splitlines()))], child_items(held))
 
     if (kind := holds_its_kind(value)) is not None:
         fields = record_fields(value) if fidelity is None else meant_fields(value)
         own: list[Span] = []
+        kinds = [type(field) for field in (fields or {}).values()]
         for name, field in (fields or {}).items():
-            if name != kind.name:
-                own += [Span("  "), *written(field)] if own else written(field)
+            if name == kind.name:
+                continue
+            if own:
+                # A size or a word says what it is, if it's the only one here.
+                alone = isinstance(field, KINDS) and kinds.count(type(field)) == 1
+                own.append(Span("  " if alone else f"  {text_of(name)}: "))
+            own += written(field)
         return node(own, child_items(list(kind.held)))
 
     children = child_items(value)
@@ -219,6 +237,13 @@ def _restyled(row: Block, style: Style) -> Block:
     return Block([cells], row.width, refs=None if refs is None else [refs])
 
 
+def _children(value: Any) -> Any:
+    try:
+        return getattr(value, "children", None)
+    except Exception:  # an app's own property, which has nothing to do with drawing it
+        return None
+
+
 class _Drawing:
     def __init__(
         self,
@@ -226,17 +251,25 @@ class _Drawing:
         fidelity: Fidelity,
         own_node: NodeRenderer | None,
         changed: frozenset[Way] | None,
+        every: bool,
     ) -> None:
         self.width, self.fidelity, self.own_node = width, fidelity, own_node
         # In a window every node has its row, however narrow it is, so that the rows are the
         # same ones at any width.
         self.keeps_all = changed is not None
         self.changed = changed or frozenset()
+        self.every, self.opened, self.values = every, 0, dict[int, Any]()
         self.rows: list[Block] = []
         self.nodes: list[tuple[Way, _Node] | None] = []  # what each row is of
 
     def read(self, child: Child, above: tuple[int, ...]) -> _Node:
-        return _read(child, above, None if self.own_node else self.fidelity)
+        node = _read(child, above, None if self.own_node else self.fidelity)
+        if self.every and node.inside:
+            self.opened += 1
+            self.values[id(child.value)] = child.value
+            if self.opened > 10_000 + 10 * len(self.values):
+                raise _TooMany
+        return node
 
     def add(
         self,
@@ -290,24 +323,24 @@ class _Drawing:
             self.rows.append(self._fitted(line).to_block(self.width))
             self.nodes.append(None)
 
-    def _fitted(self, line: Line, *, count: bool = False) -> Line:
+    def _fitted(self, line: Line) -> Line:
         if self.width is None:
             return line
-        return ellipsize_line(line, self.width, whole_numbers=count)
+        return ellipsize_line(line, self.width)
 
     def _row(self, node: _Node, branch: str, depth: int, *, closed: bool) -> Block:
         if self.own_node is not None:
             return self._own_row(node, branch, depth)
         spans = [Span(branch), *node.label] if branch else [*node.label]
         if closed and node.inside:
-            spans.append(Span(f" [{len(node.inside)}]"))
+            spans.append(Amount(f" [{len(node.inside)}]"))
         room = None if self.width is None else self.width - display_width(branch)
         if room is None:
             return Line(tuple(spans)).to_block(None)
         if room <= 0:
             return ellipsize_line(Line(tuple(spans)), self.width or 0).to_block(self.width)
         label = Line(tuple(spans[1:] if branch else spans))
-        label = ellipsize_line(label, room, whole_numbers=closed and bool(node.inside))
+        label = ellipsize_line(label, room)
         return Line((Span(branch), *label.spans)).to_block(self.width)
 
     def _own_row(self, node: _Node, branch: str, depth: int) -> Block:

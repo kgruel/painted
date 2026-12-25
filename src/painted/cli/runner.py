@@ -349,7 +349,8 @@ class CliRunner(Generic[T]):
                 DeprecationWarning,
                 stacklevel=_legacy_render_stacklevel(),
             )
-        if self.picture is not None and (self.render or self.renderer or self.height_renderer):
+        renderers = (self.render, self.renderer, self.height_renderer)
+        if self.picture is not None and any(own is not None for own in renderers):
             raise DeclarationError(
                 "declare either picture= (a picture of the data, which painted draws) or a "
                 "renderer that draws it itself, not both"
@@ -766,12 +767,14 @@ class CliRunner(Generic[T]):
         loop re-reads geometry each frame; the alt-screen adapter passes the
         surface buffer's current width (§6). This seam only forwards it.
         """
-        block = self._called(ctx, state, offered, height)
-        if type(block).__name__ != "Block":  # a renderer can return a picture
-            from ..views.pictures._picture import Picture
+        from ..core.block import Block
 
-            if isinstance(block, Picture):
-                block = block.block(offered, ctx.fidelity)
+        block = self._called(ctx, state, offered, height)
+        if not isinstance(block, Block):
+            raise ContractError(
+                f"the renderer returned {type(block).__name__}, not a Block. For a Table or "
+                "another picture, use picture=, or return its .block(width, fidelity)"
+            )
         return block
 
     def _called(self, ctx: CliContext, state: T, offered: int | None, height: int | None) -> Block:
@@ -1317,13 +1320,17 @@ class CliRunner(Generic[T]):
 
         # A table and a tree have a row someone is at. An app that listens to its viewport has
         # the viewport it was promised, and so does anything else.
-        if self._draws_itself and self.on_host_event is None and ctx.fidelity.depth > 0:
+        shown: object = None
+        if self._draws_itself:
             from .stream_surface import run_browser
 
             try:
                 with self._ref_scope(schemes):
+                    # Made once, since a picture can take long to make.
                     shown = _pictured(self.picture, state)
-                    if run_browser(shown, ctx.fidelity, no_color=self._delivery_no_color):
+                    if self.on_host_event is None and run_browser(
+                        shown, ctx.fidelity, no_color=self._delivery_no_color
+                    ):
                         return 0
             except Exception as exc:
                 self._emit_error(ctx, self._render_error_block(ctx, exc), exc)
@@ -1339,7 +1346,12 @@ class CliRunner(Generic[T]):
             # sees the keyword). Width is the frame's current geometry each call.
             nonlocal fault
             try:
-                return self._render(ctx, state, self._offered_width(ctx, width), height=height)
+                offered = self._offered_width(ctx, width)
+                if self._draws_itself:
+                    from ..views.pictures._default import draw
+
+                    return draw(shown, offered, ctx.fidelity)
+                return self._render(ctx, state, offered, height=height)
             except Exception as exc:
                 fault = exc
                 raise
@@ -1621,8 +1633,9 @@ def run_cli(
         existing ``run_cli(args, render, fetch)`` call sites keep working.
         Raises a ``DeprecationWarning``; removed at 1.0 (§3).
 
-    A renderer may return a picture too. Passing more than one of these raises ``DeclarationError`` at
-    construction — as does a missing ``fetch``.
+    A renderer returns a ``Block``: for a picture, use ``picture=`` or its ``.block(width,
+    fidelity)``. Passing more than one of these raises ``DeclarationError`` at construction,
+    as does a missing ``fetch``.
 
     Args:
         args: Command-line arguments (sys.argv[1:])

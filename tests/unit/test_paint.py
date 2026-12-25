@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import io
 import itertools
-import shutil
 from dataclasses import dataclass
 from enum import Enum, Flag, IntEnum, auto
 from types import MappingProxyType
@@ -119,7 +118,7 @@ def test_a_picture_is_drawn_as_it_says_and_a_block_as_it_is():
             return Block.text(f"[{self.data}]", Style())
 
     assert _painted(Own("hi"), depth=2) == "[hi]\n"
-    assert asked == [(shutil.get_terminal_size().columns, 2)]
+    assert asked == [(None, 2)]  # a file has no width
     assert _painted(Block.text("drawn", Style()), depth=0) == "drawn\n"
     assert _painted(Table([{"a": 1}])) == "a\n─\n1\n"
 

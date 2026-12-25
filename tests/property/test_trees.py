@@ -178,7 +178,7 @@ class Link:
         ({"disk": Folder("a", Bytes(1024))}, ["disk: a  1K"]),
         (
             Link(["x"], (Link(["y"]),)),
-            ["['x']", "└─ 0", "   ├─ to", "   │  └─ y", "   └─ links: None"],
+            ["['x']", "└─ ['y']"],
         ),
     ],
 )

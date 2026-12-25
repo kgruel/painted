@@ -378,10 +378,10 @@ def test_a_word_and_what_goes_with_it_are_not_a_label_and_its_children() -> None
     assert Tree((State.down, ["a"])).block(20).height == 3
 
 
-def test_a_pair_that_means_nothing_is_still_a_label_and_its_children() -> None:
+def test_a_plain_pair_is_a_label_and_its_children_and_a_named_one_a_record() -> None:
     menu = namedtuple("menu", "label items")("settings", ["save"])
-    for pair in (menu, ("settings", ["save"])):
-        assert row_text(Tree(pair).block(20), 0).rstrip() == "settings"
+    for pair, first in ((menu, "label: settings"), (("settings", ["save"]), "settings")):
+        assert row_text(Tree(pair).block(20), 0).rstrip() == first
 
 
 class Same(type):
@@ -414,7 +414,7 @@ def test_a_class_nobody_uses_any_more_is_forgotten() -> None:
 
     at = kinds_of_a_passing_class()
     gc.collect()
-    assert at not in _records._kinds_of
+    assert at not in _records._found
 
 
 def test_a_form_is_known_by_what_it_is_and_not_by_its_name() -> None:

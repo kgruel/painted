@@ -11,9 +11,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import fields as fields_of
 from dataclasses import is_dataclass
 from datetime import timedelta
+from decimal import Decimal
 from enum import Enum
 from math import inf, isfinite
-from re import findall
+from re import fullmatch
 from sys import modules
 from types import MappingProxyType, ModuleType, NoneType, UnionType
 from typing import Annotated, Any, ForwardRef, NamedTuple, Optional, Union, get_args, get_origin
@@ -26,6 +27,7 @@ from ...core.zoom import Zoom
 from ...meaning import KINDS, Words, exactly, reads, understood
 from ...palette import current_palette
 from ...vocabulary import meant_style
+from ..components._line_ellipsis import Amount
 
 
 def is_namedtuple(x: Any) -> bool:
@@ -63,7 +65,15 @@ def format_value(value: Any) -> str:
 
 def said(value: Any) -> Span:
     """A value as it's shown, in the style it declares for itself."""
-    return Span(format_value(value), meant_style(value))
+    kind = Amount if is_amount(value) else Span
+    return kind(format_value(value), meant_style(value))
+
+
+def is_amount(value: Any) -> bool:
+    """How much or how many there is of something: a number, and not a flag or a name."""
+    return isinstance(value, (int, float, timedelta, Decimal)) and not isinstance(
+        value, (bool, Enum)
+    )
 
 
 def whole_items(
@@ -153,8 +163,9 @@ def child_count(value: Any) -> int:
 
 # --- A value on one row -----------------------------------------------------------------
 
-# The most values one row writes out.
+# The most values one row writes out, and the most containers it writes inside each other.
 _ROW_VALUES = 10_000
+_ROW_DEPTH = 50
 _MAX_DEPTH = 6
 
 
@@ -165,8 +176,8 @@ def cut_text(text: str, fidelity: Fidelity) -> str:
     return truncate_ellipsis(text, fidelity.chars)
 
 
-def joined(items: Sequence[Span]) -> list[Span]:
-    return [span for item in items for span in (Span(", "), item)][1:]
+def joined(items: Sequence[Sequence[Span]]) -> list[Span]:
+    return [span for item in items for span in (Span(", "), *item)][1:]
 
 
 def _fits(value: Any, fidelity: Fidelity, level: int = 0, seen: dict | None = None) -> bool:
@@ -213,27 +224,19 @@ def whole_amount(value: Any) -> str | None:
 
 
 # How Python writes each container around what's in it.
-_AROUND = ((list, "[", "]"), (tuple, "(", ")"), (set, "{", "}"))
+_AROUND = ((dict, "{", "}"), (list, "[", "]"), (tuple, "(", ")"), (set, "{", "}"))
 
 
 def inline(value: Any, fidelity: Fidelity) -> list[Span]:
-    """A value on its container's one row. A nested container has no row of its own
-    to cut, so one that goes over a budget becomes its count, and one that doesn't is written
-    as Python writes it, except that words in it are the words and not ``State.ok``. A record is its fields, and
-    several of them are how many."""
+    """A value on its container's one row. A nested container has no row of its own to cut, so
+    one that goes over a budget becomes its count, and one that doesn't is written as Python
+    writes it, except that what's in it reads as it does anywhere: words, sizes, lengths of
+    time. A record is its fields, and several of them are how many."""
     if isinstance(value, str) and not isinstance(value, Enum):
         return [Span(cut_text(" ".join(value.splitlines()) if "\n" in value else value, fidelity))]
     limited = fidelity.has_char_limit or fidelity.has_line_limit
-    if limited and not _fits(value, fidelity):
-        return [Span(f"{type(value).__name__}[{child_count(value)}]")]
-    for kind, start, end in _AROUND:
-        # `is`, because an app's own class can refuse to be a key, or be read at all.
-        if type(value) is kind and value and all(isinstance(item, Words) for item in value):
-            words = sorted(value) if kind is set else value
-            end = f",{end}" if kind is tuple and len(value) == 1 else end
-            return [Span(start), *joined([said(word) for word in words]), Span(end)]
-    if type(value) in (list, tuple, set) and any(_unwritten(item) for item in value):
-        return [Span(f"[{len(value)}]")]
+    if (limited and not _fits(value, fidelity)) or values_in(value, {}) > _ROW_VALUES:
+        return [Amount(f"{type(value).__name__}[{child_count(value)}]")]
     if _unwritten(value):
         spans = [Span("{")]
         for name, held in (meant_fields(value) or {}).items():
@@ -241,11 +244,39 @@ def inline(value: Any, fidelity: Fidelity) -> list[Span]:
             # A record in a record in a row is more than a row is for.
             spans += [Span("{\u2026}")] if _unwritten(held) else inline(held, fidelity)
         return [*spans, Span("}")]
-    if values_in(value, {}) > _ROW_VALUES:
-        return [Span(f"{type(value).__name__}[{child_count(value)}]")]
+    if any(type(value) is kind for kind, _, _ in _AROUND):
+        return _written(value, ())
     if asked_for_all(fidelity) and (exact := whole_amount(value)) is not None:
-        return [said(value), Span(f" ({exact})", current_palette().muted)]
+        return [said(value), Amount(f" ({exact})", current_palette().muted)]
     return [said(value)]
+
+
+def _written(value: Any, above: tuple[int, ...]) -> list[Span]:
+    """A value in a container in a row. An app's own container is written as it says itself."""
+    # `is`, because an app's own class can refuse to be a key, or be read at all.
+    around = next(((a, b) for kind, a, b in _AROUND if type(value) is kind), None)
+    if around is None:
+        if isinstance(value, (Enum, *KINDS)) or is_amount(value):
+            return [said(value)]
+        try:
+            return [Span(repr(value))]
+        except Exception:
+            return [Span("<unrepresentable>")]
+    start, end = around
+    if not value:
+        return [Span("()" if type(value) is tuple else "{}" if start == "{" else "[]")]
+    if id(value) in above or len(above) > _ROW_DEPTH:
+        return [Span(f"{start}\u2026{end}")]
+    above = (*above, id(value))
+    if type(value) is dict:
+        keys = [(*_written(key, above), Span(": ")) for key in value]
+        items = [[*key, *_written(held, above)] for key, held in zip(keys, value.values())]
+        return [Span(start), *joined(items), Span(end)]
+    if any(_unwritten(item) for item in value):
+        return [Amount(f"[{len(value)}]")]
+    held = sorted(value, key=text_of) if type(value) is set else value
+    end = f",{end}" if type(value) is tuple and len(value) == 1 else end
+    return [Span(start), *joined([_written(item, above) for item in held]), Span(end)]
 
 
 def _unwritten(value: Any) -> bool:
@@ -295,26 +326,41 @@ class Kind(NamedTuple):
 
 
 def holds_its_kind(value: Any) -> Kind | None:
-    """A folder's folders. None for a record whose class has no such field."""
+    """A folder's folders. None for a record whose class has no such field, or more than one.
+
+    A dataclass says so in the field's annotation, so it holds for every one of the class. A
+    NamedTuple, or a field that is only a ``list``, is known by what is in it."""
     if isinstance(value, dict) or (fields := record_fields(value)) is None:
         return None
     cls = type(value)
-    for name, held in fields.items():
-        if isinstance(held, (list, tuple)) and held and all(type(item) is cls for item in held):
-            return Kind(name, held)
-    if is_dataclass(cls):
-        for f in fields_of(cls):
-            held = fields.get(f.name)
-            if isinstance(held, (list, tuple)) and not held and _names(f.type, cls):
-                return Kind(f.name, ())
-    return None
+    said_so = _about(cls).own_kind
+    if len(said_so) == 1:
+        held = fields.get(said_so[0])
+        return Kind(said_so[0], held or ()) if isinstance(held, (list, tuple, NoneType)) else None
+    if said_so:
+        return None
+    found = [
+        Kind(name, held)
+        for name, held in fields.items()
+        if isinstance(held, (list, tuple)) and held and all(type(item) is cls for item in held)
+    ]
+    return found[0] if len(found) == 1 else None
 
 
-def _names(annotation: Any, cls: type) -> bool:
-    """Whether an annotation such as ``list[Folder]``, or the text of it, has ``cls`` in it."""
+def _several(annotation: Any, name: str) -> bool:
+    """Whether an annotation such as ``list[Folder]``, or the text of it, is several of the
+    class called ``name``."""
+    if isinstance(annotation, ForwardRef):
+        annotation = annotation.__forward_arg__
     if isinstance(annotation, str):
-        return cls.__name__ in findall(r"\w+", annotation)
-    return annotation is cls or any(_names(part, cls) for part in get_args(annotation))
+        return fullmatch(rf"(\w+\.)*(list|tuple|List|Tuple|Sequence)\[[\"']?(\w+\.)*{name}[\"']?(, \.\.\.)?\]( \| None)?", annotation) is not None  # fmt: skip
+    if get_origin(annotation) in (Union, UnionType):
+        return any(_several(part, name) for part in get_args(annotation))
+    if get_origin(annotation) not in (list, tuple, Sequence):
+        return False
+    given = get_args(annotation)[0]
+    given = getattr(given, "__forward_arg__", given)
+    return given == name if isinstance(given, str) else getattr(given, "__name__", None) == name
 
 
 # --- What a class says about its fields ----------------------------------------------------
@@ -328,23 +374,31 @@ def _names(annotation: Any, cls: type) -> bool:
 # so those fields are shown as they are, and the others don't notice.
 
 
-_kinds_of: dict[int, tuple[ref[type], Mapping[str, type]]] = {}
+class _About(NamedTuple):
+    kinds: Mapping[str, type]
+    own_kind: tuple[str, ...]  # the fields that hold several of the class itself
+
+
+_found: dict[int, tuple[ref[type], _About]] = {}
 
 
 def record_kinds(cls: type) -> Mapping[str, type]:
     """The shown fields of a record class that say what they mean, and the type from
-    ``painted.meaning`` each is declared with. Found once for a class, when one is first
-    shown, and kept as long as the class is."""
+    ``painted.meaning`` each is declared with."""
+    return _about(cls).kinds
+
+
+def _about(cls: type) -> _About:
+    """Found once for a class, when one is first shown, and kept as long as the class is."""
     # By identity: a metaclass can say its classes are equal, or that they have no hash.
-    known = _kinds_of.get(at := id(cls))
+    known = _found.get(at := id(cls))
     if known is not None and known[0]() is cls:
         return known[1]
-    if is_dataclass(cls):
-        kinds = {f.name: _kind(f.type, _wrote(cls, f)) for f in fields_of(cls) if f.repr}
-    else:
-        kinds = {}
-    found = MappingProxyType({name: kind for name, kind in kinds.items() if kind is not None})
-    _kinds_of[at] = ref(cls, lambda _: _kinds_of.pop(at, None)), found
+    wrote = [(f, _wrote(cls, f)) for f in fields_of(cls) if f.repr] if is_dataclass(cls) else []
+    kinds = {f.name: kind for f, owner in wrote if (kind := _kind(f.type, owner)) is not None}
+    own_kind = tuple(f.name for f, owner in wrote if _several(f.type, owner.__name__))
+    found = _About(MappingProxyType(kinds), own_kind)
+    _found[at] = ref(cls, lambda _: _found.pop(at, None)), found
     return found
 
 

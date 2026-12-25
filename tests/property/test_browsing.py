@@ -3,6 +3,7 @@ Escape goes back to where they were."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 from unittest import mock
@@ -11,7 +12,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from painted import Fidelity, Table, Tree
+from painted import Chart, Fidelity, Table, Tree
 from painted.meaning import Bytes
 from painted.mouse import MouseAction, MouseButton, MouseEvent
 from painted.tui import TestSurface
@@ -130,7 +131,7 @@ def test_any_size_of_screen_does(size) -> None:
         assert (frames[-1].buffer.width, frames[-1].buffer.height) == size
 
 
-def pages(fetch, **options: Any) -> list[Any]:
+def pages(fetch, flags: Sequence[str] = (), **options: Any) -> list[Any]:
     """What ``-i`` at a terminal gives someone to browse, or the ordinary scrolling screen."""
     shown: list[Any] = []
 
@@ -138,7 +139,7 @@ def pages(fetch, **options: Any) -> list[Any]:
         shown.append(self._pages[0] if isinstance(self, BrowseSurface) else type(self).__name__)
 
     with mock.patch("painted.tui.surface.Surface.run", seen):
-        result = run(["-i"], stdin="terminal", stdout="terminal", fetch=fetch, **options)
+        result = run(["-i", *flags], stdin="terminal", stdout="terminal", fetch=fetch, **options)
     assert result.code == 0, result.err
     return shown
 
@@ -151,6 +152,9 @@ def test_a_table_and_a_tree_are_browsed_and_anything_else_is_scrolled() -> None:
     for fetch, options in (
         (lambda: {"a": 1}, {}),
         (lambda: HOSTS, {"on_host_event": print}),
+        # A window has no limit on its lines, so what is asked for is scrolled instead.
+        (lambda: HOSTS, {"flags": ["--max-lines", "3"], "budgets": True}),
+        (lambda: HOSTS, {"flags": ["-q"]}),
         (lambda: HOSTS, {"renderer": lambda data, fidelity, width: Table(data).block(width)}),
     ):
         assert pages(fetch, **options) == ["HostSurface"]
@@ -163,6 +167,27 @@ def test_a_table_and_a_tree_are_browsed_and_anything_else_is_scrolled() -> None:
 def test_a_picture_that_cant_be_drawn_is_said_once_the_screen_is_back(picture, said) -> None:
     result = run(["-i"], stdin="terminal", stdout="terminal", fetch=lambda: HOSTS, picture=picture)
     assert result.code == 2 and said in " ".join(text(result.err).split())
+
+
+def test_a_picture_is_made_once_however_often_it_is_drawn() -> None:
+    made = []
+
+    def picture(hosts: list[Host]) -> Any:
+        made.append(1)
+        return Chart(hosts, "size")
+
+    result = run(
+        ["-i"], stdin="terminal", stdout="terminal", fetch=lambda: HOSTS, picture=picture,
+        typed="jjq",
+    )  # fmt: skip
+    assert result.code == 0 and made == [1]
+
+
+@pytest.mark.parametrize("arm", ["renderer", "height_renderer"])
+def test_a_renderer_returns_a_block_and_not_a_picture(arm: str) -> None:
+    own: Any = {arm: lambda data, fidelity, width, height=None: Table(data)}
+    result = run([], fetch=lambda: HOSTS, **own)
+    assert result.code == 2 and "returned Table, not a Block" in " ".join(text(result.err).split())
 
 
 def test_a_session_at_a_terminal_ends_with_the_screen_given_back() -> None:

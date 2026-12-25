@@ -22,7 +22,8 @@ from painted.core._text_width import (
     truncate,
     truncate_ellipsis,
 )
-from painted.views.components._line_ellipsis import EllipsisSide as Side, ellipsize_line
+from painted.views.components._line_ellipsis import Amount, ellipsize_line
+from painted.views.components._line_ellipsis import EllipsisSide as Side
 from painted.views import (
     EllipsisSide,
     TextInputState,
@@ -145,6 +146,22 @@ def test_either_end_of_a_line_can_be_kept(line: Line, width: int, marker: str) -
     kept = start_that_fits(whole[::-1], room)[::-1] if room > 0 else []
     mark = f"{marker[:width]:>{width - width_of(kept)}}"
     assert end == [(ch, *whole[-len(kept) - 1][1:]) for ch in mark] + kept
+
+
+@pytest.mark.parametrize("side", Side)
+def test_an_amount_in_a_line_is_whole_or_left_out(side: Side) -> None:
+    """And the line ends there, since a blank in its style would look like it."""
+    size = Amount("12345", Style(reverse=True))
+    line = Line((Span("size "), size) if side is Side.END else (size, Span(" size")))
+    for width in range(1, 12):
+        cut = ellipsize_line(line, width, side)
+        said = "".join(span.text for span in cut.spans)
+        if width >= 10:
+            assert cut == line
+        elif width >= 6:
+            assert said == ("size …" if side is Side.END else "… size")
+        else:
+            assert len(said) == width and not set(said) & set("12345")
 
 
 @given(line=lines(), width=widths)

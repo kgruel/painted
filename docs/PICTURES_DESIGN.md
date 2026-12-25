@@ -44,7 +44,7 @@ Only what a class says of itself is enough to choose by:
 | The value | Is shown as |
 |---|---|
 | several of one dataclass or NamedTuple | a `Table` |
-| one that holds more of its own kind, or several of them | a `Tree` |
+| one whose class holds several of its own kind (`folders: list[Folder]`), or several of them | a `Tree`, also where it holds none |
 | a `Picture` or a `Block` | itself |
 | anything else | what it is: a record or a dict as its fields, a list as its items |
 
@@ -54,17 +54,25 @@ a guess. What has changed is that a list of `Service` *is* declared. A class is 
 says these are the same kind of thing, and the same fields of the same kind of thing are
 columns.
 
+A class with two fields of its own kind, such as `left` and `right`, isn't a tree by itself,
+because there's no telling which are the branches. It's shown as its fields, and `Tree` takes
+it if you ask. A NamedTuple is known by what's in it, and a class made inside a function by the
+name in its annotation.
+
 `shape_lens`, which guessed, is gone, and nothing takes its place.
 
 ## 4. Where a picture goes
 
-- `paint(x)` draws it at the terminal's width. Its `depth` has the numbers of the flags.
+- `paint(x)` draws it at the terminal's width, and in a file as wide as it needs to be. Its
+  `depth` has the numbers of the flags.
 - `run_cli(…, picture=f)`: `f` gives a picture, a `Block` or a value. `picture=Table` works
   because a class is a function. It excludes `renderer=`, which draws everything itself, and
-  `tags=`, which only an app's own drawing can use.
+  `tags=`, which only an app's own drawing can use. A renderer returns a `Block`, and a
+  picture from one is an error that says so: it was given the width and the depth to draw with.
 - `-i` on a `Table` or a `Tree` has a row you're at. Enter opens a table's row as all its
   fields, and opens or closes a tree's node. Any other picture scrolls. An app that declared
-  `on_host_event=` was promised its viewport's events, so there a table scrolls too.
+  `on_host_event=` was promised its viewport's events, so there a table scrolls too, and so
+  does one with `--max-lines` or `--max-chars`, since a window has all of its rows.
 - `--json` is the data. A picture in it is its `data`.
 - In an app with its own keys, `Table.window(state, width, height)` and `Tree.window(…)` draw
   the part someone is at.
@@ -72,7 +80,17 @@ columns.
 ## 5. Decided on the way
 
 - **Text gives way before a column is lost, and an amount never gives way.** Half a name can
-  still be read; half a number is another number.
+  still be read; half a number is another number. So a number, and a count such as `[12]`, is
+  drawn whole or as `…`, in every picture. In a table that is too narrow, the columns that
+  are shown are chosen before any is drawn, and the edge says how many are gone.
+- **A flame's widths are its shares, whatever the labels.** A part too small for a column is in
+  the `+3` at the end, and so is one that is no amount, such as `nan`. Parts are added up, so
+  sizes beside lengths of time are an error.
+- **A row of values has a name for each**, or it's an error. Dropping the fourth value of three
+  columns would hide it from everyone.
+- **What is in many places isn't always drawn in all of them.** Twenty lists, each in the next
+  one twice, are a million nodes. When a tree's nodes are far more than its values, `-vv` opens
+  as many levels as its number says, and the closed ones are counted.
 - **`-v` opens a table that hides something** as rows of fields, instead of drawing a wider
   table that doesn't fit either.
 - **A dict isn't wrapped in a `root`.** Nothing in the data is called that. `name=` gives the
@@ -89,14 +107,15 @@ columns.
 | `paint(x, lens=table_lens)` | `paint(Table(x))` |
 | `paint(x, zoom=2)`, `zoom=3` | `paint(x)`, `depth=2`; `depth=3` for exact amounts |
 | `table_lens(x, zoom, width)` | `Table(x).block(width, fidelity)` |
-| `tree_lens(x, zoom, width, node_renderer=f)` | `Tree(x, node=f).block(width, fidelity)` |
+| `tree_lens(x, zoom, width, node_renderer=f)` | `Tree(x, node=f).block(width, fidelity)`; with `name="root"` for the root it had |
 | `chart_lens`, `flame_lens` | `Chart`, `Flame` |
 | `shape_lens(value, 1, None)` | `draw(value)` |
 | `table(TableState(), columns, rows, n, width=w)` | `Table(rows, columns=…).block(w)` |
-| `table(state, …)` with a cursor | `Table(…).window(state, width, height)`, and `state` is a `ListState` |
+| `table(state, …)` with a cursor | `Table(…).window(state, width, height)`, and `state` is a `ListState`; the height has the two rows of heading in it |
 | `Column(Line.plain("CPU"), width=9)` | `Column("cpu", "CPU", 9)`: the field first |
 | `Overflow.FIT`, `Column(ellipsis=True)` | how it always is |
-| `data_explorer(DataExplorerState(x), w, h)` | `Tree(x).window(TreeState(), w, h)` |
+| a table wider than its width on purpose | `Table(…).block()`, and your own viewport over it |
+| `data_explorer(DataExplorerState(x), w, h)` | `Tree(x).window(TreeState(), w, h)`, with `Fidelity(0)` to start closed |
 | `state.toggle_expand()` | `tree.toggled(state)` |
 
 ## 7. Not now

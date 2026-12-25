@@ -11,7 +11,6 @@ tracebacks, and so does ``render_traceback``.
 from __future__ import annotations
 
 import sys
-from enum import Enum
 from typing import Any, TextIO
 
 # paint()'s closed kwarg surface is a public ABI; show goes at 1.0. Both are semver-stable
@@ -40,13 +39,9 @@ def paint(subject: Any = _MISSING, *, depth: int = 1, file: TextIO | None = None
         out.flush()
         return
 
-    from .meaning import reads
-
-    # An Enum can be a str or an int too, and is drawn as a name.
-    if subject is None or (
-        isinstance(subject, (str, int, float)) and not isinstance(subject, Enum)
-    ):
-        out.write((reads(subject) or str(subject)) + "\n")
+    # What print() does, without the drawing that everything else needs.
+    if depth > 0 and type(subject) in (str, int, float, bool, type(None)):
+        out.write(f"{subject}\n")
         out.flush()
         return
 
@@ -59,7 +54,7 @@ def paint(subject: Any = _MISSING, *, depth: int = 1, file: TextIO | None = None
     from .icon_set import ASCII_ICONS, use_icons
     from .views.pictures._default import draw
 
-    # Color is the destination's, and the width is the terminal's wherever this goes.
+    # Color is the destination's, and so is the width: a file has none.
     # NO_COLOR is read once, for the drawing and the writing both.
     use_ansi = hasattr(out, "isatty") and out.isatty()
     no_color = resolve_no_color()
@@ -68,7 +63,8 @@ def paint(subject: Any = _MISSING, *, depth: int = 1, file: TextIO | None = None
         stack.enter_context(use_capabilities(capabilities))
         if not capabilities.glyph:
             stack.enter_context(use_icons(ASCII_ICONS))
-        block = draw(subject, shutil.get_terminal_size().columns, Fidelity(depth=depth))
+        width = shutil.get_terminal_size().columns if use_ansi else None
+        block = draw(subject, width, Fidelity(depth=depth))
     print_block(block, out, use_ansi=use_ansi, no_color=no_color)
 
 

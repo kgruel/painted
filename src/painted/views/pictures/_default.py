@@ -111,8 +111,7 @@ def arranged(value: Any) -> Picture | None:
 
 
 def _has_its_kind(value: Any) -> bool:
-    kind = holds_its_kind(value)
-    return kind is not None and bool(kind.held)
+    return holds_its_kind(value) is not None
 
 
 def opened(
@@ -224,39 +223,30 @@ def _render_enum(value: Enum, width: int | None) -> Block:
 
 
 def _render_scalar(value: Any, zoom: int, width: int | None, fidelity: Fidelity) -> Block:
-    """Render scalar values (str, int, float, bool, None) at zoom levels."""
-    style = Style()
-
+    """Text cut to its width, and any other value whole or not at all."""
     if zoom <= 0:
-        # Type name only
-        type_name = type(value).__name__
-        return Block.text(type_name, style, width=width)
-
-    if asked_for_all(fidelity) and not (isinstance(value, str) and fidelity.has_char_limit):
-        if isinstance(value, str):
-            return Block.text(value, style, width=width, wrap=Wrap.WORD)
+        return Block.text(type(value).__name__, width=width)
+    full = asked_for_all(fidelity)
+    if not isinstance(value, str):
         line = Line(tuple(inline(value, fidelity)))
-        return line.to_block(None) if width is None else line.wrap(width, wrap=Wrap.WORD)
-
-    if zoom == 1:
-        # Truncated value
-        text = cut_text(value, fidelity) if isinstance(value, str) else format_value(value)
-        if width is not None and display_width(text) > width:
-            text = truncate_ellipsis(text, width)
-        return Block.text(text, style, width=width)
-
-    # zoom >= 2: full value (with length indicator for long strings). The
-    # `max_str` cap is a char budget (fidelity.chars), not a width — it applies
-    # under natural sizing too; only the final display-width clip is width-gated.
-    max_str = fidelity.chars
-    whole = text = format_value(value)
-    if isinstance(value, str) and 0 < max_str < display_width(text):
-        text = truncate(whole, max_str) + f"... [{len(value)} chars]"
+        if width is None or line.width <= width:
+            return line.to_block(width)
+        return (
+            line.wrap(width, wrap=Wrap.WORD)
+            if full
+            else ellipsize_line(line, width).to_block(width)
+        )
+    text, most = value, fidelity.chars
+    if full and not most and width != 1:  # one column has no room for a wide character
+        return Block.text(value, width=width, wrap=Wrap.WORD)
+    if 0 < most < display_width(value):
+        text = cut_text(value, fidelity)
+        if zoom > 1:  # and how long it is, if there is room to say it
+            counted = truncate(value, most) + f"... [{len(value)} chars]"
+            text = counted if width is None or display_width(counted) <= width else text
     if width is not None and display_width(text) > width:
-        # Without the count: cut, it would be a wrong one. Only text has a budget.
-        limit = min(width, max_str) if isinstance(value, str) and max_str else width
-        text = truncate_ellipsis(whole, limit)
-    return Block.text(text, style, width=width)
+        text = truncate_ellipsis(value, width)
+    return Block.text(text, width=width)
 
 
 def _render_dict(
@@ -374,7 +364,7 @@ def _render_list(
             columns += items[-1].width + 2 * (len(items) > 1)  # ", "
             if width is not None and columns > width:
                 return _whole_items(items, width).to_block(width)
-        return _with_count(joined(items), more, width).to_block(width)
+        return _with_count(joined([[item] for item in items]), more, width).to_block(width)
 
     # A vertical list
     visible, left_out = _limited(lst, fidelity)
@@ -472,11 +462,12 @@ def _render_set(s: set | frozenset, zoom: int, width: int | None, fidelity: Fide
 
 def _whole_items(items: list[Span], width: int) -> Line:
     """The items that fit whole with an ellipsis after them, or the first, cut."""
+    mark = Span(current_icons().ellipsis)
     for n in range(len(items) - 1, 0, -1):
-        line = Line(tuple(joined([*items[:n], Span(current_icons().ellipsis)])))
+        line = Line(tuple(joined([[item] for item in (*items[:n], mark)])))
         if line.width <= width:
             return line
-    return ellipsize_line(Line(tuple(joined(items))), width, whole_numbers=True)
+    return ellipsize_line(Line(tuple(joined([[item] for item in items]))), width)
 
 
 def _with_count(spans: list[Span], more: str, width: int | None) -> Line:
@@ -490,7 +481,7 @@ def _with_count(spans: list[Span], more: str, width: int | None) -> Line:
         if line.width <= width:
             return line
         line = Line((*spans, Span(f" {current_icons().ellipsis}")))
-    return ellipsize_line(line, width, whole_numbers=True)
+    return ellipsize_line(line, width)
 
 
 def _limited(items: list[Any], fidelity: Fidelity) -> tuple[list[Any], int]:

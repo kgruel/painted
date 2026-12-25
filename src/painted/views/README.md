@@ -33,13 +33,15 @@ same in every picture: see `painted.meaning`. `fidelity.depth` is how much to sh
   for a series. `value` is the field of your records to compare. Bars start at zero on one
   shared scale. A chart fills its width, and is 80 columns without one.
 - **`Flame(data, height=None, colors=None)`**: parts of a whole, each as wide as its share,
-  with their own parts under them. With `height` it's columns that many rows tall.
+  with their own parts under them. Amounts are of one kind, since they're added up. With
+  `height` it's columns that many rows tall.
 - **`Table.window(state, width, height)`** and **`Tree.window(…)`**: the part someone is at, in
   exactly that much room, with their row marked. It's for an app that has the keys itself;
   `run_cli`'s `-i` does it for you. A table's state is a `ListState` and a tree's a `TreeState`,
   and both move alike (`move_down()`, `move_to(i)`). `scrolled(state, height)` keeps the row in
   the window, `selected(state)` is the record or value it's at, and a tree's `toggled(state)`
-  opens or closes it. Keep the picture for as long as the data is the same: it reads all of it
+  opens or closes it. A table's window has all of its rows, whatever limit `fidelity` has on
+  lines. Keep the picture for as long as the data is the same: it reads all of it
   once.
 - **`Picture`**: subclass it, with your data as `data`, to make your own.
 - **`draw(value, width=None, fidelity=Fidelity())`**: the `Block` of any value, as `paint()` and

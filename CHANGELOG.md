@@ -91,21 +91,28 @@ breaking changes.
   itself. Migrate: `paint(x, lens=table_lens)` is `paint(Table(x))`, `table_lens(x, zoom, w)`
   is `Table(x).block(w, fidelity)`, and so for `tree_lens`, `chart_lens` and `flame_lens`.
   `shape_lens(value, …)` is `draw(value)`, which doesn't guess a chart from numbers. `zoom=2`
-  was the default and is `depth=1`; the depths are those of `-q`, nothing, `-v` and `-vv`.
+  was the default and is `depth=1`; the depths are those of `-q`, nothing, `-v` and `-vv`, so
+  `zoom=3` with its exact amounts is `depth=3`. A tree has no `root` over it: for one, and for a
+  `node=` that counts depths from it, pass `Tree(x, name="root", node=f)`. What each depth
+  shows has changed too, so look at your output again.
   `icons=` on these is `use_icons`. ([428f79e](https://github.com/kgruel/painted/commit/428f79e))
 - **Breaking: `table()`, `TableState` and `Overflow` are gone.** Migrate:
   `Table(rows, columns=[...]).block(width)`, where a row is a record, a dict, or values in the
   order of the columns, and a cell can be a `Span` or a `Line`. With a cursor it's
   `.window(state, width, height)`, and the state is a `ListState`. `Column` takes the field
   first and then its title: `Column("cpu", "CPU", 9)`. Text is cut with a mark and gives way
-  before a column is lost, so `Overflow.FIT` and `ellipsis=` are how it always is.
+  before a column is lost, so `Overflow.FIT` and `ellipsis=` are how it always is. The height
+  of a window has its two rows of heading in it, so `n` rows is `n + 2`. Nothing draws a table
+  wider than it's told: for that, take `.block()` and move a `vslice` or a `Buffer` over it.
   ([428f79e](https://github.com/kgruel/painted/commit/428f79e))
 - **Breaking: `data_explorer`, `DataExplorerState`, `DataNode` and `flatten` are gone.** Migrate:
   `Tree(data).window(TreeState(), width, height)`, and `tree.toggled(state)` opens a node. Lists,
-  tuples, sets and dataclasses open too, and nothing stops at 50 items. ([81d0337](https://github.com/kgruel/painted/commit/81d0337))
+  tuples, sets and dataclasses open too, and nothing stops at 50 items. A tree starts open; with
+  `Fidelity(0)` it starts closed. ([81d0337](https://github.com/kgruel/painted/commit/81d0337))
 - **Several of one of your classes are a table**, in `paint()` and in `run_cli` without a
   renderer, and one that holds more of its own kind is a tree. Plain dicts and lists are still
-  written out as what they are. `paint()` no longer stops at 20 items or 200 characters.
+  written out as what they are. `paint()` no longer stops at 20 items or 200 characters, and
+  in a file or a pipe it's as wide as it needs to be, as `run_cli` is.
   ([428f79e](https://github.com/kgruel/painted/commit/428f79e))
 
 - **`run_cli` without a renderer shows your data.** It printed `dict[2], dict[2]` for two

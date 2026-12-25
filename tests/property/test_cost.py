@@ -17,6 +17,9 @@ import pytest
 from painted import (
     Block,
     Chart,
+    Column,
+    Fidelity,
+    Flame,
     Line,
     Span,
     Style,
@@ -130,10 +133,32 @@ def records(n: int) -> list[dict[str, object]]:
         pytest.param(lambda n: lambda: Table(records(n)).block(60), id="Table"),
         pytest.param(lambda n: lambda: Tree(mapping(n)).block(60), id="Tree"),
         pytest.param(lambda n: lambda: Chart({f"k{i}": i for i in range(n)}).block(60), id="Chart"),
+        pytest.param(lambda n: lambda: Flame({f"k{i}": i for i in range(n)}).block(60), id="Flame"),
+        pytest.param(
+            lambda n: lambda: Flame({f"k{i}": {"a": 1, "b": 2} for i in range(n)}).block(60),
+            id="Flame of parts",
+        ),
     ],
 )
 def test_nothing_grows_faster_than_its_input(make: Callable[[int], Operation]) -> None:
     assert lines_run(make(10 * N)) <= 12 * lines_run(make(N))
+
+
+def test_a_column_costs_what_is_shown_of_it() -> None:
+    def table(size: int) -> Operation:
+        return lambda: Table([["x"]] * 50, [Column("x", width=size)]).block(16)
+
+    assert lines_run(table(100_000)) <= 1.2 * lines_run(table(100))
+    assert table(100_000)().width == 16  # ty: ignore[unresolved-attribute]
+
+
+def test_what_is_in_many_places_is_not_drawn_in_all_of_them() -> None:
+    below: list = ["leaf"]
+    for _ in range(14):
+        below = [below, below]
+    assert Tree(below).block(60, Fidelity(3)).height < 100
+    # And one that is only long is drawn to its end.
+    assert Tree({str(i): [i] for i in range(9000)}).block(60, Fidelity(3)).height == 18_000
 
 
 @pytest.mark.parametrize("text", ["हिन्दी में ", "é la carte ", "some words "])
