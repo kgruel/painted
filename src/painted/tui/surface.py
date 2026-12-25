@@ -518,7 +518,7 @@ class HostSurface(Surface):
     fact (§3), never inspected per frame:
 
       * **omitted arm** (``accepts_height=False`` — ``renderer=`` / ``render=`` /
-        the transcription default): the *host* owns the viewport. The renderer is
+        painted's own drawing): the *host* owns the viewport. The renderer is
         offered natural sizing (``render(width, None)``) once per width, and a
         ``ViewportAdapter`` (root ``painted.host``) slices that natural-height
         Block into the frame, routes scroll keys, tracks follow / at-bottom

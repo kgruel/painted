@@ -189,6 +189,7 @@ docs/
   VOCABULARIES_DESIGN.md  # Declared vocabularies: the mark channel, roles, thresholds, the color contract (implemented)
   REFS_DESIGN.md      # Refs: the denotation channel's readers — id→ref naming, RefScheme resolver seam, OSC 8 + HTML anchors (implemented)
   PAINT_DESIGN.md     # paint(): the single entry, declared-not-invented, closed kwarg surface, show() warn-and-narrow alias (implemented)
+  PICTURES_DESIGN.md  # Meaning, pictures, Block: Table/Tree/Chart/Flame, what painted chooses, picture=, -i on a table; what replaced the lenses (implemented)
   PROMPTS_DESIGN.md   # Inline prompts: the parser's fourth reflection — stdin-TTY gate, /dev/tty refusal, prompt fidelity ladder, declared answers (implemented)
   RENDERER_CONTRACT_DESIGN.md  # The framework-seam renderer boundary: (data, fidelity, width) → Block, renderer= seam, default drawing, width-at-the-offer, ref_schemes declaration (RATIFIED 2026-07-12 — 0.11/M4)
   THINGS_DESIGN.md    # One front door: a dataclass and a finder are the declaration, the command line is their words (PLANNED, drafted 2026-12-23; slice 0, `painted.meaning`, built)

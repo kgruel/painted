@@ -194,7 +194,7 @@ def _shown(
     if (declared := meant_fields(content)) is not None:
         return _render_dict(declared, zoom, width, fidelity, seen, depth)
 
-    # list / tuple both transcribe as items (a tuple declares order). A NamedTuple
+    # list / tuple both are written as items (a tuple declares order). A NamedTuple
     # was handled above; a bare tuple lands here. The type label keeps the
     # zoom<=0 count honest — a tuple must not report itself as "list[N]".
     if isinstance(content, (list, tuple)):
@@ -202,7 +202,7 @@ def _shown(
         return _render_list(list(content), zoom, width, fidelity, seen, depth, label=label)
 
     # frozenset is not a subclass of set, so it must be named explicitly — both
-    # declare an unordered collection and transcribe as tags.
+    # declare an unordered collection and are written as tags.
     if isinstance(content, (set, frozenset)):
         return _render_set(content, zoom, width, fidelity)
 

@@ -2,7 +2,7 @@
 
 Narrative guides, published on the site.
 
-- `03-data-and-lenses.md`
+- `03-data-and-pictures.md`
 - `04-cli-harness-fidelity.md`
 
 The quick reference for blocks and composition is `../PRIMITIVES.md`; the full-screen guide

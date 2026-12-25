@@ -23,11 +23,20 @@ breaking changes.
   ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 
 - **Say what your data means, on your own classes.** `painted.meaning` has `Words` (each
-  `good`, `warn`, `bad`, `plain`, `loud` or `quiet`), `Bytes`, `Count` and `Percent`.
-  `paint()`, `table_lens`, `tree_lens` and `data_explorer` show such a field as `degraded` in
-  the warning color, `1.8G`, `48,210` or `83%`; `--json` and `str()` keep the whole value. A
-  dataclass field can also hold the plain value, such as `"degraded"` from JSON.
-  `Vocabulary.of(State)` makes a vocabulary of one. ([bcd4a1b](https://github.com/kgruel/painted/commit/bcd4a1b))
+  `good`, `warn`, `bad`, `plain`, `loud` or `quiet`), `Bytes`, `Count` and `Percent`. Such a
+  field reads as `degraded` in the warning color, `1.8G`, `48,210` or `83%` wherever painted
+  shows it; `--json` and `str()` keep the whole value. A dataclass field can also hold the
+  plain value, such as `"degraded"` from JSON. `Vocabulary.of(State)` makes a vocabulary of
+  one. ([bcd4a1b](https://github.com/kgruel/painted/commit/bcd4a1b))
+- **`Table`, `Tree`, `Chart` and `Flame` are pictures of your data** that you make, paint, hand
+  to `run_cli`, or put together with other blocks: `paint(Table(services, more=["latency"]))`.
+  Make your own with `Picture`. `draw(value)` gives the `Block` of any value, so your own
+  drawing has the same words, units and colors. ([428f79e](https://github.com/kgruel/painted/commit/428f79e))
+- **`run_cli(picture=)`** says which picture to show of what `fetch` returns: `picture=Table`,
+  or a function that makes one, a `Block` or a value. ([428f79e](https://github.com/kgruel/painted/commit/428f79e))
+- **`-i` on a table or a tree has a row you're at.** Enter opens a table's row as all its
+  fields, and opens or closes a tree's node; Escape goes back. The mouse works too. In an app
+  of your own, `Table.window` and `Tree.window` draw it. ([8d47811](https://github.com/kgruel/painted/commit/8d47811))
 - **`painted.core` has `truncate_ellipsis`**, beside `display_width`, so an app can cut text to
   columns without importing a private module.
   ([7096081](https://github.com/kgruel/painted/commit/7096081))
@@ -75,19 +84,34 @@ breaking changes.
 - **Wrapping text is two to five times faster.** Word and character wrap turn a line into
   cells once, and each row is a slice of them.
   ([7dd90f4](https://github.com/kgruel/painted/commit/7dd90f4))
-- **`paint()` and the lenses show a `timedelta` as `340ms`, `1m 5s` or `2d 3h`**, not
-  `0:00:00.340000`, and it lines up on the right in a table. It rounds; format it yourself
-  where every digit matters. ([bcd4a1b](https://github.com/kgruel/painted/commit/bcd4a1b))
+- **A `timedelta` reads as `340ms`, `1m 5s` or `2d 3h`**, not `0:00:00.340000`, and lines up on
+  the right in a table. It rounds; format it yourself where every digit matters.
+  ([bcd4a1b](https://github.com/kgruel/painted/commit/bcd4a1b))
+- **Breaking: the lenses are gone, and `paint()` takes `depth=`.** A picture is painted by
+  itself. Migrate: `paint(x, lens=table_lens)` is `paint(Table(x))`, `table_lens(x, zoom, w)`
+  is `Table(x).block(w, fidelity)`, and so for `tree_lens`, `chart_lens` and `flame_lens`.
+  `shape_lens(value, …)` is `draw(value)`, which doesn't guess a chart from numbers. `zoom=2`
+  was the default and is `depth=1`; the depths are those of `-q`, nothing, `-v` and `-vv`.
+  `icons=` on these is `use_icons`. ([428f79e](https://github.com/kgruel/painted/commit/428f79e))
+- **Breaking: `table()`, `TableState` and `Overflow` are gone.** Migrate:
+  `Table(rows, columns=[...]).block(width)`, where a row is a record, a dict, or values in the
+  order of the columns, and a cell can be a `Span` or a `Line`. With a cursor it's
+  `.window(state, width, height)`, and the state is a `ListState`. `Column` takes the field
+  first and then its title: `Column("cpu", "CPU", 9)`. Text is cut with a mark and gives way
+  before a column is lost, so `Overflow.FIT` and `ellipsis=` are how it always is.
+  ([428f79e](https://github.com/kgruel/painted/commit/428f79e))
+- **Breaking: `data_explorer`, `DataExplorerState`, `DataNode` and `flatten` are gone.** Migrate:
+  `Tree(data).window(TreeState(), width, height)`, and `tree.toggled(state)` opens a node. Lists,
+  tuples, sets and dataclasses open too, and nothing stops at 50 items. ([81d0337](https://github.com/kgruel/painted/commit/81d0337))
+- **Several of one of your classes are a table**, in `paint()` and in `run_cli` without a
+  renderer, and one that holds more of its own kind is a tree. Plain dicts and lists are still
+  written out as what they are. `paint()` no longer stops at 20 items or 200 characters.
+  ([428f79e](https://github.com/kgruel/painted/commit/428f79e))
 
 - **`run_cli` without a renderer shows your data.** It printed `dict[2], dict[2]` for two
   records and never more than 20 of them, also in a pipe. Now it shows what `paint()` does and
-  all of it. `-v` opens one more level, `-vv` every level, and `-q` is one row. `--max-lines`
-  still limits it. ([3297508](https://github.com/kgruel/painted/commit/3297508))
-- **A list of records inside something else is a row for each**, not `dict[2], dict[2]`, in
-  `paint()` and `shape_lens`, and strings in a list are no longer cut to 10 characters.
-  ([3297508](https://github.com/kgruel/painted/commit/3297508))
-- **`-vv` and `zoom=3` say all of an amount:** `1.8G (1,900,000,000 bytes)`,
-  `340ms (0:00:00.340217)`. There is no limit of 20 items there either.
+  all of it. `-v` opens one more level, `-vv` every level with each amount exactly, such as
+  `1.8G (1,900,000,000 bytes)`, and `-q` is one row. `--max-lines` still limits it.
   ([3297508](https://github.com/kgruel/painted/commit/3297508))
 
 - **`-h` says what the parser knows:** a usage line, what is required, the choices, the
@@ -103,9 +127,6 @@ breaking changes.
 
 ### Fixed
 
-- **`tree_lens`, `chart_lens` and `flame_lens` take `width=None`**, which is what a renderer
-  gets in a pipe. They raised a `TypeError`. A tree is as wide as it needs to be, a chart 80
-  columns. ([0484393](https://github.com/kgruel/painted/commit/0484393))
 - **A prompt refused because of `--no-input` says so**, not that stdin isn't a terminal.
   ([0484393](https://github.com/kgruel/painted/commit/0484393))
 - **`-h` expands `%(default)s` and `%%` in the help strings of `add_args`**, as argparse
@@ -127,27 +148,16 @@ breaking changes.
   frame tokens.** Each accepted `publish` now mints its own generation identity,
   so a stale click can't resolve through different content; `Plan` loses its
   `proposed` field. No shipped host published a plan twice. ([02d8f6b](https://github.com/kgruel/painted/commit/02d8f6b))
-- **`tree_lens` shows the contents of lists, tuples and sets.** They were reduced to
-  their key, so `shape_lens` lost every list in an ordinary nested dict; items are now
-  child nodes, and any other leaf shows its value. A set too wide for its row counts the
-  items it leaves out.
-  ([c2d7d4d](https://github.com/kgruel/painted/commit/c2d7d4d))
-- **`chart_lens` bars start at zero and carry no invented `%`.** The smallest value drew
-  an empty bar and any data between 0 and 100 was printed as percentages; negative values
-  now extend left of a shared zero. A dict keeps its labels at zoom 2, a lone spike
-  survives when a long series is sampled down, and wide numbers are no longer cut. If
-  your values are percentages, say so in the label.
+- **Bars start at zero, in the unit of what they show.** The smallest value drew an empty bar,
+  and any data between 0 and 100 was printed as percentages; negative values now extend left
+  of a shared zero, and `Percent` says when it is one. A lone spike survives when a long series
+  is sampled down, and wide numbers are no longer cut.
   ([c2d7d4d](https://github.com/kgruel/painted/commit/c2d7d4d))
 - **FULL record timestamps say Z only for UTC.** A time in another zone now shows its
   offset and a naive one shows neither; both used to be labelled Z unconverted.
   ([c2d7d4d](https://github.com/kgruel/painted/commit/c2d7d4d))
 - **Low-attention records go through your `payload_lens`.** They printed the raw payload
   whatever the lens returned, and cut it without an ellipsis.
-  ([c2d7d4d](https://github.com/kgruel/painted/commit/c2d7d4d))
-- **`data_explorer` reaches every item and shows the data it is given.** Containers
-  stopped at 50 items with no way past; tuples, sets and dataclasses did not open; and
-  after `replace(state, data=...)` it kept showing the old data. Two states with equal
-  inputs now compare equal.
   ([c2d7d4d](https://github.com/kgruel/painted/commit/c2d7d4d))
 - **`--json` writes dataclasses as objects wherever they sit.** A list of rows came out
   as a list of repr strings, exit 0. Data JSON cannot encode, such as a tuple used as a
@@ -160,7 +170,7 @@ breaking changes.
   (U+FE00–U+FE0F) are never shown.
   ([b1a56e4](https://github.com/kgruel/painted/commit/b1a56e4))
 - **One missing metric no longer takes down a live view.** NaN and infinity raised in
-  `chart_lens`, `sparkline` and `cost_meter`; they now show as a gap and leave the scale
+  charts, `sparkline` and `cost_meter`; they now show as a gap and leave the scale
   to the other values, as does a dict entry that is not a number, which used to be left
   out. `ProgressState` holds any value to 0.0–1.0 instead of overrunning the bar.
   ([c2d7d4d](https://github.com/kgruel/painted/commit/c2d7d4d))
@@ -219,9 +229,6 @@ breaking changes.
 - **Ctrl-C on a piped or `--plain` live stream prints its last frame.** It used to print
   nothing. The exit code is still 0.
   ([358378f](https://github.com/kgruel/painted/commit/358378f))
-- **`table()` reads only the visible rows when no column is sized to its content.** With
-  fixed or `Fill` columns, 200,000 rows took over 200 ms a frame and now take about 2.
-  ([fb38288](https://github.com/kgruel/painted/commit/fb38288))
 - **Bright colors on a 16-color terminal.** They went out as the wrong escape code:
   white text got a magenta background, and red fell back to the default color. This
   covers hex colors and indexes above 7; named colors were right.
@@ -273,7 +280,7 @@ breaking changes.
   ([7c043d1](https://github.com/kgruel/painted/commit/7c043d1))
 - **Where a cut is marked, it is marked in one way, down to one column.** `…` stands right
   after the text, in the style and with the link of what it hides; it used to depend on which
-  function did the cutting. With one column a lens, a tree or a border title shows `…`, where
+  function did the cutting. With one column a value, a tree or a border title shows `…`, where
   it showed a letter that looked like the whole value, or nothing. Long rows in help pages,
   callouts and tracebacks are still clipped with no mark.
   ([bfcaf98](https://github.com/kgruel/painted/commit/bfcaf98))
@@ -309,30 +316,17 @@ breaking changes.
 - **A click after a resize names the row under it.** When the frame grew while the host
   followed a selected row near the end, the window kept a position past the end.
   ([9e38217](https://github.com/kgruel/painted/commit/9e38217))
-- **A `FIT` table with several `Fill` columns stays in its width.** One held at its
-  `min_width` pushed the table past it.
-  ([9e38217](https://github.com/kgruel/painted/commit/9e38217))
 - **`text_input` always shows its cursor.** It vanished after a wide character at the end
   of a full field, and inside a letter typed as letter plus accent.
   ([6987aee](https://github.com/kgruel/painted/commit/6987aee))
-- **`data_explorer` shows the selected row after new data, and marks what it cuts.** A row
-  that grew past the frame could sit behind the evidence row; long keys and numbers were
-  cut without an ellipsis; a line break in a value added rows; an empty explorer ignored
-  its height.
-  ([6987aee](https://github.com/kgruel/painted/commit/6987aee))
 - **A value whose `__str__` raises, or an integer too long to print, no longer stops a
-  lens, a record or `data_explorer`.** It shows as `<unrepresentable>`; a chart shows an
+  picture or a record.** It shows as `<unrepresentable>`; a chart shows an
   integer too large for a float as a gap.
   ([6987aee](https://github.com/kgruel/painted/commit/6987aee))
 - **Records take payload values of any type.** A number as the topic of a `decision`, or a
   list as the name of a `task`, raised.
   ([6987aee](https://github.com/kgruel/painted/commit/6987aee))
 - **`record_timeline` and `record_map` mark their counts when cut**, as every other row.
-  ([6987aee](https://github.com/kgruel/painted/commit/6987aee))
-- **An object inside a list is marked when cut to its ten characters**, and an enum there
-  keeps its name instead of showing its number.
-  ([6987aee](https://github.com/kgruel/painted/commit/6987aee))
-- **`flame_lens(height=1)` is one row and `height=0` none.** They were two and one.
   ([6987aee](https://github.com/kgruel/painted/commit/6987aee))
 - **Ctrl-C while a link is drawn no longer leaves it open** over everything printed after it.
   ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
@@ -361,8 +355,8 @@ breaking changes.
   ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
 - **Joining many blocks in a row takes time in proportion.** 2,000 took a quarter of a second.
   ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
-- **`table` and `list_view` keep refs.** A `Span`'s `ref` was lost, so a click on a row found
-  nothing and a cell was never a link. `table_lens` keeps the refs of its headers too.
+- **Tables and `list_view` keep refs.** A `Span`'s `ref` was lost, so a click on a row found
+  nothing and a cell was never a link.
   ([83f4a57](https://github.com/kgruel/painted/commit/83f4a57))
 
 ## [0.15.0] — 2026-09-28

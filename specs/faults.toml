@@ -2766,7 +2766,7 @@ new = '''
 id = "V1"
 promise = "selection in view"
 what = "a table keeps the old window after a move"
-caught_by = ["tests/property/test_windows.py::test_the_selection_is_on_screen_and_what_is_hidden_is_counted"]
+caught_by = ["tests/property/test_tables.py::test_a_window_is_part_of_the_table_with_its_row_marked"]
 [[fault.edits]]
 file = "views/pictures/table.py"
 old = '''

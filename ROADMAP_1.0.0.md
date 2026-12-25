@@ -7,8 +7,9 @@
 2. **A renderer you write is written once.** It returns a `Block`, and it's the same one
    printed, live, and full screen (`docs/RENDER_MODEL.md`).
 
-The second came first and has shipped. The first was found while using it, and the part of
-it that `paint()` and the lenses read, `painted.meaning`, is built. 1.0 waits for the first
+The second came first and has shipped. The first was found while using it, and two parts of
+it are built: `painted.meaning`, and the pictures that read it (`docs/PICTURES_DESIGN.md`).
+1.0 waits for the first
 three slices of the rest: freezing the API before them would freeze the wrong front door.
 
 What stays outside 1.0 is the TUI application spine: keymap grammar, gesture maps,
@@ -42,8 +43,8 @@ interactive *applications* pleasant to build.
 
 ## Next: release what main has — **0.16**
 
-Main holds the rebuilt text and layout floor, argcomplete, `painted.meaning`, a default
-output that shows the data, and help that says what to type. Several of these break something,
+Main holds the rebuilt text and layout floor, argcomplete, `painted.meaning`, `Table`, `Tree`,
+`Chart` and `Flame` in place of the lenses, and help that says what to type. Several of these break something,
 and each says how to migrate. It goes out before `run` starts, so that real tools use
 `painted.meaning` first.
 

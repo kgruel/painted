@@ -86,7 +86,7 @@ def whole_items(
 def record_fields(item: Any) -> dict[Any, Any] | None:
     """Project one item to its declared field mapping, or None if it declares none.
 
-    The three declared-schema shapes ``transcribe`` honors (PAINT_DESIGN §3): a
+    Three shapes declare a schema (PAINT_DESIGN §3): a
     mapping declares key->value; a dataclass and a NamedTuple each declare named
     fields. Nothing is inferred — an object declaring no field schema is not
     coaxed into one. The values are the ones the record holds; ``meant_fields``
@@ -97,7 +97,7 @@ def record_fields(item: Any) -> dict[Any, Any] | None:
     if is_namedtuple(item):
         return dict(item._asdict())
     if is_dataclass(item) and not isinstance(item, type):
-        # repr=False is declared suppression, as in transcribe().
+        # repr=False is the class keeping a field to itself.
         return {f.name: getattr(item, f.name) for f in fields_of(item) if f.repr}
     return None
 

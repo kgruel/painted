@@ -108,45 +108,53 @@ def test_a_signature_in_prose_is_the_real_one(guide):
     assert wrong == []
 
 
-def _run_deploys(line: int, arguments: list[str], capsys, monkeypatch) -> str:
+def _output(guide: str, line: int, arguments: list[str], capsys, monkeypatch) -> str:
     """What the last sample above ``line`` prints. It goes on from those before it."""
     namespace: dict[str, object] = {"__name__": "guide"}
     out = ""
-    for at, source in _samples("README.md"):
+    for at, source in _samples(guide):
         if at < line:
             monkeypatch.setattr(sys, "argv", ["deploys", *arguments])
             try:
-                exec(compile(source, "README.md", "exec", dont_inherit=True), namespace)
+                exec(compile(source, guide, "exec", dont_inherit=True), namespace)
             except SystemExit:
                 pass  # a flag that only a later sample declares
             out = capsys.readouterr().out
     return out
 
 
-def _sessions() -> list[tuple[int, str, str]]:
-    """Each ``$ deploys`` of README.md: its line, what follows the name, and what it shows."""
-    text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    found = re.finditer(r"^```console\n\$ deploys(.*?)\n(.*?)^```", text, re.S | re.M)
-    return [(text.count("\n", 0, m.start()) + 1, m[1], m[2]) for m in found]
+def _shown() -> list[tuple[str, int, str, str]]:
+    """The output these two show under a sample: the guide, its line, what follows ``deploys``
+    if it's a command, and what it says is printed."""
+    found = []
+    for guide in ("README.md", "docs/guides/03-data-and-pictures.md"):
+        text = (REPO_ROOT / guide).read_text(encoding="utf-8")
+        for block in re.finditer(r"^```(?:console|text)\n(.*?)^```", text, re.S | re.M):
+            line = text.count("\n", 0, block.start()) + 1
+            runs = re.split(r"^\$ deploys(.*)\n", "\n" + block[1], flags=re.M)
+            pairs = zip(runs[1::2], runs[2::2]) if len(runs) > 1 else [("", block[1])]
+            found += [(guide, line, command, shown) for command, shown in pairs]
+    return found
 
 
-_SESSIONS = _sessions()
+_SHOWN = _shown()
 
 
 @pytest.mark.parametrize(
-    "line, command, shown",
-    _SESSIONS,
-    ids=[f"{line}{command}" for line, command, _ in _SESSIONS],
+    "guide, line, command, shown",
+    _SHOWN,
+    ids=[f"{Path(guide).stem}:{line}{command}" for guide, line, command, _ in _SHOWN],
 )
-def test_the_readmes_terminal_sessions_are_real(line, command, shown, capsys, monkeypatch):
-    """What README.md says ``deploys`` prints is what the sample above prints."""
+def test_the_output_shown_is_real(guide, line, command, shown, capsys, monkeypatch):
+    """What a guide says is printed is what the sample above it prints."""
+    monkeypatch.setenv("COLUMNS", "80")
     arguments, _, pattern = command.partition(" | grep ")
-    out = _run_deploys(line, arguments.split(), capsys, monkeypatch)
+    out = _output(guide, line, arguments.split(), capsys, monkeypatch)
     if pattern:
         out = "".join(line for line in out.splitlines(keepends=True) if pattern in line)
-    start = 0
+    out, start = "\n".join(line.rstrip() for line in out.splitlines()), 0
     for piece in shown.split("..."):
-        piece = piece.strip("\n")
+        piece = "\n".join(line.rstrip() for line in piece.strip("\n").splitlines())
         found = out.find(piece, start)
         assert found >= 0, f"not in the output:\n{piece}\n--- output:\n{out}"
         start = found + len(piece)

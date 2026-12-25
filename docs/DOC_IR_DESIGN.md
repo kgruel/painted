@@ -222,11 +222,11 @@ is a `Block`*:
 |---|---|---|---|
 | **Block sink** (Format) | `Block → substrate` | ANSI writer, `core/html.py` | library |
 | **Compositor** | `tree → Block` | `compose`, **`doc_lens`** (`core/doc.py`) | library (core) |
-| **Lens** | `data → Block` | `shape_lens`, `tree_lens` | library (views) |
+| **Picture** | `data → Block` | `Table`, `Tree` | library (views) |
 | **Publisher** | `tree → foreign semantics` | `to_html(doc)`, `to_markdown(doc)` | library (`publish.py`, 0.10 — was tools) |
 
 `to_block`/`doc_lens` lands in the renderer's own type (`Block`). **It was first filed
-as a "lens" beside `shape_lens`/`tree_lens` — but those interpret *arbitrary domain
+as a "lens" beside the tree and table lenses, now pictures — but those interpret *arbitrary domain
 data* (dicts, lists, unknown trees), while `doc_lens` interprets a *fixed vocabulary
 painted defines* (`Doc`/`Section`/`Def`/…).** That makes it a *document compositor* —
 a peer of `compose.py` (which lays out raw Blocks) — and it lives in `core`, not

@@ -171,7 +171,7 @@ def test_a_session_at_a_terminal_ends_with_the_screen_given_back() -> None:
         stdin="terminal",
         stdout="terminal",
         fetch=lambda: HOSTS,
-        typed=[("", "j\r"), ("escape back", "q")],
+        typed=[("", "j\r"), ("1,000,000 bytes", "q")],
     )
     assert (result.code, result.delivery) == (0, "screen")
     assert "1,000,000 bytes" in text(result.out)

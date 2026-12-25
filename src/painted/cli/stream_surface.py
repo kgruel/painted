@@ -174,7 +174,7 @@ class StreamSurface(Surface, Generic[T]):
         nothing was ever fetched. This is the deposit's read: frame *presence*
         is this property being non-None, distinct from the state payload,
         which is unconstrained domain data and may itself legitimately be
-        ``None`` (the transcription default renders it). The two views below
+        ``None`` (painted's own drawing shows it). The two views below
         conflate those cases and exist for convenience reads only.
         """
         return self._last_frame

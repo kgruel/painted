@@ -165,14 +165,14 @@ class CliRunner(Generic[T]):
     # optional-positional (existing `run_cli(args, render, fetch)` call sites keep
     # working) and `renderer` can be keyword-only. Requiredness moves to
     # construction (__post_init__): at most one — declaring both faults; declaring
-    # neither installs the transcription default (§4), so there is always exactly
-    # one renderer at dispatch. `render=` warns, and goes at 1.0
+    # neither installs painted's own, which draws `picture` or the data (§4), so there is
+    # always exactly one renderer at dispatch. `render=` warns, and goes at 1.0
     # (docs/RENDERER_CONTRACT_DESIGN.md §3).
     render: Callable[[CliContext, T], Block] | None = None
     # kw_only so the legacy positional layout is byte-for-byte preserved:
     # `CliRunner(render, fetch)` still binds render then fetch, and `renderer`
     # is keyword-only at the dataclass exactly as it is at the run_cli surface.
-    # repr=False so the transcription default the *neither* form self-installs
+    # repr=False so the default that is installed when nothing is declared
     # (§4) never leaks through the generated repr — the default renderer stays
     # private; its callable identity is not API.
     renderer: Renderer[T] | None = field(default=None, kw_only=True, repr=False)

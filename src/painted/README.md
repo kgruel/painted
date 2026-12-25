@@ -116,7 +116,7 @@ The other two axes:
 - **Format** (`--json`/`--plain`): ANSI (TTY default), PLAIN (pipe default), JSON
 - **Mode** (`-i`/`--static`/`--live`): AUTO detects from TTY
 
-Streaming: add `fetch_stream` for live updates. Mode flags follow the honesty rule too: `--live` exists only when `fetch_stream` is declared. `-i` is universal since 0.13 — without a stream, the **host rung** (`docs/HOST_RUNG_DESIGN.md`) mounts *any* renderer binding into an interactive alt-screen `Surface`, so `-i` always delivers on a TTY (falling back to LIVE off one). With a `fetch_stream`, `-i` is the live delivery, on the alt screen under `live_delivery="surface"`. A custom INTERACTIVE handler overrides all of it.
+Streaming: add `fetch_stream` for live updates. Mode flags follow the honesty rule too: `--live` exists only when `fetch_stream` is declared. `-i` is universal since 0.13 — without a stream, the **host rung** (`docs/HOST_RUNG_DESIGN.md`) mounts *any* renderer binding into an interactive alt-screen `Surface`, so `-i` always delivers on a TTY (falling back to LIVE off one). On a `Table` or a `Tree` there's a row you're at, and Enter opens it. With a `fetch_stream`, `-i` is the live delivery, on the alt screen under `live_delivery="surface"`. A custom INTERACTIVE handler overrides all of it.
 
 ### Streaming
 

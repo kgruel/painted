@@ -183,6 +183,18 @@ versions — pre-1.0, pin accordingly. Names found only on the `painted` root
 (`Fidelity`, `InPlaceRenderer`, the host viewport, diagnostics, capabilities)
 have not been given a tier yet; `tests/unit/test_public_api.py` lists them.
 
+### Data and pictures
+
+| Export | Purpose |
+|--------|---------|
+| `Words`, `Bytes`, `Count`, `Percent` (`painted.meaning`) | What a value is, said on your own classes |
+| `Table` / `Column` | A row for each of several things |
+| `Tree` | Things inside things |
+| `Chart` | Numbers to compare, or a series |
+| `Flame` | Parts of a whole |
+| `Picture` | What those are, to make your own |
+| `draw(value, width, fidelity)` | The `Block` of any value or picture |
+
 ### Primitives
 
 | Export | Purpose |
@@ -203,18 +215,17 @@ have not been given a tier yet; `tests/unit/test_public_api.py` lists them.
 
 | Export | Purpose |
 |--------|---------|
-| `paint(data)` | Zero-config display; transcribes any value onto the surface |
+| `paint(value)` | Show any value or picture |
 | `print_block(block)` | Print a Block to stdout (TTY-aware) |
-| `run_cli(args, renderer=, fetch=, ...)` | CLI harness: zoom/mode/format, plus declared `tags=`, `depth_aliases=`, `budgets=`, `fetch_stream=`, `live_delivery=` |
+| `run_cli(args, fetch=, picture=, ...)` | A command: depth, live, full screen, JSON and help, plus declared `tags=`, `depth_aliases=`, `budgets=`, `fetch_stream=`, `live_delivery=` |
 | `run_app(argv, commands)` | Multi-command routing; each `AppCommand` handler calls `run_cli` |
 
 ### Views (`painted.views`)
 
 | Export | Purpose |
 |--------|---------|
-| `shape_lens` | Auto-dispatch for exploration (numeric → chart, hierarchical → tree) |
-| `tree_lens` / `chart_lens` | Explicit tree and chart strategies |
-| `list_view` / `table` / `text_input` | Stateful interactive components |
+| `list_view` / `text_input` | Components with a state you keep |
+| `record_line` / `record_timeline` | Log records and events |
 | `spinner` / `progress_bar` / `sparkline` | Animation and data viz |
 
 ### TUI (`painted.tui`)
