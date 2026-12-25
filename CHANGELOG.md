@@ -30,7 +30,7 @@ breaking changes.
   `Vocabulary.of(State)` makes a vocabulary of one. ([bcd4a1b](https://github.com/kgruel/painted/commit/bcd4a1b))
 - **`painted.core` has `truncate_ellipsis`**, beside `display_width`, so an app can cut text to
   columns without importing a private module.
-  ([COMMIT4](https://github.com/kgruel/painted/commit/COMMIT4))
+  ([7096081](https://github.com/kgruel/painted/commit/7096081))
 
 ### Changed
 
@@ -82,24 +82,24 @@ breaking changes.
 - **`run_cli` without a renderer shows your data.** It printed `dict[2], dict[2]` for two
   records and never more than 20 of them, also in a pipe. Now it shows what `paint()` does and
   all of it. `-v` opens one more level, `-vv` every level, and `-q` is one row. `--max-lines`
-  still limits it. ([COMMIT](https://github.com/kgruel/painted/commit/COMMIT))
+  still limits it. ([3297508](https://github.com/kgruel/painted/commit/3297508))
 - **A list of records inside something else is a row for each**, not `dict[2], dict[2]`, in
   `paint()` and `shape_lens`, and strings in a list are no longer cut to 10 characters.
-  ([COMMIT](https://github.com/kgruel/painted/commit/COMMIT))
+  ([3297508](https://github.com/kgruel/painted/commit/3297508))
 - **`-vv` and `zoom=3` say all of an amount:** `1.8G (1,900,000,000 bytes)`,
   `340ms (0:00:00.340217)`. There is no limit of 20 items there either.
-  ([COMMIT](https://github.com/kgruel/painted/commit/COMMIT))
+  ([3297508](https://github.com/kgruel/painted/commit/3297508))
 
 - **`-h` says what the parser knows:** a usage line, what is required, the choices, the
   defaults and the name of a flag's value. Long help wraps beside its term where it was cut
   off. A mistake prints the app's own arguments, without every flag painted adds.
-  ([COMMIT2](https://github.com/kgruel/painted/commit/COMMIT2))
+  ([82c8e06](https://github.com/kgruel/painted/commit/82c8e06))
 - **`run_app` answers an unknown command with what to type instead:** `Did you mean ops ls?`,
   or the commands there are, and no longer the whole help page.
-  ([COMMIT2](https://github.com/kgruel/painted/commit/COMMIT2))
+  ([82c8e06](https://github.com/kgruel/painted/commit/82c8e06))
 - **`-i` shows its keys.** `q quit  ? keys` is at the end of the last row where there's room,
   and `?` lists them. Escape quits a full-screen stream too.
-  ([COMMIT3](https://github.com/kgruel/painted/commit/COMMIT3))
+  ([82c8e06](https://github.com/kgruel/painted/commit/82c8e06))
 
 ### Fixed
 
