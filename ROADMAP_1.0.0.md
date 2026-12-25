@@ -446,10 +446,13 @@ The following do not block 1.0 without additional consumer evidence:
 
 ## Critical path
 
+Status 2026-12-24: 0.10 to 0.14 shipped as listed (see `CHANGELOG.md`). 0.15.0
+went to consumer usability and demos, not to Milestone 8.
+
 ```text
 ratify render model            (done — merge residue)
     -> gate the laws                    ┐ (done)
-    -> ship the semantic tree           ┴ 0.10 (built, on branch)
+    -> ship the semantic tree           ┴ 0.10 (shipped)
     -> loops adoption spike             (evidence)
     -> semantic renderer contract       0.11
     -> capability vocabulary            0.12

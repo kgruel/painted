@@ -3,7 +3,9 @@
 **Status: RATIFIED 2026-07-10; amended 2026-07-14** (RENDERER_CONTRACT_DESIGN
 §9.5 residue sweep — §7 Q3 resolved, §2's capability-input qualifier
 decided, the §8 law-1/law-7 audit rows dated-annotated in place; the
-2026-07-10 audit text is preserved as historical evidence, not rewritten).
+2026-07-10 audit text is preserved as historical evidence, not rewritten);
+annotated 2026-12-24 where it called shipped parts unbuilt (dated notes, no
+ruling changed).
 Design of record, together with its
 evidence companion `docs/RENDER_MODEL_AUDIT.md`. Subsequent changes are
 amendments against the laws in §4, not revisions of the foundational model.
@@ -75,7 +77,9 @@ viewing state) and composes content derived solely from host/viewing state
 "frame is a role played by a Block" precise: the delivery frame *is* the
 content Block unless the host transformed it. (`vslice` closes the
 primitive gap; the host *adapter* — viewport state + slice + padding +
-evidence + input routing — remains to be designed, §7 Q1.)
+evidence + input routing — remains to be designed, §7 Q1.) *(Dated annotation
+2026-12-24: shipped in 0.13 as `ViewportAdapter` (`painted.host`) and
+`HostSurface` — HOST_RUNG_DESIGN §6.)*
 
 There are two monotonic axes, not one ladder:
 
@@ -279,16 +283,19 @@ The laws share one umbrella, stated plainly rather than coined:
 > crossings between host and application remain observable (refs outward;
 > host events inward, provisional — §4's interaction boundary).
 
+*(Dated annotation 2026-12-24: the inward seam shipped in 0.13 as
+`on_host_event=` — HOST_RUNG_DESIGN §7.)*
+
 | # | Law | Status |
 |---|-----|--------|
 | 1 | **Determinism** — given the same domain and component state, Fidelity, offered allocation, render capabilities, and ambient presentation policy (palette, icons, borders, vocabulary registry, role overrides), a semantic renderer produces the same content Block. | Held by design (frozen state, pure render fns); pinned per-component by property tests. Five content-affecting ambient channels verified 2026-07-10, corrected r4: `Theme` atomically sets **four** of them (palette, icons, borders, role overrides — `theme.py`); the vocabulary registry is a separate ContextVar. `refs` resolve at serialization in the core path (`writer.py:209`); `starmap`'s render-time `resolve_ref` probe is a capability read (§2), not a sixth ambient channel. |
 | 2 | **Depth monotonicity** — raising depth elaborates; it never contradicts or removes a lower-depth conclusion. | Editorial law; meaning-preservation is domain-specific. Testable per app. |
 | 3 | **Facet independence** — enabling a facet does not change the *selection or meaning* of unrelated information; layout may reflow to accommodate it. | Sibling of the honesty rule (FIDELITY_DESIGN §1); testable per app — semantically, not byte-literally: a literal unchanged-output assertion would fail on legitimate reflow. |
-| 4 | **Destination independence** — no destination capability or terminal geometry participates in fidelity resolution. | **Verified 2026-07-10** (§8): every `Fidelity` construction site in `src/` is argv/declaration-pure; `detect_context` computes TTY/geometry into separate `CliContext` fields and never writes into the fidelity it's handed. Two gaps: ungated (a regression reading terminal size in `parse_fidelity` would pass today's suite), and FIDELITY_DESIGN documents `build_fidelity`'s *position* but not the keep-geometry-out obligation on its *content*. The hatch stays app territory. |
-| 5 | **Allocation safety** — a passed width is exact, never exceeded; a height accepted by a *final* renderer is likewise exact (§2). | Width: ratified contract, property-tested. Height: r5 extension, not yet implemented — components document their height semantics (exact / maximum / viewport, §7 Q4). |
+| 4 | **Destination independence** — no destination capability or terminal geometry participates in fidelity resolution. | **Verified 2026-07-10** (§8): every `Fidelity` construction site in `src/` is argv/declaration-pure; `detect_context` computes TTY/geometry into separate `CliContext` fields and never writes into the fidelity it's handed. Two gaps: ungated (a regression reading terminal size in `parse_fidelity` would pass today's suite), and FIDELITY_DESIGN documents `build_fidelity`'s *position* but not the keep-geometry-out obligation on its *content*. The hatch stays app territory. *(Dated annotation 2026-12-24: now gated, `tests/unit/test_render_model_laws.py`.)* |
+| 5 | **Allocation safety** — a passed width is exact, never exceeded; a height accepted by a *final* renderer is likewise exact (§2). | Width: ratified contract, property-tested. Height: r5 extension, not yet implemented — components document their height semantics (exact / maximum / viewport, §7 Q4). *(Dated annotation 2026-12-24: the final renderer's height shipped in 0.13 — `height_renderer=`, and a Block of any other height raises `ContractError`, HOST_RUNG_DESIGN §4–5. Component semantics are still §7 Q4.)* |
 | 6 | **Omission evidence** — the layer that *knowingly* discards requested semantic content must preserve evidence of that loss where the format permits; allocation-driven loss never silently masquerades as user intent. | **Audited 2026-07-10 (§8): target invariant, not current fact.** The marked/silent split tracks the *layer*, not the axis: width loss in the lens/compose layer is mostly marked; primitive width loss and **all height loss are silent** — no height-overflow evidence primitive, no rendered scroll affordance in the package. The r4 ownership form (below) shrinks the remediation surface: mechanisms may clip silently; *deciders* must mark. *(Dated annotation 2026-07-18: **now current fact** as of 0.14. The honesty-remediation milestone (S1–S5, store decision `design/honesty-remediation-scope`) closed every open decider: the windowed components and the host viewport reserve a "N more rows" evidence row (§7 Q2's list_view/table scroll windows), the table exposes a `+Nc` wholly-hidden-column badge, `tree`/`flame` mark their semantic drops, and `record`/`border` own their caller-side cuts — each held by the properties in `tests/property/` (`test_windows.py`, `test_table_cells.py`, `test_lenses.py`, `test_flame.py`, `test_records.py`). What stays silent is the ruled mechanism/default set, EXEMPT under the ownership rule and pinned shrink-only by `test_law6_silent_exemptions_are_real_and_shrink_only`. The 2026-07-10 status is preserved above as the audit finding, not rewritten.)* |
 | 7 | **Host independence** — equivalent semantic inputs, allocation, presentation policy, and render capabilities produce equivalent Blocks regardless of host *lifecycle*; a semantic renderer never consumes lifecycle or mode. | **Target invariant, not current fact — but closer than r3 reported (corrected r4).** 23 of 25 in-repo `CliContext` renderers read only fidelity + allocation; 2 (`raymarch`, `starmap`) additionally consume output *capabilities* via the `use_ansi` proxy — legitimate under this law's r4 form, pending the capability vocabulary (§7 Q3); **0** dispatch on lifecycle inside a semantic renderer (r3 miscounted: `responsive.py`/`table.py` read `is_tty` in `_handle_interactive`, which is host territory). `views/` is clean and arch-enforced. The friction evidence stands: `ResponsiveSurface` fabricates a fake `CliContext` (`is_tty=True, mode=INTERACTIVE`) to reuse its renderer. Loops adoption + `run_cli` optional-render is the acceptance test. *(Dated annotation 2026-07-14: the fabricated-`CliContext` friction was swept in 0.11 — `run_cli`'s `renderer=` seam, RENDERER_CONTRACT_DESIGN §9 — and the two `use_ansi` capability readers (`raymarch`, `starmap`) converted to `current_capabilities()` in 0.12 (§9.5), resolving §7 Q3. The status text above is preserved as the 2026-07-10 finding, not rewritten.)* |
-| 8 | **No downstream policy** — `Block`, composition, `Buffer`, `Writer` carry no disclosure policy. Composition never asks *why* a row exists. | **Verified 2026-07-10** (§8) for the named modules — but held by *discipline*, not construction: no gate forbids `compose.py` importing fidelity, and the arch tests only check cross-layer direction. One sanctioned exception one file over: `core/doc.py` hosts the shared disclosure walk (deliberate, documented in its docstring, kept out of `core.__all__`) — any future gate must name it, `_CLI_SEAMS`-style. |
+| 8 | **No downstream policy** — `Block`, composition, `Buffer`, `Writer` carry no disclosure policy. Composition never asks *why* a row exists. | **Verified 2026-07-10** (§8) for the named modules — but held by *discipline*, not construction: no gate forbids `compose.py` importing fidelity, and the arch tests only check cross-layer direction. One sanctioned exception one file over: `core/doc.py` hosts the shared disclosure walk (deliberate, documented in its docstring, kept out of `core.__all__`) — any future gate must name it, `_CLI_SEAMS`-style. *(Dated annotation 2026-12-24: now gated, with `core/doc.py` as the named exception, `tests/unit/test_render_model_laws.py`.)* |
 
 **Determinism fine print (law 1).** Time is not an exception. The component
 pattern externalizes it into frozen state — a spinner's frame index lives in
@@ -359,7 +366,9 @@ reaching the application ("viewport at end") — is **provisional**:
 `Surface.emit()` is an *outward observation* callback (instrumentation,
 Facts upstream), and repurposing an observational channel for control
 would change its semantics substantially. The host-event seam's API is
-deliberately unresolved (§7 Q1). Host viewporting treats a monolithic content Block
+deliberately unresolved (§7 Q1). *(Dated annotation 2026-12-24: resolved and
+shipped in 0.13 — `on_host_event=` delivers typed `HostEvent`s and `emit()`
+stays outward-only, HOST_RUNG_DESIGN §7.)* Host viewporting treats a monolithic content Block
 *uniformly* — sticky content (fixed header, scrolling body) is the shape
 it refuses: the app must take the offered-height arm and compose the split
 itself, or use a purpose-built interactive structure. (Layers are one
@@ -395,6 +404,9 @@ waits for a concrete consumer.
   The offered-vs-known distinction (§2) adds evidence that `CliContext` is
   too broad for the renderer boundary — it exposes `height` whether or not
   the host offered it — without yet proving a public type is the fix.
+  *(Dated annotation 2026-12-24: decided in 0.11 — `renderer=` takes
+  `(data, fidelity, width)` and there is no public `RenderContext`,
+  RENDERER_CONTRACT_DESIGN.)*
 - **Package boundaries / the root-layer exemption.** Real coupling observed
   during adoption drives extraction, not the neatness of a proposed layer
   diagram.
@@ -423,6 +435,9 @@ former optional-render question: they turned out to be the same question.)*
    reach the app without repurposing the observational `emit()`). Loops
    adoption decides the signature; the adapter is painted-side work.
    (`ResponsiveSurface`'s fake-`CliContext` is the test case to dissolve.)
+   *(Resolved in 0.13, dated annotation 2026-12-24: `height_renderer=` is the
+   declaration, `ViewportAdapter` the adapter, `on_host_event=` the seam —
+   HOST_RUNG_DESIGN §4, §6, §7.)*
 2. **Law 6 remediation shape** — narrowed by the ownership rule (§4): the
    owners are hosts viewporting natural-height content (viewport
    evidence — `Viewport.can_scroll` is computed today, never drawn),
@@ -464,7 +479,9 @@ former optional-render question: they turned out to be the same question.)*
    `parse_fidelity` purity test (law 4), the intra-core no-fidelity-import
    test with `core/doc.py` allowlisted (law 8), and evidence pins for the
    marked truncation paths (law 6 — today *no test anywhere* asserts a
-   marker on width clipping in the primitive/Line layers).
+   marker on width clipping in the primitive/Line layers). *(Dated annotation
+   2026-12-24: all three have landed — laws 4 and 8 in
+   `tests/unit/test_render_model_laws.py`, law 6 in `tests/property/`.)*
 6. **Where the glossary lives long-term** — this page, the consumer guide
    (`src/painted/CLAUDE.md`), or both with one generated from the other.
 

@@ -58,9 +58,9 @@ When mode is AUTO, certain conditions force STATIC:
 | `-q` (MINIMAL) | One-liner output; animation overhead is wasteful |
 | Pipe (not TTY) | No terminal to animate; print and exit |
 
-Otherwise AUTO resolves to the highest supported mode:
-- TTY with LIVE available → LIVE
-- TTY without LIVE → STATIC
+Otherwise, on a TTY, AUTO resolves to `default_mode`, which is LIVE unless the CLI
+declares another. Without a `fetch_stream`, LIVE is one fetch and one print: the same
+output as STATIC.
 
 ### Resolution Order
 
@@ -73,7 +73,7 @@ User passes explicit mode flag?
          ├─ --plain?  → STATIC
          ├─ -q?       → STATIC
          ├─ pipe?     → STATIC
-         └─ TTY?      → LIVE (if supported) or STATIC
+         └─ TTY?      → default_mode (LIVE)
 ```
 
 ### Rule: Flag Visibility
@@ -82,9 +82,9 @@ User passes explicit mode flag?
 confusion ("why does `-i` do nothing?").
 
 Since 0.13 (the host rung, `docs/HOST_RUNG_DESIGN.md`) **INTERACTIVE is always
-supported**: `-i` mounts *any* renderer binding into an alt-screen `HostSurface`
-on a usable TTY (falling back to LIVE off a TTY), so it is never a no-op and
-`run_cli` offers it unconditionally. It needs a keyboard as well: when stdin is not a
+supported**: without a stream, `-i` mounts *any* renderer binding into an alt-screen
+`HostSurface` on a usable TTY (falling back to LIVE off a TTY), and with one it is
+the live delivery, so it is never a no-op and `run_cli` offers it unconditionally. It needs a keyboard as well: when stdin is not a
 terminal, as in `echo x | tool -i`, no key could scroll or quit, so the framework's `-i`
 resolves to LIVE, as does `default_mode=OutputMode.INTERACTIVE`. A custom `handlers[INTERACTIVE]` still runs. `--live` still follows the honesty rule —
 it exists only when `fetch_stream` is declared.

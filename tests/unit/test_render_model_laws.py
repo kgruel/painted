@@ -17,7 +17,7 @@ Pinned here:
 Law 1's cross-host harness is integration-tier:
 tests/integration/test_cross_host_content.py. Laws 2/3 are editorial /
 per-app by design (RENDER_MODEL §4) and deliberately have no universal
-gate. Law 5's height arm and law 7's signature wait on their milestones.
+gate. Law 5's height arm and law 7's signature are not pinned here.
 """
 
 from __future__ import annotations

@@ -41,8 +41,8 @@ def sparkline_text(
     or ``hi`` counts as not given.
 
     This is an internal helper used by both:
-    - ``painted._components.sparkline`` (tail semantics + left padding)
-    - ``painted._lens.chart_lens`` at ``zoom=1`` (uniform sampling + right padding)
+    - ``painted.views.components._sparkline`` (tail semantics + left padding)
+    - ``painted.views.lens.chart.chart_lens`` at ``zoom=1`` (uniform sampling + right padding)
     """
     if width <= 0:
         return ""
