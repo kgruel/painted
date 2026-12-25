@@ -55,6 +55,7 @@ class CellWrite:
     x: int
     y: int
     cell: Cell
+    ref: str | None = None
 
 writes: list[CellWrite] = buf.diff(prev)
 writer.write_frame(writes)

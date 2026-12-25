@@ -38,7 +38,7 @@ line = Line(spans=(
 @dataclass(frozen=True)
 class Line:
     spans: tuple[Span, ...] = ()
-    style: Style | None = None  # fallback style
+    style: Style = Style()      # merged under each span
 
     @property
     def width(self) -> int:
@@ -55,25 +55,29 @@ class Line:
 
 [zoom:2]
 
-from `painted/span.py`
+from `painted/core/span.py`
 
 [spacer]
 
-<!-- docgen:begin py:painted.span:Line#signature -->
+<!-- docgen:begin py:painted.core.span:Line#signature -->
 ```python
 @dataclass(frozen=True, slots=True)
 class Line:
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.span:Line.paint#definition -->
+<!-- docgen:begin py:painted.core.span:Line.paint#definition -->
 ```python
     def paint(self, view: BufferView, x: int, y: int) -> None:
-        """Render spans into a BufferView, merging base style onto each span."""
-        col = x
-        for span in self.spans:
-            merged = self.style.merge(span.style)
-            view.put_text(col, y, span.text, merged)
-            col += span.width
+        """Render spans into a BufferView, merging base style onto each span.
+
+        A span's ``ref`` is stamped on every cell it writes (and cleared where
+        a ref-less span overwrites). Single-row by contract: a ``\\n`` in a
+        span is a space on this delivery path —
+        build multi-line content through ``to_block``/``wrap`` instead."""
+        texts = shown([span.text for span in self.spans])
+        for text, span in zip(texts, self.spans, strict=True):
+            view.put_text(x, y, text, self.style.merge(span.style), ref=span.ref)
+            x += display_width(text)
 ```
 <!-- docgen:end -->

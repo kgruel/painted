@@ -26,20 +26,18 @@ truncate(block, width=20)     # cut to size
 
 [zoom:1]
 
-from `painted/compose.py`
+from `painted/core/compose.py`
 
 [spacer]
 
-<!-- docgen:begin py:painted.compose:join_horizontal#signature -->
+<!-- docgen:begin py:painted.core.compose:join_horizontal#signature -->
 ```python
-def join_horizontal(*blocks: Block, gap: int = 0,
-                    align: Align = Align.START) -> Block:
+def join_horizontal(*blocks: Block, gap: int = 0, align: Align = Align.START) -> Block:
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.compose:join_vertical#signature -->
+<!-- docgen:begin py:painted.core.compose:join_vertical#signature -->
 ```python
-def join_vertical(*blocks: Block, gap: int = 0,
-                  align: Align = Align.START) -> Block:
+def join_vertical(*blocks: Block, gap: int = 0, align: Align = Align.START) -> Block:
 ```
 <!-- docgen:end -->

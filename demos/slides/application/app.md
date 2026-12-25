@@ -32,17 +32,17 @@ class MyApp(Surface):
 
 [zoom:1]
 
-from `painted/app.py`
+from `painted/tui/surface.py`
 
 [spacer]
 
-<!-- docgen:begin py:painted.app:Surface#signature -->
+<!-- docgen:begin py:painted.tui.surface:Surface#signature -->
 ```python
 class Surface:
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.app:Surface.run#signature -->
+<!-- docgen:begin py:painted.tui.surface:Surface.run#signature -->
 ```python
     async def run(self) -> None:
 ```
