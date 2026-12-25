@@ -2207,16 +2207,14 @@ self.data, object
 [[fault]]
 id = "Q2"
 promise = "cost"
-what = "data_explorer flattens its data again on every move"
+what = "a tree reads its data again on every move"
 caught_by = ["tests/property/test_cost.py::test_a_window_costs_the_window"]
 [[fault.edits]]
-file = "views/components/_data_explorer.py"
+file = "views/pictures/tree.py"
 old = '''
-        object.__setattr__(moved, "_nodes", self._nodes)
-'''
+if asked not in self._drawn:'''
 new = '''
-        pass
-'''
+if True:'''
 
 [[fault]]
 id = "Q3"
@@ -2767,15 +2765,14 @@ new = '''
 [[fault]]
 id = "V1"
 promise = "selection in view"
-what = "data_explorer keeps the old window after new data"
+what = "a table keeps the old window after a move"
 caught_by = ["tests/property/test_windows.py::test_the_selection_is_on_screen_and_what_is_hidden_is_counted"]
 [[fault.edits]]
-file = "views/components/_data_explorer.py"
+file = "views/pictures/table.py"
 old = '''
-state.viewport.with_visible(height).with_content(n), cursor_index
+        state = self.scrolled(state, height)
 '''
 new = '''
-state.viewport.with_visible(height).with_content(n), 0
 '''
 
 [[fault]]
@@ -2830,14 +2827,14 @@ new = '''
 [[fault]]
 id = "V6"
 promise = "omission evidence"
-what = "data_explorer cuts a wide row silently"
-caught_by = ["tests/property/test_windows.py::test_an_explorer_row_is_whole_or_marked_as_cut"]
+what = "a window of a tree cuts a wide node silently"
+caught_by = ["tests/property/test_windows.py::test_a_node_is_whole_or_marked_as_cut"]
 [[fault.edits]]
-file = "views/components/_data_explorer.py"
+file = "views/pictures/tree.py"
 old = '''
-ellipsize_line(line, width, whole_numbers=True).to_block(width)'''
+label = ellipsize_line(label, room, whole'''
 new = '''
-line.to_block(width)'''
+label = Line(label.truncate(room).spans) if self.keeps_all else ellipsize_line(label, room, whole'''
 
 [[fault]]
 id = "V7"
@@ -4571,9 +4568,9 @@ caught_by = ["tests/property/test_host_events.py::test_the_hint_takes_only_room_
 [[fault.edits]]
 file = "host.py"
 old = '''
-        if content is None or content.height == self._height or not frame.height:'''
+    if full or not height:'''
 new = '''
-        if content is None or not frame.height:'''
+    if not height:'''
 
 [[fault]]
 id = "SAY13"
@@ -4684,3 +4681,41 @@ old = '''
 kind = next(iter(kinds)) if len(kinds) == 1 else float'''
 new = '''
 kind = float'''
+
+[[fault]]
+id = "PI9"
+promise = "browsing"
+what = "a second click on a row does nothing"
+caught_by = ["tests/property/test_browsing.py::test_a_click_goes_to_a_row_and_a_second_one_opens_it"]
+[[fault.edits]]
+file = "tui/_browse.py"
+old = '''
+        elif self._pages[-1].click(event.y):
+            self._open()'''
+new = '''
+        else:
+            self._pages[-1].click(event.y)'''
+
+[[fault]]
+id = "PI10"
+promise = "browsing"
+what = "escape quits from an open row"
+caught_by = ["tests/property/test_browsing.py::test_enter_opens_a_row_whole_and_escape_goes_back_to_it"]
+[[fault.edits]]
+file = "tui/_browse.py"
+old = '''
+        elif key == "q" or (key == "escape" and len(self._pages) == 1):'''
+new = '''
+        elif key in ("q", "escape"):'''
+
+[[fault]]
+id = "PI11"
+promise = "browsing"
+what = "an app that listens to its viewport has none"
+caught_by = ["tests/property/test_browsing.py::test_a_table_and_a_tree_are_browsed_and_anything_else_is_scrolled"]
+[[fault.edits]]
+file = "cli/runner.py"
+old = '''
+        if self._draws_itself and self.on_host_event is None and'''
+new = '''
+        if self._draws_itself and'''

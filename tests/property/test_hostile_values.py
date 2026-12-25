@@ -12,7 +12,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from painted import Block, Chart, Fidelity, Flame, Table, Tree, Zoom, draw
-from painted.views import DataExplorerState, data_explorer, record_line, record_map
+from painted.views import TreeState, record_line, record_map
 from tests.helpers import assert_blocks_equal, visible_lines
 
 
@@ -56,10 +56,10 @@ VIEWS = {
 
 
 def explore(value: Any, zoom: int, width: int) -> Block:
-    state = DataExplorerState(value)
+    tree, state = Tree(value), TreeState()
     for _ in range(zoom):
-        state = state.toggle_expand().move_down()
-    block = data_explorer(state, width, 5)
+        state = tree.scrolled(tree.toggled(state), 5).move_down()
+    block = tree.window(state, width, 5)
     assert block.height == 5
     return block
 
@@ -74,7 +74,7 @@ def record(value: Any, zoom: int, width: int) -> Block:
 
 
 @pytest.mark.parametrize(
-    "view", [*VIEWS.values(), explore, record], ids=[*VIEWS, "explorer", "record"]
+    "view", [*VIEWS.values(), explore, record], ids=[*VIEWS, "opened", "record"]
 )
 @given(value=hostile, zoom=st.integers(0, 6), width=st.integers(1, 8) | st.just(40))
 def test_any_value_renders_the_same_twice_at_the_width_asked(view, value, zoom, width) -> None:

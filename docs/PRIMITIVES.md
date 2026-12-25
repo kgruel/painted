@@ -314,12 +314,10 @@ never mutated in place. Rendering is a pure function of that state —
 | `progress_bar, ProgressState` | `ProgressState(value)`, held to 0.0–1.0 | Horizontal progress bar |
 | `list_view, ListState` | `ListState(cursor, viewport)` — `.selected` property | Scrollable list with selection |
 | `text_input, TextInputState` | `TextInputState(text, cursor, scroll_offset)` | Single-line input with cursor |
-| `data_explorer, DataExplorerState` | `DataExplorerState(...)` | Interactive data browser for nested structures |
 
 ```python
 from painted.views import spinner, SpinnerState, DOTS
 from painted.views import progress_bar, ProgressState
-from painted.views import data_explorer, DataExplorerState
 
 state = SpinnerState(frames=DOTS, frame=0)
 block = spinner(state)

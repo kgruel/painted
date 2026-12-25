@@ -342,8 +342,8 @@ painted.install()                                          # uncaught tracebacks
 
 ### Say what your data is
 
-`painted.meaning` puts it on your own classes, once, and `paint()`, every picture and
-`data_explorer` read it from there.
+`painted.meaning` puts it on your own classes, once, and `paint()`, every
+picture read it from there.
 
 ```python
 from dataclasses import dataclass
@@ -448,11 +448,11 @@ from painted.views import record_line, record_timeline, record_map, PayloadLens
 `render_fn(state, …) → Block` over frozen state you own:
 
 ```python
-from painted.views import spinner, progress_bar, list_view, text_input, data_explorer
+from painted.views import spinner, progress_bar, list_view, text_input
 ```
 
-- A table with a cursor is a `Table`'s `window(ListState, width, height)`.
-- **`list_view`**, **`data_explorer`** — scrollable list / interactive data browser.
+- A table or a tree with a row someone is at is a picture's `window(state, width, height)`.
+- **`list_view`** — scrollable list.
 - **`spinner`**, **`progress_bar`** — animation over `InPlaceRenderer` (Level 3).
 - **`text_input`** — single-line input with a cursor.
 

@@ -31,7 +31,7 @@ from painted import (
 from painted.core.block import Wrap
 from painted.core.buffer import Buffer
 from painted.core.writer import Writer
-from painted.views import DataExplorerState, ListState, data_explorer, list_view
+from painted.views import ListState, TreeState, list_view
 
 N = 200
 WINDOW = 20
@@ -77,9 +77,10 @@ def scrolled_table(n: int) -> Operation:
     return lambda: table.window(state, 40, WINDOW + 2)
 
 
-def scrolled_explorer(n: int) -> Operation:
-    state = DataExplorerState(data=list(range(n))).with_visible(WINDOW)
-    return lambda: data_explorer(state.move_down(), 40, WINDOW)
+def scrolled_tree(n: int) -> Operation:
+    tree = Tree(list(range(n)))
+    state = tree.scrolled(TreeState(), WINDOW)
+    return lambda: tree.window(state.move_down(), 40, WINDOW)
 
 
 def painted_window(n: int) -> Operation:
@@ -97,7 +98,7 @@ def sliced(n: int) -> Operation:
     [
         pytest.param(scrolled_list, id="list_view"),
         pytest.param(scrolled_table, id="Table.window"),
-        pytest.param(scrolled_explorer, id="data_explorer, scrolling"),
+        pytest.param(scrolled_tree, id="Tree.window"),
         pytest.param(painted_window, id="Block.paint into a window"),
         pytest.param(sliced, id="vslice"),
     ],

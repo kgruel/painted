@@ -191,6 +191,7 @@ STABLE_VIEWS_SURFACE = frozenset(
         "Fill",
         "EllipsisSide",
         "Tree",
+        "TreeState",
         "NodeRenderer",
         "Chart",
         "Flame",
@@ -222,10 +223,6 @@ STABLE_VIEWS_SURFACE = frozenset(
         "list_view",
         "TextInputState",
         "text_input",
-        "DataExplorerState",
-        "DataNode",
-        "data_explorer",
-        "flatten",
         # Profile bridge
         "ProfileResult",
         "profile",

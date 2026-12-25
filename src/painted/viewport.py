@@ -9,8 +9,8 @@ def frame_capacity(frame_height: int, content_height: int) -> int:
     """Content rows a frame of ``frame_height`` shows for ``content_height`` rows.
 
     The law-6 reserved-row arithmetic shared by every windowed view (the host
-    ``ViewportAdapter`` and the offered-arm ``list_view``/``table``/
-    ``data_explorer`` components) — one definition so the frame vocabulary and
+    ``ViewportAdapter`` and the windows of ``list_view``, ``Table`` and
+    ``Tree``) — one definition so the frame vocabulary and
     the scroll state that feeds it never drift:
 
     - ``frame_height <= 0`` → ``0`` (nothing shows; law-6 evidence waived).
@@ -134,9 +134,8 @@ def _scroll_into_capacity(vp: Viewport, index: int) -> Viewport:
     offset is left untouched.
 
     This is the one capacity-scroll every windowed component's state goes through
-    — ``list_view``/``table``/``data_explorer`` ``scroll_into_view``,
-    ``with_visible``, and the ``data_explorer`` move/page ops — so the package
-    holds a single viewport-state convention: ``visible`` is always ``F``, the
+    — a ``ListState`` for ``list_view`` and ``Table.window``, a ``TreeState`` for
+    ``Tree.window`` — so the package holds a single viewport-state convention: ``visible`` is always ``F``, the
     offset always capacity-clamped. Module-level and underscore-private: it is not
     part of ``Viewport``'s public surface (the offered-arm evidence slice is an
     internal contract, not an exported viewport operation).

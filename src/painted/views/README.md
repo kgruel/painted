@@ -24,9 +24,6 @@ same in every picture: see `painted.meaning`. `fidelity.depth` is how much to sh
 - **`Column(name, title=None, width=AUTO, align=None, min_width=None, max_width=None,
   ellipsis_side=EllipsisSide.END)`**: for where a field name isn't enough. `width` is `AUTO`,
   `Fill()` or a number of columns. Amounts align right.
-- **`Table.window(state, width, height)`**: the part a `ListState` is at, with its row marked,
-  for an app that has the keys. The header takes two of the `height` rows. Keep the `Table` for
-  as long as its rows are the same.
 - **`Tree(data, name=None, node=None)`**: things inside things. Dicts, records, lists, sets,
   `(label, children)` tuples and objects with `.children`. The default opens two levels, `-v`
   three, `-vv` all; a node left closed says how many are inside. `node=` draws a node yourself:
@@ -37,6 +34,13 @@ same in every picture: see `painted.meaning`. `fidelity.depth` is how much to sh
   shared scale. A chart fills its width, and is 80 columns without one.
 - **`Flame(data, height=None, colors=None)`**: parts of a whole, each as wide as its share,
   with their own parts under them. With `height` it's columns that many rows tall.
+- **`Table.window(state, width, height)`** and **`Tree.window(…)`**: the part someone is at, in
+  exactly that much room, with their row marked. It's for an app that has the keys itself;
+  `run_cli`'s `-i` does it for you. A table's state is a `ListState` and a tree's a `TreeState`,
+  and both move alike (`move_down()`, `move_to(i)`). `scrolled(state, height)` keeps the row in
+  the window, `selected(state)` is the record or value it's at, and a tree's `toggled(state)`
+  opens or closes it. Keep the picture for as long as the data is the same: it reads all of it
+  once.
 - **`Picture`**: subclass it, with your data as `data`, to make your own.
 - **`draw(value, width=None, fidelity=Fidelity())`**: the `Block` of any value, as `paint()` and
   `run_cli` draw it: several of one of your classes are a table, one that holds more of its own
@@ -58,14 +62,12 @@ from painted.views import SpinnerState, spinner, DOTS
 from painted.views import ProgressState, progress_bar
 from painted.views import ListState, list_view
 from painted.views import TextInputState, text_input
-from painted.views import DataExplorerState, data_explorer
 ```
 
 - **`spinner(state) → Block`** — animated spinner. Frames: `DOTS`, `LINE`, `BRAILLE`.
 - **`progress_bar(state, width) → Block`** — horizontal progress bar. `ProgressState` holds its value to 0.0–1.0; NaN draws a bar of `?`.
 - **`list_view(state, items, visible_height) → Block`** — scrollable list with selection. `items` are `Line`s, and a `Span`'s `ref` stays on the cells it draws, so `Surface.hit` finds it. Start from `ListState().with_count(len(items))`, move with `move_down()` / `move_up()` / `move_to(i)`, and follow the selection with `scroll_into_view(visible_height)`.
 - **`text_input(state, width) → Block`** — single-line input with cursor.
-- **`data_explorer(state, width, height) → Block`** — interactive data browser. Dicts, dataclasses, lists, tuples and sets open, and every item is reachable. The tree is read once per `data`/`expanded` pair, not per frame; pass new data with `replace(state, data=...)`.
 
 <!-- docgen:begin frag:frozen-state#full -->
 All state types are frozen — immutable dataclasses. State is created through its

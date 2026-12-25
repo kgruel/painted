@@ -336,7 +336,6 @@ def len_guardrail(tree: Tree) -> Report:
             "painted.core.compose",
             "painted.views.pictures._default",
             "painted.views.components._text_input",
-            "painted.views.components._data_explorer",
         ],
         allow=Allow(
             pin=5,

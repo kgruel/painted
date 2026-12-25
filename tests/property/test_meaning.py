@@ -31,7 +31,7 @@ from painted.meaning import (
     warn,
 )
 from painted.palette import DEFAULT_PALETTE, MONO_PALETTE
-from painted.views import DataExplorerState, data_explorer
+from painted.views import TreeState
 from painted.vocabulary import Thresholds, Vocabulary, meant_style, vocab_style
 from tests.helpers import row_text
 
@@ -220,7 +220,7 @@ VIEWS = {
     "paint, in a list": lambda data, width: draw([data, {}], width),
     "table": lambda data, width: Table([data]).block(width),
     "tree": lambda data, width: Tree(data).block(width),
-    "explorer": lambda data, width: data_explorer(DataExplorerState(data=data), width, 6),
+    "tree window": lambda data, width: Tree(data).window(TreeState(), width, 6),
 }
 
 

@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from .pictures.table import Fill as Fill
     from .pictures.table import Table as Table
     from .pictures.tree import Tree as Tree
+    from .pictures.tree import TreeState as TreeState
 
 __all__ = [
     # Aesthetic
@@ -71,6 +72,7 @@ __all__ = [
     "Fill",
     "EllipsisSide",
     "Tree",
+    "TreeState",
     "NodeRenderer",
     "Chart",
     "Flame",
@@ -101,10 +103,6 @@ __all__ = [
     "list_view",
     "TextInputState",
     "text_input",
-    "DataExplorerState",
-    "DataNode",
-    "data_explorer",
-    "flatten",
     # Profile bridge
     "ProfileResult",
     "profile",
@@ -184,6 +182,7 @@ _LAZY_IMPORTS: dict[str, tuple[str, str]] = {
     "Fill": (".pictures.table", "Fill"),
     "EllipsisSide": (".components._line_ellipsis", "EllipsisSide"),
     "Tree": (".pictures.tree", "Tree"),
+    "TreeState": (".pictures.tree", "TreeState"),
     "NodeRenderer": (".pictures.tree", "NodeRenderer"),
     "Chart": (".pictures.chart", "Chart"),
     "Flame": (".pictures.flame", "Flame"),
@@ -213,10 +212,6 @@ _LAZY_IMPORTS: dict[str, tuple[str, str]] = {
     "list_view": (".components._list_view", "list_view"),
     "TextInputState": (".components._text_input", "TextInputState"),
     "text_input": (".components._text_input", "text_input"),
-    "DataExplorerState": (".components._data_explorer", "DataExplorerState"),
-    "DataNode": (".components._data_explorer", "DataNode"),
-    "data_explorer": (".components._data_explorer", "data_explorer"),
-    "flatten": (".components._data_explorer", "flatten"),
     # Profile bridge
     "ProfileResult": ("._profile", "ProfileResult"),
     "profile": ("._profile", "profile"),

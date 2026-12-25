@@ -305,7 +305,6 @@ exact lists are `_LAYERS` in `tests/unit/test_architecture_rules.py`.
 | `views/_frame.py` | `evidence_row`, `assemble_frame`: the row that says more is scrolled off |
 | `views/components/_list_view.py` | `ListState`, `list_view` |
 | `views/components/_text_input.py` | `TextInputState`, `text_input` |
-| `views/components/_data_explorer.py` | `DataExplorerState`, `data_explorer` |
 | `views/components/_spinner.py` | `SpinnerState`, `spinner` |
 | `views/components/progress.py` | `ProgressState`, `progress_bar` |
 | `views/components/_sparkline.py` | `sparkline`, `sparkline_with_range` |
@@ -317,6 +316,7 @@ exact lists are `_LAYERS` in `tests/unit/test_architecture_rules.py`.
 
 | Module | Holds |
 |--------|-------|
+| `tui/_browse.py` | `BrowseSurface`: `-i` on a `Table` or a `Tree` |
 | `tui/surface.py` | `Surface`, the app loop, and `HostSurface` |
 | `tui/layer.py` | `Layer`, its actions, `process_key`, `render_layers` |
 | `tui/region.py` | `Region`: a named rectangle of the buffer |

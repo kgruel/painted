@@ -76,9 +76,6 @@ PROBES: dict[tuple[str, str], object] = {
     ),
     ("Table", "data"): lambda: painted.views.Table([{"a": 1}]),
     ("Table", "more"): lambda: painted.views.Table([{"a": 1}], more=["a"]),
-    ("DataNode", "path"): lambda: painted.views.DataNode(
-        key="k", value=1, depth=0, path=["p"], expandable=False, expanded=False
-    ),
 }
 
 

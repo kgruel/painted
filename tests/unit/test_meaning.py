@@ -31,7 +31,7 @@ from painted.meaning import (
     understood,
     warn,
 )
-from painted.views import flatten
+from painted.views import TreeState
 from painted.views.pictures import _records
 from painted.views.pictures._records import meant_fields, record_fields, record_kinds
 from painted.vocabulary import Vocabulary, meant_style
@@ -307,10 +307,10 @@ def test_a_class_that_cant_be_a_key_is_still_a_record() -> None:
 
 
 def test_what_an_app_is_handed_is_what_it_put_in() -> None:
-    assert [node.value for node in flatten(BILLING)] == list(
-        (record_fields(BILLING) or {}).values()
-    )
-    assert type(flatten(BILLING)[1].value) is str
+    tree, state = Tree(BILLING), TreeState().with_count(6)
+    handed = [tree.selected(state.move_to(row)) for row in range(6)]
+    assert handed == list((record_fields(BILLING) or {}).values())
+    assert type(handed[1]) is str and Table([BILLING]).selected(state) is BILLING
 
     given: list[object] = []
 
@@ -366,7 +366,7 @@ class Probe(NamedTuple):
         said = here.Probe(Bytes(5000), here.State.down)
         assert row_text(draw(said, None, ROW), 0) == "size: 4.9K, state: down"
         assert color_of(said) == "red"
-        Tree(said).block(20), flatten(said), Table([said]).block(40)
+        Tree(said).block(20), Table([said]).block(40)
         assert here.ran == []
 
 

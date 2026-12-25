@@ -174,7 +174,7 @@ def _read(child: Child, above: tuple[int, ...], fidelity: Fidelity | None) -> _N
     """A value as a node of the tree. ``above`` is the containers it is in. Without a
     ``fidelity`` it's for an app's own drawing, which gets the app's own values."""
     value = child.value
-    named = (Span(child.key),) if child.key else ()
+    named = (Span(" ".join(child.key.splitlines())),) if child.key else ()
 
     def written(value: Any) -> list[Span]:
         if fidelity is None:
@@ -193,7 +193,7 @@ def _read(child: Child, above: tuple[int, ...], fidelity: Fidelity | None) -> _N
     if isinstance(value, tuple) and len(value) == 2 and not isinstance(value[0], Words):
         label, children = value
         if isinstance(label, str) and (children is None or isinstance(children, (list, dict))):
-            return node([Span(label)], child_items(children))
+            return node([Span(" ".join(label.splitlines()))], child_items(children))
     if hasattr(value, "children") and not isinstance(value, dict) and record_fields(value) is None:
         held = value.children
         listed = child_items(held) if isinstance(held, (list, tuple)) else []

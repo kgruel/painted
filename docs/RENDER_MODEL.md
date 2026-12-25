@@ -455,7 +455,7 @@ former optional-render question: they turned out to be the same question.)*
    gates.)* *(Q2 resolved 0.14, ratified 2026-07-18 — store decision
    `design/honesty-remediation-scope`: the remediation shipped as S1–S5.
    The named owners now mark — hosts viewporting natural-height content and
-   the `list_view`/`table`/`data_explorer` scroll windows via the shared
+   the `list_view`, `Table.window` and `Tree.window` scroll windows via the shared
    `evidence_row`/`assemble_frame` "N more rows" row (S1); `table` column
    drops via the `+Nc` badge (S2); `tree` subtree drops (S3) and `flame`
    sub-minimum segments (S4) as semantic-drop evidence; `record`/`border`

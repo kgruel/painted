@@ -140,8 +140,8 @@ def test_public_names_do_not_shadow_submodules() -> None:
 
 def test_runtime_state_dataclasses_are_frozen() -> None:
     from painted.views import (
-        DataExplorerState,
         ListState,
+        TreeState,
         ProgressState,
         SpinnerState,
         TextInputState,
@@ -179,8 +179,8 @@ def test_runtime_state_dataclasses_are_frozen() -> None:
         SpinnerState,
         ProgressState,
         ListState,
+        TreeState,
         TextInputState,
-        DataExplorerState,
     ):
         assert is_dataclass(cls)
         assert cls.__dataclass_params__.frozen is True
@@ -504,7 +504,7 @@ def test_demos_render_paths_do_not_read_use_ansi() -> None:
 # RENDER_MODEL.md law 6: the layer that *knowingly* discards requested semantic
 # content owes evidence of the loss. The 0.14 milestone (honesty-remediation,
 # S1–S5) remediated the open silent-cut sites the 2026-07-10 audit found —
-# viewport windows (list_view/table/data_explorer), the table column badge,
+# viewport windows (list_view, Table and Tree), the table column badge,
 # tree subtree drops, flame sub-minimum segments, and the record/border
 # caller-owned marks — each now MARKS, held to it by the properties in
 # ``tests/property/``.

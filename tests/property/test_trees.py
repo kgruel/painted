@@ -170,6 +170,7 @@ class Link:
         ({"b", "a"}, ["a", "b"]),
         ({"at": date(2026, 1, 2), "no": []}, ["at: 2026-01-02", "no: []"]),
         ({"log": "one\ntwo"}, ["log: one two"]),
+        ({"a\nb": ("c\nd", ["e"])}, ["a b: c d", "└─ e"]),
         ("just text", ["just text"]),
         ({}, ["{}"]),
         (Folder("a", Bytes(1024), [Folder("b", 2048)]), ["a  1K", "└─ b  2K"]),

@@ -237,9 +237,9 @@ not a construction invariant: there is no validation on direct
 construction, and callers building a `Viewport` by hand own its validity.
 Content smaller than the viewport makes scrolling a no-op. It has no TUI
 dependencies. The component migration the absorbed doc deferred as "a
-future refactor" has since **shipped**: `ListState`, `TableState`, and
-`DataExplorerState` all carry a `Viewport` and delegate scroll-into-view
-to it. What components still lack is law-6 evidence for their own windows
+future refactor" has since **shipped**: `ListState`, which `list_view` and the
+windows of a `Table` and a `Tree` share, carries a `Viewport` and delegates
+scroll-into-view to it. What components still lack is law-6 evidence for their own windows
 (§9 Q6).
 
 **Wiring (this arc).** The adapter is the host half of the omitted arm:
