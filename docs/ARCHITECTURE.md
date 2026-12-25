@@ -156,7 +156,14 @@ class Surface:
 
 ## Component Pattern
 
-All stateful elements follow the same pattern:
+All stateful elements follow one pattern:
+
+<!-- docgen:begin frag:frozen-state#full -->
+All state types are frozen — immutable dataclasses. State is created through its
+constructor and updated with `dataclasses.replace()`, which returns *new* state; it is
+never mutated in place. Rendering is a pure function of that state —
+`render_fn(state, ...) → Block`: same inputs, same output, no side effects.
+<!-- docgen:end -->
 
 ```python
 # 1. State: frozen dataclass
@@ -172,6 +179,17 @@ def update(state: FooState, input: T) -> FooState:
 def render(state: FooState, context: ...) -> Block:
     return Block.text(...)
 ```
+
+In the primitives too, what can be worked out is a property (`Span.width`), never a stored
+field, and values are combined by functions, not methods.
+
+**The app owns all state.** Components and layers provide functions; the app holds the
+instances in one frozen value (its own fields, each component's state, the layer stack), so
+the whole of it can be read and printed.
+
+**A new state type, or a field?** A type when the data is created and discarded on its own,
+or there can be more than one (`Search`: a query and a selection). A field when it lives
+exactly as long as its parent (`show_help: bool`).
 
 ## Layer Pattern
 
@@ -193,55 +211,132 @@ Push(layer)         # add new layer on top
 Quit()              # end the app
 ```
 
+A layer that has an answer either writes it into the app state and returns `Pop()`, or
+returns `Pop(result=...)`. The first is simpler when the layer knows what the answer is
+for; the second keeps it reusable.
+
+```python
+def handle(key, state, app):
+    if key == "enter":
+        return state, app, Pop(result=state.selected)
+    return state, app, Stay()
+```
+
 ## Module Map
 
-The source is organized into four subsystems. Each imports only from the ones before it: `core/`, then `views/` and the library modules at the package root, then `tui/`, then `cli/`. Enforced by `test_layers_import_only_downward`.
+Every module of `src/painted` but the `__init__.py` files, by path. A test in tier 0
+(`test_module_map_lists_every_module`) fails when one is missing or a listed one is gone.
 
-| Subsystem | Module | Responsibility |
-|-----------|--------|---------------|
-| **core/** | `cell.py` | Cell, Style, Color, EMPTY_CELL |
-| **core/** | `span.py` | Span, Line |
-| **core/** | `block.py` | Block, Wrap |
-| **core/** | `compose.py` | join_horizontal, join_vertical, join_responsive, pad, border, truncate, vslice, Align |
-| **core/** | `writer.py` | Writer, ColorDepth, print_block, write_block_ansi |
-| **core/** | `fidelity.py` | Fidelity(depth, visible, chars, lines) |
-| **core/** | `zoom.py` | Zoom IntEnum: MINIMAL(0) SUMMARY(1) DETAILED(2) FULL(3) |
-| **core/** | `buffer.py` | Buffer, BufferView, CellWrite |
-| **core/** | `borders.py` | BorderChars presets, current_borders(), use_borders() |
-| **core/** | `html.py` | render_html(block) → str |
-| **core/** | `_text_width.py` | clusters, display_width, truncate, truncate_ellipsis |
-| **cli/** | `runner.py` | CliRunner, run_cli |
-| **cli/** | `types.py` | OutputMode, Format, CliContext, resolve_mode, detect_context, add_cli_args, parse_* |
-| **cli/** | `app_runner.py` | AppCommand, AppRunner, run_app |
-| **cli/** | `help.py` | HelpArg, help_doc, scan_help_args |
-| **views/** | `record.py` | record_line, record_timeline, PayloadLens, GutterFn, gutter_lifecycle, etc. |
-| **views/lens/** | `chart.py` | chart_lens(data, zoom, width) → Block |
-| **views/lens/** | `flame.py` | flame_lens(data, zoom, width, ...) → Block |
-| **views/lens/** | `shape.py` | shape_lens(content, zoom, width) → Block (auto-dispatch) |
-| **views/lens/** | `tree.py` | tree_lens(data, zoom, width) → Block |
-| **views/components/** | `_list_view.py` | ListState, list_view() |
-| **views/components/** | `_table.py` | Column, TableState, table() |
-| **views/components/** | `_spinner.py` | SpinnerState, spinner() |
-| **views/components/** | `progress.py` | ProgressState, progress_bar() |
-| **views/components/** | `_sparkline.py` | sparkline(), sparkline_with_range() |
-| **views/components/** | `_text_input.py` | TextInputState, text_input() |
-| **views/components/** | `_data_explorer.py` | DataNode, DataExplorerState, data_explorer() |
-| **views/** | `_profile.py` | profile(), parse_collapsed(), ProfileResult |
-| **views/** | `big_text.py` | render_big(), BigTextFormat |
-| **tui/** | `surface.py` | Surface (base class), Emit, LifecycleHook |
-| **tui/** | `layer.py` | Layer, Stay, Pop, Push, Quit, process_key, render_layers |
-| **tui/** | `region.py` | Region |
-| **tui/** | `testing.py` | TestSurface, CapturedFrame |
-| **root** | `palette.py` | Palette, current_palette(), use_palette(), DEFAULT_PALETTE, NORD_PALETTE, MONO_PALETTE, PAINTED_PALETTE |
-| **root** | `icon_set.py` | IconSet, current_icons(), use_icons(), ASCII_ICONS |
-| **root** | `theme.py` | Theme, use_theme(), DEFAULT_THEME, NORD_THEME, MONO_THEME, PAINTED_THEME |
-| **root** | `inplace.py` | InPlaceRenderer |
-| **root** | `keyboard.py` | KeyboardInput, Input |
-| **root** | `mouse.py` | MouseEvent, MouseButton, MouseAction, parse_sgr_mouse |
-| **root** | `viewport.py` | Viewport |
-| **root** | `display.py` | paint() |
-| **root** | `focus.py` | Focus, ring_next, ring_prev |
-| **root** | `search.py` | Search, filter_contains, filter_prefix, filter_fuzzy |
+A module imports only its own layer and those before it: **core** (`core/`, and
+`icon_set`, `meaning`, `palette`, `refs` at the root), **library** (`views/` and the rest of
+the root), **tui** (`tui/`, `focus`, `search`), **cli** (`cli/`), **app** (painted's own
+command, docs and demo launcher). Enforced by `test_layers_import_only_downward`; the
+exact lists are `_LAYERS` in `tests/unit/test_architecture_rules.py`.
+
+### core/
+
+| Module | Holds |
+|--------|-------|
+| `core/cell.py` | `Style`, `Cell`, `EMPTY_CELL` |
+| `core/span.py` | `Span`, `Line` |
+| `core/block.py` | `Block`, `Wrap` |
+| `core/compose.py` | `join_horizontal`, `join_vertical`, `join_responsive`, `pad`, `border`, `rule`, `truncate`, `fit_to_width`, `vslice`, `budget_fields`, `Align` |
+| `core/buffer.py` | `Buffer`, `BufferView`, `CellWrite`: the grid and its diff |
+| `core/writer.py` | `Writer`, `ColorDepth`, `print_block`: cells to ANSI |
+| `core/html.py` | `render_html`: a Block to HTML |
+| `core/doc.py` | The document tree (`Doc`, `Section`, `Def`, …) and `doc_lens`, which lays it out |
+| `core/borders.py` | `BorderChars`, the presets, `use_borders` |
+| `core/fidelity.py` | `Fidelity`, what to show: the vocabulary the renderer and the CLI share. The flags that compile into it are in `cli/` |
+| `core/zoom.py` | `Zoom` |
+| `core/renderer.py` | The `Renderer` and `HeightRenderer` types |
+| `core/errors.py` | `PaintedError` and its kinds (`ERRORS_DESIGN.md`) |
+| `core/_text_width.py` | Text measured in columns: clusters, `display_width`, the cuts |
+| `core/_row_ops.py` | Rows of cells: built from text, cut, checked |
+| `core/_color.py` | Color conversion |
+| `core/_names.py` | The shape of a declared name (kebab-case) |
+| `core/_normalize.py` | Container fields of frozen values made immutable |
+
+### Package root
+
+| Module | Holds |
+|--------|-------|
+| `meaning.py` | `Words` and senses, `Bytes`, `Count`, `Percent`, and how each reads. Imports only `core/errors.py`, so an app's data classes load no renderer; the lenses and `vocabulary.py` read it |
+| `vocabulary.py` | `Role`, `Vocabulary`, `Thresholds`, `mark_style`: meaning to colour. Imports no CLI and makes no flags |
+| `palette.py` | `Palette` (five roles and the `series` ramp) and the presets |
+| `icon_set.py` | `IconSet`, the glyphs, and the ASCII set |
+| `theme.py` | `Theme`: palette, icons and borders together |
+| `capabilities.py` | `Capabilities`: which colour, glyph and link carriers a destination takes (`RENDERER_CONTRACT_DESIGN.md` §9) |
+| `refs.py` | `RefScheme`, `use_refs`, `resolve_ref`: a ref to a link |
+| `display.py` | `paint`, and the deprecated `show` |
+| `publish.py` | `to_html`: a document tree to semantic HTML |
+| `inplace.py` | `InPlaceRenderer`: repainting in the scrollback |
+| `host.py` | The interactive rung where painted owns the viewport: `ViewportAdapter`, frames, hit testing, the host events (`HOST_RUNG_DESIGN.md` §6–7) and `HostViewport`, which both interactive surfaces use. It knows nothing of `tui/`, so `cli/` reaches it without a private import; it imports `views` |
+| `viewport.py` | `Viewport`: scroll position |
+| `cursor.py` | `Cursor`, `CursorMode`: a bounded index |
+| `focus.py` | `Focus` and ring or linear movement |
+| `search.py` | `Search` and the filters |
+| `keyboard.py` | `KeyboardInput`, `read_key`, `cbreak_supported`: the one place keys are read. `tui/` re-exports it |
+| `mouse.py` | `MouseEvent` and SGR mouse parsing. `tui/` re-exports it |
+| `diagnostics.py` | `PaintedHandler`, `install`: logging and uncaught tracebacks as renders; imports `views` |
+| `_terminal.py` | `Hold`: one change to the terminal and its way back, through exceptions, kills and Ctrl-Z. **Every module that changes a terminal mode uses it** (`specs/terminal.spock`) |
+| `_sparkline_core.py` | The sparkline drawing shared by `views/` |
+| `_timer.py` | `FrameTimer`: time per phase of a render loop |
+| `__main__.py` | The `painted` command |
+| `_demo_cli.py` | `painted demos`: listing and running them |
+| `_demo_discovery.py` | Finding demo files and reading their docstrings |
+| `_docs_cli.py` | `painted docs` |
+| `_doc_pages.py` | The pages `painted docs` and the site show |
+
+### views/
+
+| Module | Holds |
+|--------|-------|
+| `views/lens/table.py` | `table_lens`: static records |
+| `views/lens/tree.py` | `tree_lens` |
+| `views/lens/chart.py` | `chart_lens` |
+| `views/lens/flame.py` | `flame_lens` |
+| `views/lens/shape.py` | `shape_lens` (inference), and the transcription `paint` uses |
+| `views/lens/_records.py` | What fields a value declares, shared by the lenses |
+| `views/record.py` | `record_line`, `record_timeline`, `record_map`, `PayloadLens`, gutters |
+| `views/big_text.py` | `render_big`, `BigTextFormat` |
+| `views/_traceback.py` | `render_traceback` |
+| `views/_profile.py` | `profile`, `parse_collapsed`: input for `flame_lens` |
+| `views/_frame.py` | `evidence_row`, `assemble_frame`: the row that says more is scrolled off |
+| `views/components/_list_view.py` | `ListState`, `list_view` |
+| `views/components/_table.py` | `TableState`, `Column`, `table` |
+| `views/components/_text_input.py` | `TextInputState`, `text_input` |
+| `views/components/_data_explorer.py` | `DataExplorerState`, `data_explorer` |
+| `views/components/_spinner.py` | `SpinnerState`, `spinner` |
+| `views/components/progress.py` | `ProgressState`, `progress_bar` |
+| `views/components/_sparkline.py` | `sparkline`, `sparkline_with_range` |
+| `views/components/_meter.py` | `cost_meter` |
+| `views/components/_callout.py` | `callout`, `Severity` |
+| `views/components/_line_ellipsis.py` | `ellipsize_line`: the mark on a cut row |
+
+### tui/
+
+| Module | Holds |
+|--------|-------|
+| `tui/surface.py` | `Surface`, the app loop, and `HostSurface` |
+| `tui/layer.py` | `Layer`, its actions, `process_key`, `render_layers` |
+| `tui/region.py` | `Region`: a named rectangle of the buffer |
+| `tui/testing.py` | `TestSurface`, `CapturedFrame` |
+
+### cli/
+
+| Module | Holds |
+|--------|-------|
+| `cli/runner.py` | `CliRunner`, `run_cli`: parse, compile fidelity, dispatch by mode |
+| `cli/types.py` | `Tag`, `OutputMode`, `Format`, `CliContext`, the parser, context detection |
+| `cli/app_runner.py` | `AppCommand`, `run_app`, `app_parser` |
+| `cli/help.py` | `HelpArg`, `help_doc`: help as a document |
+| `cli/prompts.py` | `Prompt`, `Confirm`, `Select`, `Input`, `PromptSession`, behind `ctx.ask` |
+| `cli/_prompt_line.py` | The cooked-mode prompt |
+| `cli/_prompt_cell.py` | The raw-mode prompt, over `ListState` and `TextInputState`; imported lazily |
+| `cli/_transcription.py` | `run_cli`'s default renderer |
+| `cli/stream_surface.py` | `StreamSurface`: a stream, or the host rung, on the alternate screen |
+| `cli/live_meter.py` | `LiveMeter`: what a live frame costs |
+| `cli/_closed_pipe.py` | Ending quietly with 141 when stdout's reader is gone |
 
 ## Quick Reference
 

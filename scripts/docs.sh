@@ -17,7 +17,7 @@ DOCS_ROOTS=(
     README.md CLAUDE.md
     src
     demos/CLAUDE.md tests/CLAUDE.md
-    docs/PRIMITIVES.md docs/DATA_PATTERNS.md docs/ARCHITECTURE.md
+    docs/PRIMITIVES.md docs/ARCHITECTURE.md
     docs/MODE_RESOLUTION.md
     docs/guides demos/slides
 )

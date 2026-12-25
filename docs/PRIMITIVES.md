@@ -1,6 +1,6 @@
 # Primitives Reference
 
-Quick reference for painted primitives. See ARCHITECTURE.md for data flow, DATA_PATTERNS.md for patterns.
+Quick reference for painted primitives. See ARCHITECTURE.md for data flow and patterns.
 
 ---
 
