@@ -37,7 +37,7 @@ def _spellings(parser) -> set[str]:
 def _listed(node) -> set[str]:
     """Every flag spelled in a ``-h --json`` document."""
     if isinstance(node, dict):
-        spelled = {s for s in node.get("term", "").split(", ") if s.startswith("-")}
+        spelled = {s.split()[0] for s in node.get("term", "").split(", ") if s.startswith("-")}
         return spelled.union(*map(_listed, node.values()))
     return set().union(*map(_listed, node)) if isinstance(node, list) else set()
 
@@ -145,3 +145,57 @@ def test_a_clustered_h_is_help_for_the_whole_app(capsys):
     clustered = capsys.readouterr().out
     run_app(["-h", "-v"], commands)
     assert clustered == capsys.readouterr().out
+
+
+def _deploy_args(parser):
+    parser.add_argument("env", choices=["prod", "staging"], help="Which one")
+    parser.add_argument("files", nargs="*")
+    parser.add_argument("--limit", type=int, default=20, help="How many at once")
+    parser.add_argument("--since", default="1h", help="From %(default)s ago")
+    parser.add_argument("--region", required=True, metavar="NAME")
+    parser.add_argument("--size", choices=["s", "m", "l"], default="m")
+    parser.add_argument("--fast", action="store_true", help="100%% of them")
+    either = parser.add_mutually_exclusive_group()
+    either.add_argument("--now", action="store_true")
+    either.add_argument("--at", metavar="TIME")
+
+
+_USAGE = (
+    "tool [--limit LIMIT] [--since SINCE] --region NAME [--size SIZE] [--fast] "
+    "[--now | --at TIME] env [files ...]"
+)
+
+
+def test_help_says_what_the_parser_knows_of_an_argument(capsys):
+    code, out = _help(["-h", "--json"], capsys, add_args=_deploy_args)
+    usage, arguments = json.loads(out)["body"][:2]
+    assert (code, usage["content"]) == (0, f"Usage: {_USAGE}")
+    assert {row["term"]: row["summary"] for row in arguments["items"]} == {
+        "env": "Which one (prod or staging)",
+        "files": "",
+        "--limit LIMIT": "How many at once (default: 20)",
+        "--since SINCE": "From 1h ago",
+        "--region NAME": "(required)",
+        "--size SIZE": "(s, m or l; default: m)",
+        "--fast": "100% of them",
+        "--now": "",
+        "--at TIME": "",
+    }
+
+
+def test_a_mistake_is_answered_with_the_apps_own_arguments(capsys):
+    with pytest.raises(SystemExit) as exit:
+        _help(["prod"], capsys, add_args=_deploy_args)
+    assert exit.value.code == 2
+    assert capsys.readouterr().err == (
+        f"usage: {_USAGE}\ntool: error: the following arguments are required: --region\n"
+    )
+
+
+@pytest.mark.parametrize("columns", [12, 24, 40, 80])
+def test_help_is_cut_at_no_width(columns, monkeypatch, capsys):
+    words = "how much of the fleet to touch before it has to settle"
+    monkeypatch.setenv("COLUMNS", str(columns))
+    _, out = _help(["-h"], capsys, add_args=lambda p: p.add_argument("--size", help=words))
+    assert " ".join(words.split()) in " ".join(out.split())
+    assert max(map(len, out.splitlines())) <= columns

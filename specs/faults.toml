@@ -2655,12 +2655,10 @@ caught_by = ["tests/integration/test_app_routing.py::test_an_unknown_word_is_the
 [[fault.edits]]
 file = "cli/app_runner.py"
 old = '''
-        print_block(help_block, sys.stderr)
-
+        print(self._instead(name), file=sys.stderr)
         return 1'''
 new = '''
-        print_block(help_block, sys.stderr)
-
+        print(self._instead(name), file=sys.stderr)
         return 0'''
 
 [[fault]]
@@ -4708,6 +4706,55 @@ old = '''
  - kept.width - digits)'''
 new = '''
  - kept.width)'''
+
+[[fault]]
+id = "HE1"
+promise = "help"
+what = "help doesn't say what an argument falls back to"
+caught_by = ["tests/integration/test_help_surface.py::test_help_says_what_the_parser_knows_of_an_argument"]
+[[fault.edits]]
+file = "cli/help.py"
+old = '''
+        notes.append(f"default: {action.default}")'''
+new = '''
+        pass'''
+
+[[fault]]
+id = "HE2"
+promise = "help"
+what = "a long definition is cut at the edge of the terminal"
+caught_by = ["tests/integration/test_help_surface.py::test_help_is_cut_at_no_width"]
+[[fault.edits]]
+file = "core/doc.py"
+old = '''
+        if width is None or room is None or _width_of(d.summary) <= room:'''
+new = '''
+        if True:'''
+
+[[fault]]
+id = "KEY1"
+promise = "host events"
+what = "the key that closes the list of keys also scrolls"
+caught_by = ["tests/property/test_host_events.py::test_the_keys_are_shown_until_the_next_one"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+            self._keys_open = not self._keys_open
+            return True'''
+new = '''
+            self._keys_open = not self._keys_open'''
+
+[[fault]]
+id = "KEY2"
+promise = "host events"
+what = "the hint is drawn over the app's own last row"
+caught_by = ["tests/property/test_host_events.py::test_the_hint_takes_only_room_that_is_free"]
+[[fault.edits]]
+file = "host.py"
+old = '''
+        if content is None or content.height == self._height or not frame.height:'''
+new = '''
+        if content is None or not frame.height:'''
 
 [[fault]]
 id = "SAY13"

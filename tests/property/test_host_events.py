@@ -30,6 +30,7 @@ from painted import (
     join_vertical,
 )
 from painted.core.errors import ContractError
+from painted.icon_set import ASCII_ICONS, use_icons
 from painted.host import HostViewport
 from painted.mouse import MouseAction, MouseButton, MouseEvent
 from painted.tui import HostSurface, TestSurface
@@ -140,6 +141,10 @@ def test_a_surface_shows_a_window_of_what_was_rendered_once_for_its_width(sessio
             (frame,) = harness.run_to_completion()
             lines, moved = [line.rstrip() for line in frame.lines], False
             assert (frame.buffer.width, len(lines)) == size
+            hint = re.search(r"(^|\s\s)(q quit  )?\? keys$", lines[-1]) if lines else None
+            if hint:  # on a row with no content
+                assert n != size[1] and hint.end() == size[0]
+                lines[-1] = lines[-1][: hint.start()].rstrip()
             shown = [int(line.split()[1]) for line in lines if line.startswith("row")]
             start = shown[0] if shown else 0
             assert shown == list(range(start, start + len(shown)))
@@ -165,6 +170,45 @@ def test_a_surface_shows_a_window_of_what_was_rendered_once_for_its_width(sessio
             app.on_key(value)
         assert lines is not None or not told
     assert asked == [(width, None) for width in widths]
+
+
+def screen(app: HostSurface, harness: TestSurface) -> list[str]:
+    app.mark_dirty()
+    return [line.rstrip() for line in harness.run_to_completion()[-1].lines]
+
+
+def test_the_keys_are_shown_until_the_next_one() -> None:
+    told: list = []
+    app = HostSurface(render=lambda w, h: rows(50, w), on_host_event=told.append)
+    harness = TestSurface(app, width=60, height=12)
+    before = screen(app, harness)
+    assert before[-1].endswith("  q quit  ? keys")
+    app.on_key("?")
+    shown = screen(app, harness)
+    assert [line for line in shown if "a page" in line] and "? keys" not in shown[-1]
+    assert [line for line in shown if "q, escape" in line and "quit" in line]
+    app.on_key("j")  # closes them, and scrolls nothing
+    assert screen(app, harness) == before
+    app.on_key("j")
+    assert screen(app, harness) != before
+    assert len(told) == 1
+
+
+@pytest.mark.parametrize(
+    ("n", "width", "last"),
+    [
+        (3, 40, " " * 26 + "q quit  ? keys"),
+        (5, 40, "row 4"),  # a full screen, and all of it content
+        (9, 40, "... v 5 more rows" + " " * 9 + "q quit  ? keys"),
+        (9, 25, "... v 5 more rows  ? keys"),
+        (9, 24, "... v 5 more rows"),
+    ],
+)
+def test_the_hint_takes_only_room_that_is_free(n: int, width: int, last: str) -> None:
+    with use_icons(ASCII_ICONS):
+        app = HostSurface(render=lambda w, h: rows(n, w))
+        shown = screen(app, TestSurface(app, width=width, height=5))[-1]
+    assert shown == last
 
 
 def test_a_click_names_the_row_under_it_and_q_quits() -> None:

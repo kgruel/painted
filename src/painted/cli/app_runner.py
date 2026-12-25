@@ -82,7 +82,7 @@ class AppCommand:
     own arguments: the author passes the *same* callback to both this field and
     the handler's ``run_cli(add_args=...)`` call (cf. ``tags``). Declaring it
     here lets one callback serve three consumers — the parse (the handler's
-    run_cli), the intercepted ``-h`` (derived via ``command_defs``), and
+    run_cli), the intercepted ``-h`` (derived via ``command_nodes``), and
     ``app_parser``, which shell completion reads — without the handler ceasing
     to be opaque. It supersedes ``help_args``: where
     ``help_args`` re-describes args already declared in code, ``add_args`` *is*
@@ -258,15 +258,28 @@ class AppRunner:
         except Exception:
             error_style = Style(fg="red")
 
-        error_block = Block.text(f"Unknown command: {name}", error_style)
+        kind = "option" if name.startswith("-") else "command"
+        error_block = Block.text(f"Unknown {kind}: {name}", error_style)
         print_block(error_block, sys.stderr)
-
-        # Show help to stderr
-        width = shutil.get_terminal_size().columns
-        help_block = _render_doc(self._help_doc(), Zoom.SUMMARY, width)
-        print_block(help_block, sys.stderr)
-
+        print(self._instead(name), file=sys.stderr)
         return 1
+
+    def _instead(self, name: str) -> str:
+        """What to type, for someone whose first word is no command."""
+        from difflib import get_close_matches
+
+        prog = f"{self.prog} " if self.prog else ""
+        if name.startswith("-"):
+            parser = argparse.ArgumentParser(add_help=False)
+            populate_parser(parser, modes=BASE_MODES)
+            if name in parser._option_string_actions and self.commands:
+                return f"It goes after the command: {prog}{self.commands[0].name} {name}"
+        # Each spelling, for the command it is: `demo` finds demos.
+        spelled = {word: cmd.name for cmd in self.commands for word in (cmd.name, *cmd.aliases)}
+        near = dict.fromkeys(spelled[word] for word in get_close_matches(name, spelled))
+        if near:
+            return f"Did you mean {' or '.join(prog + each for each in near)}?"
+        return f"{prog or 'It '}has: {', '.join(cmd.name for cmd in self.commands)}"
 
     def _handle_help(self, args: list[str]) -> int:
         """Render zoom-aware help and return 0."""
@@ -302,14 +315,14 @@ class AppRunner:
         """Help Doc for a subcommand — its own args plus the Help group.
 
         Args come from either declaration mirror: ``help_args`` (re-described)
-        or ``add_args`` (introspected). command_defs merges both, so a command
+        or ``add_args`` (introspected). command_nodes merges both, so a command
         migrating help_args → add_args renders the same arg list throughout.
-        A prompt-only (or tags-only) command has no cmd_defs at all — its help
+        A prompt-only (or tags-only) command has no arguments at all — its help
         is the Prompts (or Layers) group, rendered at MINIMAL regardless of
         depth, plus Help.
         """
-        from ..core.doc import Defs, Doc, Prose
-        from .help import command_defs, framework_sections
+        from ..core.doc import Doc, Prose
+        from .help import command_nodes, framework_sections
 
         assert (
             cmd.help_args is not None
@@ -318,21 +331,20 @@ class AppRunner:
             or cmd.tags is not None
         )
 
-        cmd_defs = command_defs(cmd.help_args, cmd.add_args)
+        prog = f"{self.prog} {cmd.name}" if self.prog else cmd.name
+        own = command_nodes(prog, cmd.help_args, cmd.add_args)
         # Help subordinates only when the command has its own args to lead with.
-        framework_depth = Zoom.SUMMARY if cmd_defs else Zoom.MINIMAL
+        framework_depth = Zoom.SUMMARY if own else Zoom.MINIMAL
 
         body: list[Node] = []
         if cmd.description:
             body.append(Prose(cmd.description))
-        if cmd_defs:
-            body.append(Defs(cmd_defs))
+        body.extend(own)
         # Every command accepts the framework's flags, and app_parser holds them, so the
         # intercepted -h documents them too: terse under a default -h when the command's
         # own args lead, expanded under -vv.
         body.extend(framework_sections(framework_depth, tags=cmd.tags, prompts=cmd.prompts))
 
-        prog = f"{self.prog} {cmd.name}" if self.prog else cmd.name
         return Doc(title=prog, body=tuple(body))
 
     def _help_doc(self) -> Doc:

@@ -73,7 +73,8 @@ frame):
   and the scroll wheel route through the adapter; follow / at-bottom intent is
   tracked; the reserved evidence row appears on overflow. A **height-only resize
   re-slices with no renderer call** (the §6 matrix); a width change re-renders and
-  reconciles the anchor.
+  reconciles the anchor. `?` lists the keys, and `q quit  ? keys` says so at the end of
+  the last row when that row is free.
 - **Offered arm** — the renderer takes `height=H` and owns its own internal
   chrome/body-scroll (the hybrid shape, §6). HostSurface treats the returned Block
   as opaque, verifies exactness, and paints it.

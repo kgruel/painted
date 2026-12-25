@@ -112,7 +112,7 @@ Zoom (what to show)
   -v, --verbose  Detailed (-v) or full (-vv)
 
 Mode (how to deliver)
-  -i, --interactive  Interactive TUI mode
+  -i, --interactive  Full screen, to scroll through
   --static           Static output, no animation
 
 Format (serialization)

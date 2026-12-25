@@ -87,6 +87,17 @@ breaking changes.
   `340ms (0:00:00.340217)`. There is no limit of 20 items there either.
   ([COMMIT](https://github.com/kgruel/painted/commit/COMMIT))
 
+- **`-h` says what the parser knows:** a usage line, what is required, the choices, the
+  defaults and the name of a flag's value. Long help wraps beside its term where it was cut
+  off. A mistake prints the app's own arguments, without every flag painted adds.
+  ([COMMIT2](https://github.com/kgruel/painted/commit/COMMIT2))
+- **`run_app` answers an unknown command with what to type instead:** `Did you mean ops ls?`,
+  or the commands there are, and no longer the whole help page.
+  ([COMMIT2](https://github.com/kgruel/painted/commit/COMMIT2))
+- **`-i` shows its keys.** `q quit  ? keys` is at the end of the last row where there's room,
+  and `?` lists them. Escape quits a full-screen stream too.
+  ([COMMIT3](https://github.com/kgruel/painted/commit/COMMIT3))
+
 ### Fixed
 
 - **`-h` expands `%(default)s` and `%%` in the help strings of `add_args`**, as argparse
