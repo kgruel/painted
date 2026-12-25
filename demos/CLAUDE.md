@@ -1,15 +1,9 @@
 # demos/ — CLAUDE.md
 
-## What We're Doing
+## What this is
 
-Walking back through what we've built to create a progressive set of
-educational demos. Many existing demos were stepping stones during API
-development — they reference deleted helpers, reach up the stack, or
-demonstrate intermediate APIs that no longer exist. We're replacing them
-with demos that teach the final API cleanly.
-
-Drop demos that no longer make sense. Don't preserve something just
-because it exists.
+A progressive set of demos that teach the current API. Drop a demo that no longer
+makes sense; don't keep one just because it exists.
 
 ## Demo Rules
 
@@ -149,8 +143,3 @@ showcase/           (pattern test shape; surface-delivered animated spectacle)
   sandpile.py       Abelian sandpile: still == animation by theorem, ledger law-tested ✓
   gallery.py        Every other showcase, running, hung in perspective: Blocks as subject ✓
 ```
-
-Old stepping stones (`block.py`, `buffer.py`, `buffer_view.py`) deleted —
-their content is covered by the ladder or belongs at a different level.
-Redundant fidelity demos (`fidelity.py`, `fidelity_health.py`) and
-dissolved `show.py` deleted — one canonical example per concept.

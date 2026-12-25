@@ -6,11 +6,12 @@ They are committed artifacts the Astro build imports via `?raw`, not hand-writte
 markup. This is the load-bearing dogfood: the site shows what painted actually
 produces, not a recreation of it. Two sets live here:
 
-- **32 panels = 7 monitor + 21 reference + 4 landing.** The `monitor_*` panels are
-  the monotonic-enhancement walkthrough (`/walkthrough`), one dataset across the continuum.
-  The reference catalog (`/reference`) is one real specimen per Design preview card,
-  from `tools/reference_specimens.py`. The 4 landing panels (`hero`, `door_*`) are
-  the front door (`/`), from `tools/landing_specimens.py`.
+- **The panels** are the monitor walkthrough and disclosure ladder (`/walkthrough`), one real
+  specimen per reference card (`/reference`, from `tools/reference_specimens.py`), the front
+  door's cards (`tools/landing_specimens.py`) and the refs demo.
+
+Beside `panels/`, the same command writes `docs/` (the `painted docs` pages as HTML),
+`catalog.json` (the demos), `reference_coverage.json` and `media.json`.
 
 ## Regenerate
 
