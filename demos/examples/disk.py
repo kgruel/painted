@@ -590,7 +590,7 @@ class DiskApp(Surface):
                 label = self.nav_stack[-1]
             buf.put_text(self.sep_x + 2, dir_label_y, label, Style(dim=True))
 
-        # Directory table / lens view
+        # Directory table or picture
         mode = _VIEW_MODES[self.view_mode]
         if mode == "bars":
             # Clamp selection to valid range

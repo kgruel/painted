@@ -53,6 +53,6 @@ handler = PaintedHandler(thresholds={
 <section id="design-note">
 <h2>Design note</h2>
 <p>The delivery glue belongs to the library, not to painted.cli: a log handler and an excepthook are not argv-driven, and a program that parses its own arguments still wants both. Full design: docs/DIAGNOSTICS_DESIGN.md.</p>
-<p>The three surfaces share one substrate. render_traceback&#x27;s locals route through the same shape_lens the inferring path uses — hardened here to be cycle-safe and schema-aware, so a cyclic local can&#x27;t crash the error renderer. PaintedHandler composes render_traceback for exc_info rather than re-deriving frame structure. One hardening, two deliverers.</p>
+<p>The three surfaces share one substrate. render_traceback&#x27;s locals are drawn by draw(), the same as paint() uses: it is cycle-safe and reads what a value declares, so a cyclic local can&#x27;t crash the error renderer. PaintedHandler composes render_traceback for exc_info rather than re-deriving frame structure. One hardening, two deliverers.</p>
 </section>
 </article>

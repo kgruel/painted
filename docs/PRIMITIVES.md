@@ -6,25 +6,23 @@ Quick reference for painted primitives. See ARCHITECTURE.md for data flow and pa
 
 ## paint()
 
-**`paint(subject, *, zoom=None, lens=None, file=None)`** — the single entry point. With no lens it transcribes what a value declares (dict → key/value, list → items, a dataclass/NamedTuple/Enum → its fields); a lens is taken only to *interpret* — arrangement that reinterprets the subject as something other than itself.
+**`paint(subject, *, depth=1, file=None)`** — show any value. What it looks like comes from what it is: a dict is its fields, a list its items, several of one of your classes a table. To choose another arrangement, paint a picture.
 
 ```python
-from painted import paint
+from painted import Chart, paint
 
-paint({"status": "ok", "items": 42})   # transcribes its declared shape
-paint([1, 2, 3], lens=chart_lens)      # interpret as a chart (explicit)
+paint({"status": "ok", "items": 42})   # its fields
+paint(Chart([1, 2, 3]))                # a picture you chose
 ```
-
-`paint()` is not a one-off call — it's a recurring verb, the same shape at every altitude:
 
 | Altitude | Verb | Surface |
 |---|---|---|
 | module | `paint(x)` | the terminal (one shot) |
 | block | `block.paint(buffer)` | a `Buffer` (one frame) |
-| arrangement | a lens paints | structure → a `Block` |
+| picture | `picture.block(width, fidelity)` | data → a `Block` |
 | atom | a `Block` paints | cells → a rectangle |
 
-Script, tool, and TUI reuse the identical lens (`subject → Block`); only the deliverer around it changes — `paint()` direct, `run_cli` over argv, `Surface` over keyboard events. See `docs/PAINT_DESIGN.md` for the full design.
+A script, a tool and a TUI draw the same picture; only what delivers it changes: `paint()` directly, `run_cli` over argv, `Surface` over keyboard events.
 
 **Connects to:** `Block.paint(buffer, x, y)` below is the buffer altitude in this table. `paint()` itself lives in `painted.display`.
 
@@ -254,28 +252,29 @@ item = search.selected_item(matches)
 
 ---
 
-## Lens Functions
+## Pictures
 
-Lenses are plain functions `(data, zoom, width) -> Block`. These data-arrangement lenses are importable from `painted.views`.
+A picture is data and how it's arranged: `picture.block(width, fidelity) -> Block`. Without a width it's as wide as it needs to be. All are importable from `painted` and `painted.views`.
 
-- **table_lens** — Static aligned columns from an ordered `Sequence` of dicts, dataclass instances or NamedTuples. Zoom `<=0` shows counts; positive zoom shows all declared columns. Ordinary int/float columns right-align; bool and Enum values do not. Refuses unsupported rows and LF/CR in cells or headers; other C0/C1 controls become spaces. `columns=` overrides positionally with matching cardinality, even for empty input. See the [views guide](../src/painted/views/README.md) and [consumer contract](PAINT_DESIGN.md#explicit-table-arrangement--consumer-contract-amendment-2026-09-26). Use `table()` for scrolling or selection.
-- **shape_lens** — Auto-dispatches by data shape. Numeric sequences → chart_lens. Hierarchical dicts → tree_lens. Everything else uses built-in shape rendering (zoom 0: type/count, zoom 1: summary, zoom 2: full).
-- **tree_lens** — Hierarchical data with branch characters. Dicts, dataclasses, lists, tuples and sets expand into child nodes, as do `(label, children)` tuples and objects with `.children`; a node the zoom leaves closed shows its child count.
-- **chart_lens** — Numeric data. Zoom 0: count and range. Zoom 1: sparkline. Zoom 2: both, plus the labels of a dict. Zoom 3: one labeled bar per value, drawn from zero (negative values extend left of it). Values print without a unit; put one in the label. NaN and infinity show as a gap.
-- **flame_lens** — Proportional width visualization. Nested dicts → flame graph rows.
+- **Table** — a row for each record (dataclass instances, NamedTuples, dicts, or lists of values named by `columns=`). `Column` sets a title, a width (`AUTO`, `Fill()`, a number), alignment and which end is cut; `more=` are fields from `-v` on. `.window(ListState, width, height)` is the part a cursor is at.
+- **Tree** — things inside things, on branches: dicts, records, lists, sets, `(label, children)` tuples and objects with `.children`. A node left closed shows how many are inside; `node=` draws a node yourself.
+- **Chart** — bars from zero on one scale for named numbers or `value=` a field of your records; a range and one line for a series. 80 columns without a width.
+- **Flame** — parts of a whole, each as wide as its share; `height=` makes columns.
+- **Picture** — subclass it for your own.
+
+**`draw(value, width, fidelity)`** is the `Block` of any value, as `paint()` draws it.
 
 ```python
-from painted.views import table_lens, shape_lens, tree_lens, chart_lens, flame_lens
+from painted.views import Chart, Flame, Table, Tree, draw
 
-block = table_lens([{"name": "Alice", "age": 30}], zoom=1, width=40)  # table
-block = shape_lens({"name": "Alice", "age": 30}, zoom=1, width=40)  # keys
-block = shape_lens([10, 20, 30], zoom=1, width=40)                  # sparkline
-block = tree_lens({"src": {"main.py": None}}, zoom=2, width=40)     # tree
-block = chart_lens({"cpu": 70, "mem": 50}, zoom=3, width=40)        # bars
-block = flame_lens(profile_dict, zoom=2, width=80)                  # flame graph
+block = Table([{"name": "Alice", "age": 30}]).block(40)        # table
+block = Tree({"src": {"main.py": None}}).block(40)             # tree
+block = Chart({"cpu": 70, "mem": 50}).block(40)                # bars
+block = Flame({"parse": 3, "render": {"diff": 5}}).block(80)   # flame graph
+block = draw({"name": "Alice", "age": 30}, 40)                 # fields
 ```
 
-**Sparklines** — stateless inline mini-charts, distinct from chart_lens:
+**Sparklines** — stateless inline mini-charts, distinct from `Chart`:
 
 ```python
 from painted.views import sparkline, sparkline_with_range
@@ -294,7 +293,7 @@ from painted.views import cost_meter
 block = cost_meter(frame_ms, width=60, budget_ms=1000 / 30)
 ```
 
-**Connects to:** Produces Blocks. Nested structures reduce zoom at each level. Source modules: `views/lens/chart.py`, `views/lens/flame.py`, `views/lens/shape.py`, `views/lens/tree.py`, `views/components/_sparkline.py`, `views/components/_meter.py`.
+**Connects to:** Produces Blocks. Source modules: `views/pictures/`, `views/components/_sparkline.py`, `views/components/_meter.py`.
 
 ---
 
@@ -314,7 +313,6 @@ never mutated in place. Rendering is a pure function of that state —
 | `spinner, SpinnerState` | `SpinnerState(frame)` | Animated spinner |
 | `progress_bar, ProgressState` | `ProgressState(value)`, held to 0.0–1.0 | Horizontal progress bar |
 | `list_view, ListState` | `ListState(cursor, viewport)` — `.selected` property | Scrollable list with selection |
-| `table, TableState, Column` | `TableState(cursor, viewport)` — `.selected_row` property | Scrollable table with headers |
 | `text_input, TextInputState` | `TextInputState(text, cursor, scroll_offset)` | Single-line input with cursor |
 | `data_explorer, DataExplorerState` | `DataExplorerState(...)` | Interactive data browser for nested structures |
 

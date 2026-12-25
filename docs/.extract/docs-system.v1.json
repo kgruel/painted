@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T03:19:32+00:00",
+  "generated_at": "2026-12-25T04:39:30+00:00",
   "snippets": {
     "frag:abstraction-chain#fragment": {
       "id": "frag:abstraction-chain#fragment",
@@ -10,7 +10,7 @@
         "path": "docs/_fragments/abstraction-chain.md",
         "start_line": 1
       },
-      "source": "```\natoms (data)  \u2192  engine (runtime)  \u2192  painted (surface)  \u2192  apps (CLI)\nFact, Spec        Tick, Vertex         Block, Lens          loops/hlab/strange-loops\n```\n\npainted is a library of its own: `atoms`, `engine` and the apps (`loops`, `hlab`, `strange-loops`) live outside this repository. painted renders whatever comes out of them \u2014 it doesn't know about loops concepts, just declared meaning (roles, tags, severities), zoom levels, and terminal cells.\n",
+      "source": "```\natoms (data)  \u2192  engine (runtime)  \u2192  painted (surface)  \u2192  apps (CLI)\nFact, Spec        Tick, Vertex         Block, Picture       loops/hlab/strange-loops\n```\n\npainted is a library of its own: `atoms`, `engine` and the apps (`loops`, `hlab`, `strange-loops`) live outside this repository. painted renders whatever comes out of them \u2014 it doesn't know about loops concepts, just declared meaning (roles, tags, severities), zoom levels, and terminal cells.\n",
       "title": "abstraction-chain"
     },
     "frag:frozen-state#full#fragment": {

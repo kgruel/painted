@@ -7,13 +7,13 @@ A semantic renderer for the terminal, built on cell buffers: declare what your o
 <!-- docgen:begin frag:abstraction-chain -->
 ```
 atoms (data)  →  engine (runtime)  →  painted (surface)  →  apps (CLI)
-Fact, Spec        Tick, Vertex         Block, Lens          loops/hlab/strange-loops
+Fact, Spec        Tick, Vertex         Block, Picture       loops/hlab/strange-loops
 ```
 
 painted is a library of its own: `atoms`, `engine` and the apps (`loops`, `hlab`, `strange-loops`) live outside this repository. painted renders whatever comes out of them — it doesn't know about loops concepts, just declared meaning (roles, tags, severities), zoom levels, and terminal cells.
 <!-- docgen:end -->
 
-**Two concerns, one contract.** painted has a rendering library (Block, Style, compose, lenses, writer) and a CLI framework (run_cli, CliRunner, context detection, mode dispatch). The contract between them is `Block` — your lens produces Blocks, the framework delivers them. Levels 0-1 below are pure renderer. Level 2 is the CLI framework. Levels 3-4 are specialized delivery mechanisms.
+**Two concerns, one contract.** painted has a rendering library (Block, Style, compose, pictures, writer) and a CLI framework (run_cli, CliRunner, context detection, mode dispatch). The contract between them is `Block` — your picture or renderer produces Blocks, the framework delivers them. Levels 0-1 below are pure renderer. Level 2 is the CLI framework. Levels 3-4 are specialized delivery mechanisms.
 
 ---
 
@@ -22,20 +22,18 @@ painted is a library of its own: `atoms`, `engine` and the apps (`loops`, `hlab`
 **Trigger**: I have unfamiliar data and want a quick first look.
 
 ```python
-from painted import Zoom, paint
+from painted import paint
 
 data = {"status": "ok", "items": 42}
-paint(data)                               # transcribes its declared shape
-paint(data, zoom=Zoom.FULL)               # nested values in detail too
-paint(data, zoom=Zoom.MINIMAL)            # one-liner
+paint(data)                               # what it says it is
+paint(data, depth=3)                      # everything, as -vv
+paint(data, depth=0)                      # one row, as -q
 ```
 
-`paint()` transcribes what a value declares — dict → key/value, list → items, a
-dataclass/Enum → its fields — recursively, and never invents a shape a value
-didn't declare (a bare list is items, not a chart; that claim needs
-`lens=chart_lens`). It's the recurring verb the whole stack renders through,
-from this one-liner up to a full TUI — the same call, more fidelity at each
-level. The right starting point 80% of the time.
+`paint()` shows a value as what it says it is: a dict as its fields, a list as its
+items, several of one of your classes as a table. A list of numbers isn't a chart
+until you say so, with `paint(Chart(numbers))`. The right starting point 80% of the
+time.
 
 **Don't reach for yet**: Block, join, border, run_cli.
 
@@ -92,8 +90,9 @@ You provide `renderer(data, fidelity, width) → Block` — the renderer contrac
 disclosure spec, and the width offered at delivery time (`None` off a TTY —
 natural sizing, never a fabricated column count) — and `fetch() → data`. The
 framework handles zoom/format/mode automatically. Declaring neither `renderer=`
-nor `render=` installs the framework's own transcription default, so
-`run_cli(argv, fetch=fetch)` alone still renders something honest. The older
+nor `render=` leaves the drawing to painted, so
+`run_cli(argv, fetch=fetch)` alone shows what `fetch` returned, as `paint()` would, and
+`picture=Table` (or a function from the data to a picture) says which picture instead. The older
 `render(ctx, data) → Block` shape (reading `ctx.width`/`ctx.zoom` off a full
 `CliContext`) is still accepted as `render=` — a compatibility window, not a
 capability tier: mode, TTY state, and lifecycle are host-selection material
@@ -307,7 +306,7 @@ See `tui/CLAUDE.md` for the interactive app subsystem.
 width is a two-part contract: *width-aware* — wcwidth counts display columns, so a block's display width is not `len()`; and *honors-width* — a passed `width` is *exact*, clipping or padding by default (pass `wrap=Wrap.CHAR`/`Wrap.WORD` to reflow), omitted for natural sizing.
 <!-- docgen:end -->
 - **Style is composable**: `Style(fg="green", bold=True)`.
-- **Zoom propagates**: render functions receive zoom level, bifurcate detail.
+- **Depth propagates**: renderers and pictures receive `fidelity.depth` and show more or less by it.
 - **Format auto-detects**: TTY → ANSI, pipe → PLAIN.
 
 ## Diagnostics
@@ -343,8 +342,8 @@ painted.install()                                          # uncaught tracebacks
 
 ### Say what your data is
 
-`painted.meaning` puts it on your own classes, once, and `paint()`, `table_lens`,
-`tree_lens` and `data_explorer` read it from there.
+`painted.meaning` puts it on your own classes, once, and `paint()`, every picture and
+`data_explorer` read it from there.
 
 ```python
 from dataclasses import dataclass
@@ -389,7 +388,7 @@ latency: 340ms
   holds, so give it `State.degraded`, not `"degraded"`. With `from __future__ import
   annotations`, a class made inside a function can't be read either: put it in the module.
 - **Only the showing changes, and it rounds.** Two sizes can both read `954M`. At
-  zoom 3, which is `-vv`, the whole amount is there too: `1.8G (1,900,000,000 bytes)`. `str()`,
+  depth 3, which is `-vv`, the whole amount is there too: `1.8G (1,900,000,000 bytes)`. `str()`,
   `--json`, arithmetic and your own callbacks see what you put in, never the rounded one.
 - **`Vocabulary.of(State, ordered=True)`** gives the same words to whatever takes a vocabulary:
   `Thresholds`, `record_gutter`, `mark_style`. Those know a word by its own name, so look up
@@ -399,32 +398,37 @@ latency: 340ms
 
 ### Show it
 
-Everything here lives in `painted.views`. Reach for it by the problem, not the
-name — that is the order this list is in.
+Reach for it by the problem, not the name: that is the order this list is in.
 
-**I have data to show, and I know what it means** — a *lens*, `fn(data, zoom, width) → Block`:
+**I have data to show**: `paint(value)`, or choose a *picture* of it:
 
 ```python
-from painted.views import table_lens, tree_lens, chart_lens, flame_lens, shape_lens
+from painted import Chart, Flame, Table, Tree, draw, paint
 ```
 
 | I have… | Use | Gives you |
 |---|---|---|
-| rows of records (dicts, dataclasses, NamedTuples) | **`table_lens`** | aligned columns derived from declared fields; int, float and `timedelta` columns right-align (excluding bool/Enum) |
-| nested/hierarchical data | **`tree_lens`** | indented tree with branch glyphs, one level for each step of `zoom` and a count (`deploy [3]`) where it stops; `node_renderer` for custom node content |
-| numbers to compare | **`chart_lens`** | sparkline at zoom 1–2, labeled horizontal bars from zoom 3 |
-| proportions of a whole, nested | **`flame_lens`** | flame-graph segments |
-| no idea yet — exploring | **`shape_lens`** | dispatch by shape. The *inference* lens: use it to explore, never as the spine |
+| several records | **`Table`** | a row for each; `columns=` picks and orders the fields, `more=` are fields from `-v` on |
+| things inside things | **`Tree`** | branches, two levels by default, with a count (`deploy [3]`) where it stops; `node=` draws a node yourself |
+| numbers to compare | **`Chart`** | bars for named numbers or a field of your records; a range and one line for a series |
+| parts of a whole, nested | **`Flame`** | segments as wide as their share |
+| none of these | **`Picture`** | subclass it and return a `Block` from `block(width, fidelity)` |
 
-`table_lens` accepts ordered `Sequence`s of those records, not bare records,
-sets or generators. Wrap a single record in `[record]`. Unsupported rows and
-multiline cells/headers (LF/CR) raise `ContractError`; nothing is silently flattened.
-Other C0/C1 controls, including DEL, become one space each, matching transcription.
-Enum names align left unless `columns=` explicitly overrides alignment.
-Zero-visible-field records show counts at every zoom (`repr=False` remains
-suppressed). `columns=` is a positional override with matching cardinality,
-even at count zoom or on empty input. See the [views guide](views/README.md)
-for the full boundary and `docs/PAINT_DESIGN.md` §3 for its contract.
+A picture reads each value by what it is, so a size is a size in all of them. It isn't drawn
+until it knows its width: `paint()` and `run_cli(picture=…)` do that for you, and
+`picture.block(width)` gives you the `Block` to compose with others. `draw(value)` gives you
+the block of a single value, with the same words, units and colors.
+
+```python
+services = [
+    Service("api", State.ok, Bytes(512_000_000), timedelta(milliseconds=12)),
+    Service("billing", State.degraded, Bytes(1_900_000_000), timedelta(milliseconds=340)),
+]
+paint(Table(services, columns=["name", "state"], more=["latency"]))
+paint(Chart(services, "memory"))
+```
+
+See the [views guide](views/README.md) for each picture's arguments.
 
 **I have a stream of events, logs, or an audit trail** — the record layer:
 
@@ -444,11 +448,10 @@ from painted.views import record_line, record_timeline, record_map, PayloadLens
 `render_fn(state, …) → Block` over frozen state you own:
 
 ```python
-from painted.views import spinner, progress_bar, list_view, table, text_input, data_explorer
+from painted.views import spinner, progress_bar, list_view, text_input, data_explorer
 ```
 
-- **`table`** — the scrolling, selectable table. `table_lens` above is its lens rung:
-  if you are rendering a *static* table, use the lens and skip the state setup.
+- A table with a cursor is a `Table`'s `window(ListState, width, height)`.
 - **`list_view`**, **`data_explorer`** — scrollable list / interactive data browser.
 - **`spinner`**, **`progress_bar`** — animation over `InPlaceRenderer` (Level 3).
 - **`text_input`** — single-line input with a cursor.

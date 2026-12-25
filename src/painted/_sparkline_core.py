@@ -42,7 +42,7 @@ def sparkline_text(
 
     This is an internal helper used by both:
     - ``painted.views.components._sparkline`` (tail semantics + left padding)
-    - ``painted.views.lens.chart.chart_lens`` at ``zoom=1`` (uniform sampling + right padding)
+    - ``painted.views.pictures.chart.Chart``, for a series (uniform sampling + right padding)
     """
     if width <= 0:
         return ""

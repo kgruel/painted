@@ -260,7 +260,7 @@ exact lists are `_LAYERS` in `tests/unit/test_architecture_rules.py`.
 
 | Module | Holds |
 |--------|-------|
-| `meaning.py` | `Words` and senses, `Bytes`, `Count`, `Percent`, and how each reads. Imports only `core/errors.py`, so an app's data classes load no renderer; the lenses and `vocabulary.py` read it |
+| `meaning.py` | `Words` and senses, `Bytes`, `Count`, `Percent`, and how each reads. Imports only `core/errors.py`, so an app's data classes load no renderer; the pictures and `vocabulary.py` read it |
 | `vocabulary.py` | `Role`, `Vocabulary`, `Thresholds`, `mark_style`: meaning to colour. Imports no CLI and makes no flags |
 | `palette.py` | `Palette` (five roles and the `series` ramp) and the presets |
 | `icon_set.py` | `IconSet`, the glyphs, and the ASCII set |
@@ -291,19 +291,19 @@ exact lists are `_LAYERS` in `tests/unit/test_architecture_rules.py`.
 
 | Module | Holds |
 |--------|-------|
-| `views/lens/table.py` | `table_lens`: static records |
-| `views/lens/tree.py` | `tree_lens` |
-| `views/lens/chart.py` | `chart_lens` |
-| `views/lens/flame.py` | `flame_lens` |
-| `views/lens/shape.py` | `shape_lens` (inference), and the transcription `paint` uses |
-| `views/lens/_records.py` | What fields a value declares, shared by the lenses |
+| `views/pictures/_picture.py` | `Picture`: data, and how it is arranged |
+| `views/pictures/table.py` | `Table`, `Column`, `AUTO`, `Fill` |
+| `views/pictures/tree.py` | `Tree` |
+| `views/pictures/chart.py` | `Chart` |
+| `views/pictures/flame.py` | `Flame` |
+| `views/pictures/_default.py` | `draw`, and the picture a value gets when nobody chose one (`paint`, `run_cli`) |
+| `views/pictures/_records.py` | What fields a value declares and how it is written, shared by the pictures |
 | `views/record.py` | `record_line`, `record_timeline`, `record_map`, `PayloadLens`, gutters |
 | `views/big_text.py` | `render_big`, `BigTextFormat` |
 | `views/_traceback.py` | `render_traceback` |
-| `views/_profile.py` | `profile`, `parse_collapsed`: input for `flame_lens` |
+| `views/_profile.py` | `profile`, `parse_collapsed`: input for `Flame` |
 | `views/_frame.py` | `evidence_row`, `assemble_frame`: the row that says more is scrolled off |
 | `views/components/_list_view.py` | `ListState`, `list_view` |
-| `views/components/_table.py` | `TableState`, `Column`, `table` |
 | `views/components/_text_input.py` | `TextInputState`, `text_input` |
 | `views/components/_data_explorer.py` | `DataExplorerState`, `data_explorer` |
 | `views/components/_spinner.py` | `SpinnerState`, `spinner` |
@@ -333,7 +333,6 @@ exact lists are `_LAYERS` in `tests/unit/test_architecture_rules.py`.
 | `cli/prompts.py` | `Prompt`, `Confirm`, `Select`, `Input`, `PromptSession`, behind `ctx.ask` |
 | `cli/_prompt_line.py` | The cooked-mode prompt |
 | `cli/_prompt_cell.py` | The raw-mode prompt, over `ListState` and `TextInputState`; imported lazily |
-| `cli/_transcription.py` | `run_cli`'s default renderer |
 | `cli/stream_surface.py` | `StreamSurface`: a stream, or the host rung, on the alternate screen |
 | `cli/live_meter.py` | `LiveMeter`: what a live frame costs |
 | `cli/_closed_pipe.py` | Ending quietly with 141 when stdout's reader is gone |
