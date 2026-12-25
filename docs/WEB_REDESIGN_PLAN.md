@@ -1,6 +1,6 @@
 # Painted web redesign plan
 
-Status: Wave 4 isolated checkpoint; mandatory review pending; Wave 5 not started
+Status: Waves 1 to 4 merged to main in 0.15.0 (`7aa60ed`, 2026-09-28); Wave 5 not started
 Scope: `web/`, its generated inputs, and the documentation/demo metadata needed to publish it  
 Execution model: root agent owns judgment and integration; Sol and Terra agents implement bounded work packages
 

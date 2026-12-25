@@ -31,19 +31,19 @@ See also:
 
 `Surface` is the async event loop wrapper (alt-screen, keyboard/mouse input, dirty rendering, resize handling).
 
-<!-- docgen:begin py:painted.app:Surface#signature -->
+<!-- docgen:begin py:painted.tui.surface:Surface#signature -->
 ```python
 class Surface:
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.app:Surface.run#signature -->
+<!-- docgen:begin py:painted.tui.surface:Surface.run#signature -->
 ```python
     async def run(self) -> None:
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.app:Surface.handle_key#signature -->
+<!-- docgen:begin py:painted.tui.surface:Surface.handle_key#signature -->
 ```python
     def handle_key(
         self,
@@ -59,7 +59,7 @@ class Surface:
 
 Layers model “modal scopes” (help overlay, search overlay, confirmation dialog). Input routes **top-down**; render paints **bottom-up**.
 
-<!-- docgen:begin py:painted.layer:Layer#definition -->
+<!-- docgen:begin py:painted.tui.layer:Layer#definition -->
 ```python
 @dataclass(frozen=True, slots=True)
 class Layer(Generic[S]):
@@ -77,7 +77,7 @@ class Layer(Generic[S]):
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.layer:process_key#signature -->
+<!-- docgen:begin py:painted.tui.layer:process_key#signature -->
 ```python
 def process_key(
     key: str,
@@ -88,7 +88,7 @@ def process_key(
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.layer:render_layers#signature -->
+<!-- docgen:begin py:painted.tui.layer:render_layers#signature -->
 ```python
 def render_layers(
     state: A,

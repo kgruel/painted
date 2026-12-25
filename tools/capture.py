@@ -1,6 +1,6 @@
 """Shared helpers to capture demo output for tests and docs.
 
-Supports two demo shapes (see tests/golden/CLAUDE.md):
+Supports two demo shapes (see demos/CLAUDE.md):
 - run_cli demos expose `_fetch()` and `_render(data, fidelity, width)` → returns a Block
 - direct-output demos expose standalone functions that write to stdout → returns text
 """

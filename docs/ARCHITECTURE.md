@@ -58,7 +58,7 @@ Buffer (current)           Cells written to grid
 diff(previous, current)
     │
     ▼
-Writer.write_cell(x, y, cell) ──► ANSI sequences
+Writer.write_frame(writes) ────► ANSI sequences
     │
     ▼
 Terminal
@@ -70,7 +70,7 @@ Terminal
 Terminal
     │
     ▼
-KeyboardInput.read() ──────► key: str
+KeyboardInput.get_input() ─► key: str (or MouseEvent → on_mouse)
     │
     ▼
 Surface.on_key(key)
@@ -85,7 +85,7 @@ process_key(key, state, ...) ─► Layer stack routing
     │                         (new_layer_state, new_app_state, action)
     │                              │
     ▼                              ▼
-new AppState ◄──────────────── apply action (Stay/Pop/Push)
+new AppState ◄──────────────── apply action (Stay/Pop/Push/Quit)
 ```
 
 ## Design Principles
@@ -135,23 +135,23 @@ Layers handle input routing and render ordering for modal UI.
 ```python
 class Surface:
     async def run(self):
-        # Enter alternate screen
-        # Initialize buffer
+        # Take the alternate screen (given back however run() ends),
+        # size the buffers, call layout(width, height)
 
         while self._running:
-            event = await self._wait_for_event()
+            if self._resized:
+                self._on_resize()                     # new buffers, layout()
 
-            if event.is_resize:
-                self._buf = Buffer(width, height)
-                self.layout(width, height)
+            while (inp := self._keyboard.get_input()) is not None:
+                ...                                   # on_key(inp) or on_mouse(inp)
 
-            elif event.is_key:
-                self.on_key(event.key)
+            self.update()                             # animations, timers
 
-            self.render()      # state → buffer
-            self._flush()      # diff → terminal
+            if self._dirty:
+                self.render()                         # state → buffer
+                self._flush()                         # diff → Writer.write_frame
 
-        # Exit alternate screen
+            await asyncio.sleep(...)                  # to the frame cap
 ```
 
 ## Component Pattern
@@ -190,6 +190,7 @@ Stay()              # remain active
 Pop()               # remove from stack
 Pop(result=value)   # remove and return result
 Push(layer)         # add new layer on top
+Quit()              # end the app
 ```
 
 ## Module Map
@@ -203,7 +204,7 @@ The source is organized into four subsystems. Each imports only from the ones be
 | **core/** | `block.py` | Block, Wrap |
 | **core/** | `compose.py` | join_horizontal, join_vertical, join_responsive, pad, border, truncate, vslice, Align |
 | **core/** | `writer.py` | Writer, ColorDepth, print_block, write_block_ansi |
-| **core/** | `fidelity.py` | Fidelity(depth, visible, chars, lines), Depth alias |
+| **core/** | `fidelity.py` | Fidelity(depth, visible, chars, lines) |
 | **core/** | `zoom.py` | Zoom IntEnum: MINIMAL(0) SUMMARY(1) DETAILED(2) FULL(3) |
 | **core/** | `buffer.py` | Buffer, BufferView, CellWrite |
 | **core/** | `borders.py` | BorderChars presets, current_borders(), use_borders() |

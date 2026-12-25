@@ -189,7 +189,7 @@ def test_runtime_state_dataclasses_are_frozen() -> None:
 
 
 # =============================================================================
-# Invariant audit remediation guards (docs/plans/2026-05-29-invariant-audit-remediation.md)
+# Invariant audit remediation guards
 #
 # The rules that only locate a site (runtime dependencies, frozen dataclasses,
 # layers, private names) are archpin rules in test_architecture_rules.py. What

@@ -37,11 +37,12 @@ span = Span("hello", Style(fg="green", bold=True))
 class Span:
     text: str
     style: Style = Style()
+    ref: str | None = None      # what the text refers to
 
     @property
     def width(self) -> int:
         # accounts for CJK double-width chars
-        return span_width(self.text)
+        return display_width(self.text)
 ```
 
 [spacer]
@@ -50,18 +51,25 @@ class Span:
 
 [zoom:2]
 
-from `painted/span.py`
+from `painted/core/span.py`
 
 [spacer]
 
-<!-- docgen:begin py:painted.span:Span#definition -->
+<!-- docgen:begin py:painted.core.span:Span#definition -->
 ```python
 @dataclass(frozen=True, slots=True)
 class Span:
-    """A run of text with a single style."""
+    """A run of text with a single style — and optionally a single denotation.
+
+    ``ref`` is the per-cell denotation channel (see ``docs/REFS_DESIGN.md``)
+    stamped at the text-primitive rung: every cell this span's characters
+    produce carries it, through ``to_block``, ``wrap`` (across line breaks),
+    and ``paint`` alike — the same way the span's style rides its characters.
+    """
 
     text: str
     style: Style = Style()
+    ref: str | None = None
 
     @property
     def width(self) -> int:

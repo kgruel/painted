@@ -18,9 +18,9 @@ This enables:
 - Efficient diffing (compare previous vs current)
 - Simple reasoning (no hidden mutations)
 
-## The Three Layers
+## The Four Layers
 
-painted has three conceptual layers, each with its own pattern:
+painted has four conceptual layers, each with its own pattern:
 
 ### 1. Rendering Primitives
 
@@ -46,7 +46,7 @@ class Span:
     text: str
     style: Style
 
-    @cached_property
+    @property
     def width(self) -> int: ...  # derived, not stored
 ```
 
@@ -176,7 +176,7 @@ This keeps state:
 - Lifecycle is tied to parent
 - No independent meaning
 
-Example: `Search` is its own type (query + selected, used by search layer). But `show_help: bool` is just a field (no independent lifecycle).
+Example: `Search` is its own type (query + selected, used by search layer). But an app's own `show_help: bool` is just a field (no independent lifecycle).
 
 ## Actions and Results
 

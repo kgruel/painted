@@ -7,11 +7,13 @@ Profile your app's rendering pipeline and visualize the results as flame graphs 
 Wrap any code block in `profile()`, render the result with `flame_lens`:
 
 ```python
+import asyncio
+
 from painted import paint
 from painted.views import profile, flame_lens
 
 with profile() as result:
-    app.run()
+    asyncio.run(app.run())  # app is your Surface
 
 paint(result[0].flame_dict, lens=flame_lens)
 ```

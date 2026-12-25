@@ -62,5 +62,5 @@ run_cli(
 
 [spacer]
 
-`src/painted/fidelity.py` defines `run_cli`, `CliContext`, `Zoom`, `OutputMode`, and `Format`.
+`painted.cli` exports `run_cli`, `CliContext`, `Zoom`, `OutputMode`, and `Format`.
 

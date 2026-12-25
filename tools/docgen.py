@@ -597,7 +597,7 @@ def main(argv: list[str]) -> int:
     )
     ap.add_argument(
         "--snippets-out",
-        default="docs/.extract/snippets.v1.json",
+        default="docs/.extract/docs-system.v1.json",
         help="Path to write snippet store JSON (repo-relative).",
     )
     ap.add_argument(

@@ -1,32 +1,32 @@
 # web — the painted public site
 
-The public landing + guides + reference site for **painted**, built on **Astro**
-with **React islands** (Phase 2 of `docs/dev/plans/2026-06-01-docs-system-design.md`).
+The public site for **painted**, built on **Astro**: a front page, Learn, Guides,
+Demos and a capability Reference.
 
-**This is a separate publish pipeline.** It has its own Node toolchain, is **NOT**
-part of `./dev check`, and the library never imports it — the package keeps its
-zero-runtime-dependency invariant and this directory never touches it. The one place
-`web/` and the library meet is the generated panels (below), and that seam is gated.
+**This is a separate publish pipeline.** It has its own Node toolchain, `./dev check`
+doesn't build it, and the library never imports it — the package keeps its
+zero-runtime-dependency invariant and this directory never touches it. `web/` and the
+library meet at the generated files (below), and that seam is gated.
 
 ## The one load-bearing invariant
 
 Anywhere the site shows painted's **actual output**, that output is **real library
 output** — captured by `tools/outputgen.py` through `render_html` (cells → HTML) and
-committed as `.html` under `src/generated/panels/`. The site is the load-bearing
-dogfood: it shows what painted *actually renders*, not a recreation. The Design kit
-(styles, hero) is a **cosmetic** recreation for brand/mocks **only** and must never
-claim "this is what painted renders." Keep real-output surfaces on the real path.
+committed under `src/generated/`. The site shows what painted *actually renders*, not a
+recreation. The one exception is the `PaintedSurface` island on `/walkthrough`, a
+cosmetic mock that must never claim "this is what painted renders."
 
 ## Layout — authored vs generated
 
 | Path | Kind | Notes |
 |------|------|-------|
-| `src/pages/{index,walkthrough,reference}.astro` | **authored** | the three shipped pages; `walkthrough`/`reference` are pure `?raw` consumers of the panels |
-| `src/layouts/Base.astro` | **authored** | shell: tokens + terminal defaults + font import |
-| `src/components/PaintedSurface.jsx` | **vendored** | the hero island, verbatim from the Design kit |
-| `src/styles/colors_and_type.css` | **vendored** | painted design tokens (from the Design kit); the ANSI-16 block is byte-exact to `core/_color.py` |
+| `src/pages/` | **authored** | `index`, `learn/`, `guides/`, `demos/`, `reference`, `about/`, `docs/[slug]`, `walkthrough`; `prototypes/home` is a leftover design draft |
+| `../docs/guides/` | **authored** | the guide pages' prose, loaded as a content collection (`src/content.config.ts`) |
+| `src/layouts/`, `src/components/`, `src/data/` | **authored** | shell, parts and the learning paths |
+| `src/components/PaintedSurface.jsx`, `src/styles/colors_and_type.css` | **vendored** | from the Design kit; the ANSI-16 block is byte-exact to `core/_color.py` |
 | `src/styles/fonts.css` | **authored** | self-hosted JetBrains Mono (see fonts, below) |
-| `src/generated/panels/*.html` | **generated — do not hand-edit** | 32 real-output panels; see `src/generated/README.md` |
+| `public/media/` | **recorded** | the recordings, rebuilt with `python -m tools.record_media` |
+| `src/generated/` | **generated — do not hand-edit** | panels, doc pages, and the demo, reference and media manifests; see `src/generated/README.md` |
 
 ## Fixing / regenerating a panel
 
@@ -34,17 +34,13 @@ Panels are committed real output, not markup you edit by hand. To change one, ch
 its source (the demo or specimen) and regenerate:
 
 ```sh
-./dev panels        # rewrites src/generated/panels in place (outputgen → committed HTML)
+./dev panels        # rewrites src/generated in place (outputgen → committed HTML)
 ```
 
-`./dev check`'s **outputgen tier** then verifies the panels match a fresh render — a
-renderer change that forgets to regenerate fails the gate, so internal docs and the
-site can't silently drift. The panel **set** (which demos/specimens, which zoom /
-format / palette) is `PANELS` in `tools/outputgen.py`, not here.
-
-- **Panels how-to + the drift gate:** `src/generated/README.md`
-- **The whole docs/site data flow** (fragments, sentinels, outputgen, the site leg,
-  what deploys): `docs/dev/docs-system-dataflow.md`
+`./dev check`'s **outputgen tier** then verifies the committed files match a fresh
+render — a renderer change that forgets to regenerate fails the gate, so internal docs
+and the site can't silently drift. The panel **set** (which demos/specimens, which
+zoom / format / palette) is `PANELS` in `tools/outputgen.py`, not here.
 
 ## Fonts
 
@@ -70,4 +66,5 @@ npm run preview   # serve ./dist/ locally
 
 ## Not yet built
 
-Guides as content collections, API tables, Pagefind search.
+API tables, search. What the redesign planned and hasn't done is Wave 5 in
+`../docs/WEB_REDESIGN_PLAN.md`.

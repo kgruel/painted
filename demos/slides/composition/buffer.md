@@ -44,29 +44,29 @@ paint into views without bounds checking
 
 [zoom:2]
 
-from `painted/buffer.py`
+from `painted/core/buffer.py`
 
 [spacer]
 
-<!-- docgen:begin py:painted.buffer:Buffer.put#signature -->
+<!-- docgen:begin py:painted.core.buffer:Buffer.put#signature -->
 ```python
     def put(self, x: int, y: int, char: str, style: Style) -> None:
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.buffer:Buffer.put_text#signature -->
+<!-- docgen:begin py:painted.core.buffer:Buffer.put_text#signature -->
 ```python
-    def put_text(self, x: int, y: int, text: str, style: Style) -> None:
+    def put_text(self, x: int, y: int, text: str, style: Style, ref: str | None = None) -> None:
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.buffer:Buffer.fill#signature -->
+<!-- docgen:begin py:painted.core.buffer:Buffer.fill#signature -->
 ```python
     def fill(self, x: int, y: int, w: int, h: int, char: str, style: Style) -> None:
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.buffer:Buffer.region#signature -->
+<!-- docgen:begin py:painted.core.buffer:Buffer.region#signature -->
 ```python
     def region(self, x: int, y: int, w: int, h: int) -> BufferView:
 ```
