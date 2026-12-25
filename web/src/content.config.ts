@@ -2,7 +2,7 @@ import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
 import { z } from "astro/zod";
 
-const altitude = z.enum(["paint", "compose", "lens", "cli", "live", "surface"]);
+const altitude = z.enum(["paint", "compose", "picture", "cli", "live", "surface"]);
 
 const guides = defineCollection({
   loader: glob({

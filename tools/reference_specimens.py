@@ -2,7 +2,7 @@
 """Reference catalog — real painted specimens for the public site's /reference page.
 
 Each constant here is a `Block` built from painted's *real* API: actual
-components, lenses, palettes, borders, glyph sets. `tools/outputgen.py` captures
+components, pictures, palettes, borders, glyph sets. `tools/outputgen.py` captures
 them through `render_html` (cells → HTML) and writes one committed fragment per
 card under the site's `generated/panels/` dir, where the Astro `/reference` page
 imports them as `?raw`.
@@ -30,6 +30,8 @@ terminal — the same Blocks the site renders.
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from painted import (
     ASCII,
     ASCII_ICONS,
@@ -41,7 +43,6 @@ from painted import (
     NORD_PALETTE,
     PAINTED_PALETTE,
     ROUNDED,
-    Align,
     Block,
     IconSet,
     Line,
@@ -54,24 +55,24 @@ from painted import (
     use_icons,
     use_palette,
 )
+from painted.meaning import Bytes, Words, bad, good, warn
 from painted.views import (
     BRAILLE,
     DOTS,
     LINE,
     BigTextFormat,
-    Column,
+    Chart,
     ListState,
     ProgressState,
     SpinnerState,
-    TableState,
-    chart_lens,
+    Table,
+    Tree,
+    draw,
     list_view,
     progress_bar,
     render_big,
     sparkline,
     spinner,
-    table,
-    tree_lens,
 )
 
 # The palette the site renders under: vivid truecolor, matching the walkthrough's
@@ -95,23 +96,25 @@ def _style_desc(style: Style) -> str:
 # --- Components ---------------------------------------------------------------
 
 
+class _State(Words):
+    ok = good
+    degraded = warn
+    down = bad
+
+
 def _comp_table() -> Block:
-    """table() — header, separator, reverse-video selection (views/components)."""
+    """Table — a row for each record, with the row a ListState is at marked (views/pictures)."""
+    ms = timedelta(milliseconds=1)
+    services = [
+        {"name": "api-gateway", "state": _State.ok, "latency": 12 * ms},
+        {"name": "auth-svc", "state": _State.ok, "latency": 31 * ms},
+        {"name": "cache", "state": _State.degraded, "latency": 140 * ms},
+        {"name": "worker-pool", "state": _State.down},
+    ]
     with use_palette(_SITE_PALETTE):
-        p = current_palette()
-        columns = [
-            Column(Line.plain("name"), 11),
-            Column(Line.plain("status"), 8),
-            Column(Line.plain("latency"), 7, Align.END),
-        ]
-        rows = [
-            [Line.plain("api-gateway"), Line.plain("ok", p.success), Line.plain("12ms")],
-            [Line.plain("auth-svc"), Line.plain("ok", p.success), Line.plain("31ms")],
-            [Line.plain("cache"), Line.plain("degraded", p.warning), Line.plain("140ms")],
-            [Line.plain("worker-pool"), Line.plain("down", p.error), Line.plain("—")],
-        ]
-        state = TableState().with_count(len(rows)).move_to(1)  # select auth-svc
-        return table(state, columns, rows, visible_height=len(rows))
+        table = Table(services)
+        state = ListState().with_count(len(services)).move_to(1)  # select auth-svc
+        return table.window(state, width=table.block().width, height=len(services) + 2)
 
 
 def _comp_buttons() -> Block:
@@ -172,7 +175,7 @@ def _comp_card() -> Block:
 
 
 def _comp_chart() -> Block:
-    """chart_lens — {label: number} dict to labeled horizontal bars at zoom 3 (views/lens/chart.py)."""
+    """Chart — a bar for each number, from zero on one scale (views/pictures)."""
     data = {
         "us-east": 820,
         "us-west": 540,
@@ -180,10 +183,9 @@ def _comp_chart() -> Block:
         "ap-south": 310,
         "sa-east": 190,
     }
-    # chart_lens reads only the IconSet (bar glyphs), never the palette: every
-    # cell is emitted with bare Style(). So no use_palette wrapper here — it
-    # would be inert and falsely imply palette-theming the lens never applies.
-    return chart_lens(data, zoom=3, width=40)
+    # A Chart reads only the IconSet (bar glyphs), never the palette, so there is
+    # no use_palette wrapper here.
+    return Chart(data).block(40)
 
 
 def _comp_listview() -> Block:
@@ -307,44 +309,32 @@ def _comp_spinner() -> Block:
 
 
 def _comp_tree() -> Block:
-    """tree_lens — branch chars from the lens, styled name+size via node_renderer (views/lens/tree.py)."""
-    KB, MB = 1024, 1024 * 1024
-
-    def _human_size(n: int) -> str:
-        if n >= MB:
-            return f"{n / MB:.1f}M"
-        if n >= KB:
-            return f"{n / KB:.0f}K"
-        return f"{n}B"
+    """Tree — painted's branches, with each node drawn by node= (views/pictures)."""
+    KB = 1024
 
     def _dir_total(node: object) -> int:
-        if isinstance(node, tuple) and len(node) == 2:  # (label, children) root form
-            return _dir_total(node[1])
         if isinstance(node, dict):
             return sum(_dir_total(v) for v in node.values())
-        return node if isinstance(node, (int, float)) else 0  # type: ignore[return-value]
+        return node if isinstance(node, int) else 0
 
     with use_palette(_SITE_PALETTE):
         p = current_palette()
 
         def node_renderer(key: str, value: object, depth: int) -> Block:
-            is_dir = isinstance(value, (dict, tuple))
+            is_dir = isinstance(value, dict)
             name = f"{key}/" if is_dir else key
             return join_horizontal(
                 Block.text(name, p.accent if is_dir else p.muted),
-                Block.text(f"  {_human_size(int(_dir_total(value)))}", p.muted),
+                draw(Bytes(_dir_total(value))),
+                gap=2,
             )
 
-        # Tuple (label, children) root form avoids the lens's synthetic "root" node.
-        tree = (
-            "painted",
-            {
-                "src": {"core": 840 * KB, "views": 610 * KB, "tui": 390 * KB},
-                "tests": {"unit": 520 * KB, "property": 460 * KB},
-                "demos": {"examples": 720 * KB, "patterns": 480 * KB},
-            },
-        )
-        return tree_lens(tree, zoom=4, width=32, node_renderer=node_renderer)
+        tree = {
+            "src": {"core": 840 * KB, "views": 610 * KB, "tui": 390 * KB},
+            "tests": {"unit": 520 * KB, "property": 460 * KB},
+            "demos": {"examples": 720 * KB, "patterns": 480 * KB},
+        }
+        return Tree(tree, name="painted", node=node_renderer).block(32)
 
 
 # --- Colors -------------------------------------------------------------------
@@ -708,7 +698,7 @@ FROZEN_CAPABILITY_FAMILIES: dict[str, tuple[str, ...]] = {
         "width",
         "wrapping",
     ),
-    "lenses-and-views": ("lenses", "views"),
+    "pictures-and-views": ("pictures", "views"),
     "data-and-controls": (
         "tables",
         "records",
@@ -809,15 +799,15 @@ REFERENCE_FAMILIES: tuple[dict[str, object], ...] = (
         ),
     },
     {
-        "id": "lenses-and-views",
+        "id": "pictures-and-views",
         "title": "Turn data into views",
-        "summary": "Lenses choose a representation from data, detail, and width; views provide reusable render shapes.",
+        "summary": "A picture says how data is arranged, at a given width and depth; views are reusable parts.",
         "entries": (
             {
-                "id": "lenses-and-views",
-                "title": "Lenses and reusable views",
-                "summary": "Two genuine lenses render a numeric mapping and a hierarchy as terminal blocks.",
-                "covers": ("lenses", "views"),
+                "id": "pictures-and-views",
+                "title": "Pictures and reusable views",
+                "summary": "A Chart of a numeric mapping and a Tree of a hierarchy, as terminal blocks.",
+                "covers": ("pictures", "views"),
                 "mode": "specimen",
                 "specimen_ids": ("comp_chart", "comp_tree"),
             },
@@ -831,7 +821,7 @@ REFERENCE_FAMILIES: tuple[dict[str, object], ...] = (
             {
                 "id": "tables",
                 "title": "Tables",
-                "summary": "Columns, alignment, selection state, and visible rows rendered by table().",
+                "summary": "Columns, alignment, selection state, and visible rows rendered by a Table's window().",
                 "covers": ("tables",),
                 "mode": "specimen",
                 "specimen_ids": ("comp_table",),

@@ -1,4 +1,4 @@
-export type AltitudeId = "paint" | "compose" | "lens" | "cli" | "live" | "surface";
+export type AltitudeId = "paint" | "compose" | "picture" | "cli" | "live" | "surface";
 
 export interface AltitudeStep {
   id: AltitudeId;
@@ -15,9 +15,9 @@ export const altitudeSteps: AltitudeStep[] = [
     title: "Paint a value",
     shortTitle: "paint",
     summary:
-      "Begin with paint(), the direct path from a Python value to terminal output. Declared shapes are transcribed; an explicit lens interprets when you need more meaning.",
+      "Begin with paint(), the direct path from a Python value to terminal output. A value is shown as what it says it is; a picture arranges it another way when you ask.",
     outcome: "Deliver useful output without first building a CLI or application shell.",
-    contract: "paint(subject, *, zoom=None, lens=None, file=None)",
+    contract: "paint(subject, *, depth=1, file=None)",
   },
   {
     id: "compose",
@@ -29,22 +29,22 @@ export const altitudeSteps: AltitudeStep[] = [
     contract: "Block → compose → Block",
   },
   {
-    id: "lens",
-    title: "Declare a lens",
-    shortTitle: "lens",
+    id: "picture",
+    title: "Choose a picture",
+    shortTitle: "picture",
     summary:
-      "Use a lens when raw data needs an explicit visual interpretation. A lens receives only the data, a zoom level, and the available width, and returns a Block.",
-    outcome: "Separate domain meaning from terminal delivery while keeping the rendering rule pure.",
-    contract: "lens(data, zoom, width) → Block",
+      "Table, Tree, Chart and Flame arrange your data; a subclass of Picture is one of your own. A picture draws itself once it knows its width and how much to show, and returns a Block.",
+    outcome: "Keep what a value means apart from how it is arranged and where it is delivered.",
+    contract: "picture.block(width, fidelity) → Block",
   },
   {
     id: "cli",
-    title: "Put the lens behind a CLI",
+    title: "Put the picture behind a CLI",
     shortTitle: "CLI",
     summary:
-      "run_cli uses a broader renderer contract: it compiles declared flags into Fidelity, resolves format and mode, and offers current width at delivery time. A renderer can pass fidelity.depth to a zoom-based lens.",
+      "run_cli uses a broader renderer contract: it compiles declared flags into Fidelity, resolves format and mode, and offers current width at delivery time. picture= says which picture to draw; renderer= draws it all yourself.",
     outcome: "Gain quiet, verbose, plain, JSON, and help behavior around one renderer.",
-    contract: "renderer(data, fidelity, width) → Block",
+    contract: "run_cli(argv, fetch=…, picture=…)",
   },
   {
     id: "live",
@@ -111,10 +111,10 @@ export const internalRungs: InternalRung[] = [
     altitude: "compose",
   },
   {
-    id: "lens",
-    name: "Lens",
-    summary: "A pure (data, zoom, width) → Block function for explicit visual interpretation.",
-    altitude: "lens",
+    id: "picture",
+    name: "Picture",
+    summary: "Data and how it is arranged; it draws a Block once it knows the width and depth.",
+    altitude: "picture",
   },
   {
     id: "surface",

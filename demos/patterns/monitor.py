@@ -5,7 +5,8 @@ A host's vitals (cpu/mem/disk/net) rendered at every zoom through run_cli.
 The same data and the same render function; the flag picks the surface — the
 code never switches on a mode. Bars are colored by *severity* through the
 ambient Palette, so the look follows `use_palette()` (DEFAULT → named colors,
-PAINTED → vivid hues, MONO → modifiers).
+PAINTED → vivid hues, MONO → modifiers). ``Vitals`` is a picture of them, so
+``paint(Vitals(data))`` draws the same thing without a command line.
 
     uv run demos/patterns/monitor.py -q     # worst-first, one line
     uv run demos/patterns/monitor.py        # labeled severity bars
@@ -15,8 +16,9 @@ PAINTED → vivid hues, MONO → modifiers).
 from __future__ import annotations
 
 import sys
+from dataclasses import dataclass
 
-from painted import Block, Fidelity, Style, join_horizontal, join_vertical, truncate
+from painted import Block, Fidelity, Picture, Style, join_horizontal, join_vertical, truncate
 from painted.cli import run_cli
 from painted.views import current_palette
 
@@ -111,6 +113,23 @@ def render_verbose(data: dict[str, int], width: int | None) -> Block:
     return truncate(block, width) if width is not None else block
 
 
+# --- The picture: what paint(), run_cli and a Surface all draw ---
+
+
+@dataclass(frozen=True)
+class Vitals(Picture):
+    """A host's vitals as severity bars, one line at -q and with detail from -v."""
+
+    data: dict[str, int]
+
+    def block(self, width: int | None = None, fidelity: Fidelity = Fidelity()) -> Block:
+        if fidelity.depth <= 0:
+            return render_minimal(self.data, width)
+        if fidelity.depth >= 2:
+            return render_verbose(self.data, width)
+        return render_standard(self.data, width)
+
+
 # --- run_cli integration ---
 
 
@@ -119,18 +138,13 @@ def _fetch() -> dict[str, int]:
 
 
 def _render(data: dict[str, int], fidelity: Fidelity, width: int | None) -> Block:
-    z = fidelity.depth
-    if z <= 0:
-        return render_minimal(data, width)
-    if z >= 2:
-        return render_verbose(data, width)
-    return render_standard(data, width)
+    return Vitals(data).block(width, fidelity)
 
 
 def main() -> int:
     return run_cli(
         sys.argv[1:],
-        renderer=_render,
+        picture=Vitals,
         fetch=_fetch,
         description=__doc__,
         prog="monitor.py",

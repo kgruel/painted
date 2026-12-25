@@ -338,15 +338,15 @@
       "name": "rendering",
       "slug": "rendering",
       "title": "Rendering",
-      "summary": "Rendering patterns — three ways to control how data becomes output.",
+      "summary": "Pictures — the same records as a table, a chart, a tree, and one of your own.",
       "source": "demos/patterns/rendering.py",
       "command": "painted demos rendering",
       "checkout_command": "uv run demos/patterns/rendering.py",
       "invocations": [
-        "uv run demos/patterns/rendering.py               # show available patterns",
-        "uv run demos/patterns/rendering.py --explicit     # lens API with zoom",
-        "uv run demos/patterns/rendering.py --custom       # custom render function",
-        "uv run demos/patterns/rendering.py --palette      # palette switching"
+        "uv run demos/patterns/rendering.py -q     # what there is, a line for each picture",
+        "uv run demos/patterns/rendering.py        # all four",
+        "uv run demos/patterns/rendering.py -v     # the table and the cards add latency",
+        "uv run demos/patterns/rendering.py -vv    # every amount exactly"
       ],
       "has_main": true
     },
@@ -376,14 +376,15 @@
       "name": "table",
       "slug": "table",
       "title": "Table",
-      "summary": "Table construction — one table, grown from a fixed grid to a responsive layout.",
+      "summary": "Table — a row for each of your records, grown from fixed columns to a responsive layout.",
       "source": "demos/patterns/table.py",
       "command": "painted demos table",
       "checkout_command": "uv run demos/patterns/table.py",
       "invocations": [
-        "uv run demos/patterns/table.py -q     # the punchline: fixed breaks, responsive adapts",
-        "uv run demos/patterns/table.py        # the full fixed → AUTO → Fill → responsive ladder",
-        "uv run demos/patterns/table.py -vv    # + width ladder, clamps, weights, wide chars",
+        "uv run demos/patterns/table.py -q     # fixed columns are cut off; chosen ones fit",
+        "uv run demos/patterns/table.py        # fixed → AUTO → Fill → responsive",
+        "uv run demos/patterns/table.py -v     # the responsive table at several widths",
+        "uv run demos/patterns/table.py -vv    # + clamps, weights, ellipsis side, wide chars",
         "uv run demos/patterns/table.py -i"
       ],
       "has_main": true
@@ -601,19 +602,6 @@
       "invocations": [
         "uv run demos/examples/harmonograph_lab.py"
       ],
-      "has_main": true
-    },
-    {
-      "id": "examples/lenses",
-      "tier": "examples",
-      "name": "lenses",
-      "slug": "lenses",
-      "title": "Lenses",
-      "summary": "Lenses — tree and chart data visualization.",
-      "source": "demos/examples/lenses.py",
-      "command": "painted demos lenses",
-      "checkout_command": "uv run demos/examples/lenses.py",
-      "invocations": [],
       "has_main": true
     },
     {
@@ -1171,6 +1159,13 @@
       "width": 48
     },
     {
+      "id": "monitor_paint",
+      "fragment": "panels/monitor_paint.html",
+      "source": "demos/patterns/monitor.py",
+      "render_as": "block",
+      "width": 48
+    },
+    {
       "id": "monitor_plain",
       "fragment": "panels/monitor_plain.html",
       "source": "demos/patterns/monitor.py",
@@ -1183,13 +1178,6 @@
       "source": "demos/patterns/monitor.py",
       "render_as": "block",
       "width": 64
-    },
-    {
-      "id": "monitor_transcribe",
-      "fragment": "panels/monitor_transcribe.html",
-      "source": "demos/patterns/monitor.py",
-      "render_as": "block",
-      "width": 48
     },
     {
       "id": "monitor_vv",
