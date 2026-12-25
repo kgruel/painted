@@ -250,6 +250,30 @@ def test_an_amount_is_whole_or_its_column_is_gone() -> None:
     assert row_text(Table([row]).block(20), 2) == "xxxxxxxx       … +2c"
 
 
+def test_text_that_says_nothing_in_part_is_whole_or_its_column_is_gone() -> None:
+    columns = [Column("id", min_width=AUTO), "path"]
+    table = Table([["01ABCDEFGH12", "/home/kay/code"]], columns)
+    shown = {width: row_text(table.block(width), 2) for width in (21, 16, 15, 12)}
+    assert shown == {
+        21: "01ABCDEFGH12│/home/k…",
+        16: "01ABCDEFGH12│/h…",
+        15: "01ABCDEFGH12  …",
+        12: " " * 7 + "… +2c",
+    }
+
+
+def test_a_heading_is_cut_at_its_end_whichever_end_of_the_values_is_kept() -> None:
+    column = Column("path", "workspace", 6, ellipsis_side=EllipsisSide.START)
+    block = Table([["code/siftd"]], [column]).block()
+    assert [row_text(block, 0), row_text(block, 2)] == ["works…", "…siftd"]
+
+
+def test_text_has_the_room_of_the_columns_that_are_gone() -> None:
+    row = ["a name to read", 1234567890, 1234567890]
+    table = Table([row], ["name", "a", "b"])
+    assert row_text(table.block(19), 2) == "a name to re… … +2c"
+
+
 # --- Widths, read back from the rule ----------------------------------------------------
 
 words = st.just("nine wide") | st.text(alphabet="ab世", max_size=30)
