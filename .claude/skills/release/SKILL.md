@@ -51,11 +51,12 @@ git checkout main && git merge --no-ff cut-X.Y.Z -m "Merge cut-X.Y.Z: <arc name>
 #    tier asserts the stamp matches the newest released section, so a half-cut fails here.
 ./dev check
 
-# 4. Push, tag, push the tag (both remotes go via origin's push URLs)
-git push origin main
+# 4. Push, tag, push the tag. Two remotes: origin is Kyle's own, github is the public one
+#    that publishes, and neither passes a push on to the other
+git push origin main && git push github main
 git tag vX.Y.Z
 git rev-parse vX.Y.Z HEAD                      # MUST match — the workflow builds the TAG's commit
-git push origin vX.Y.Z
+git push origin vX.Y.Z && git push github vX.Y.Z
 
 # 5. Extract release notes = the changelog section body (between this version's
 #    header and the previous version's header)

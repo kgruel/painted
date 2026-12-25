@@ -40,17 +40,11 @@ interactive *applications* pleasant to build.
 | 6. The interactive host rung | 0.13 |
 | 7. Nothing is left out without saying so | 0.14 |
 | Usability, demos and the site | 0.15 |
+| What a value means, and pictures of data in place of the lenses | 0.16 |
 
-## Next: release what main has — **0.16**
-
-Main holds the rebuilt text and layout floor, argcomplete, `painted.meaning`, `Table`, `Tree`,
-`Chart` and `Flame` in place of the lenses, and help that says what to type. Several of these break something,
-and each says how to migrate. It goes out before `run` starts, so that real tools use
-`painted.meaning` first.
-
-From the site, none of which blocks it: a 404 page, social preview tags, a real surface on
-`/walkthrough` where there is a mock, `prototypes/home` out of the build, and a homepage
-recording with no shell prompt in its first and last frames (accept it or record again).
+From the site, still open: a 404 page, social preview tags, a real surface on `/walkthrough`
+where there is a mock, `prototypes/home` out of the build, and a homepage recording with no
+shell prompt in its first and last frames (accept it or record again).
 
 ## Milestone 8: `run` — **0.17 to 0.19**
 

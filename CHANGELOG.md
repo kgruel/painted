@@ -7,7 +7,7 @@ lives on the release page. This project adheres to
 [Semantic Versioning](https://semver.org/); pre-1.0, minor versions may carry
 breaking changes.
 
-## [Unreleased]
+## [0.16.0] — 2026-12-25
 
 ### Added
 
@@ -21,7 +21,6 @@ breaking changes.
 - **`Block.ref_row(y)` gives the ref of each cell in a row**, beside `row(y)`, or None if the
   block has none.
   ([eec6f32](https://github.com/kgruel/painted/commit/eec6f32))
-
 - **Say what your data means, on your own classes.** `painted.meaning` has `Words` (each
   `good`, `warn`, `bad`, `plain`, `loud` or `quiet`), `Bytes`, `Count` and `Percent`. Such a
   field reads as `degraded` in the warning color, `1.8G`, `48,210` or `83%` wherever painted
@@ -49,7 +48,6 @@ breaking changes.
   renderer alone, and using it no longer loads the CLI or `argparse`; `Fidelity`,
   `Renderer` and `HeightRenderer` stay at the root.
   ([75ed9f4](https://github.com/kgruel/painted/commit/75ed9f4))
-
 - **Breaking: shell completion is [argcomplete](https://github.com/kislyuk/argcomplete)'s,
   and painted's own engine is gone.** `app_parser(COMMANDS)` gives argcomplete one parser
   holding every command, flag, choice and prompt; `build_parser` covers single-command
@@ -116,13 +114,11 @@ breaking changes.
   written out as what they are. `paint()` no longer stops at 20 items or 200 characters, and
   in a file or a pipe it's as wide as it needs to be, as `run_cli` is.
   ([428f79e](https://github.com/kgruel/painted/commit/428f79e))
-
 - **`run_cli` without a renderer shows your data.** It printed `dict[2], dict[2]` for two
   records and never more than 20 of them, also in a pipe. Now it shows what `paint()` does and
   all of it. `-v` opens one more level, `-vv` every level with each amount exactly, such as
   `1.8G (1,900,000,000 bytes)`, and `-q` is one row. `--max-lines` still limits it.
   ([3297508](https://github.com/kgruel/painted/commit/3297508))
-
 - **`-h` says what the parser knows:** a usage line, what is required, the choices, the
   defaults and the name of a flag's value. Long help wraps beside its term where it was cut
   off. A mistake prints the app's own arguments, without every flag painted adds.
