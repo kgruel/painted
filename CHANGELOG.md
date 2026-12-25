@@ -76,6 +76,17 @@ breaking changes.
   `0:00:00.340000`, and it lines up on the right in a table. It rounds; format it yourself
   where every digit matters. ([bcd4a1b](https://github.com/kgruel/painted/commit/bcd4a1b))
 
+- **`run_cli` without a renderer shows your data.** It printed `dict[2], dict[2]` for two
+  records and never more than 20 of them, also in a pipe. Now it shows what `paint()` does and
+  all of it. `-v` opens one more level, `-vv` every level, and `-q` is one row. `--max-lines`
+  still limits it. ([COMMIT](https://github.com/kgruel/painted/commit/COMMIT))
+- **A list of records inside something else is a row for each**, not `dict[2], dict[2]`, in
+  `paint()` and `shape_lens`, and strings in a list are no longer cut to 10 characters.
+  ([COMMIT](https://github.com/kgruel/painted/commit/COMMIT))
+- **`-vv` and `zoom=3` say all of an amount:** `1.8G (1,900,000,000 bytes)`,
+  `340ms (0:00:00.340217)`. There is no limit of 20 items there either.
+  ([COMMIT](https://github.com/kgruel/painted/commit/COMMIT))
+
 ### Fixed
 
 - **`-h` expands `%(default)s` and `%%` in the help strings of `add_args`**, as argparse

@@ -149,7 +149,9 @@ def test_a_count_of_what_is_left_out_is_never_cut(data, zoom: int, count: str) -
     """Half of ``... +120 more`` would be another number."""
     found = set()
     for width in range(1, 260):
-        shown = "\n".join(lines(shape_lens(data, zoom, width, fidelity=Fidelity(zoom, lines=20))))
+        shown = "\n".join(
+            lines(shape_lens(data, zoom, width, fidelity=Fidelity(zoom, lines=20, chars=200)))
+        )
         found |= {*re.findall(r"[+\[](\d+)", shown)}
         assert found <= {count}, width
     assert found == {count}
@@ -379,9 +381,10 @@ def test_the_tags_of_a_set_are_shown_or_counted(size: int, width: int) -> None:
 
 @given(size=st.integers(0, 400), limit=st.integers(0, 60))
 def test_a_long_string_says_how_long_it_was(size: int, limit: int) -> None:
-    row = text(transcribe("x" * size, 2, None, fidelity=Fidelity(chars=limit)))
-    most = limit or 200
-    assert row == ("x" * size if size <= most else "x" * most + f"... [{size} chars]")
+    """No ``Fidelity`` is a sample of it, and a limit of 0 is none."""
+    for fidelity, most in ((Fidelity(chars=limit), limit or size), (None, 200)):
+        row = text(transcribe("x" * size, 2, None, fidelity=fidelity))
+        assert row == ("x" * size if size <= most else "x" * most + f"... [{size} chars]")
 
 
 class Color(enum.IntEnum):
@@ -425,15 +428,35 @@ def test_both_lenses_keep_what_a_value_declares(value: Any, rows: list[str]) -> 
         assert lines(lens(value, 2, 60)) == rows
 
 
-def test_a_value_in_its_containers_row_is_short_but_still_itself() -> None:
-    items = [None, True, 2.5, Color.RED, (1, 2), {1}, {}, [1], "a long string", object]
-    row = "None, True, 2.5, Color.RED, tuple[2], set[1], dict[0], list[1], a long st…, <class 'o…"
+def test_a_value_in_its_containers_row_is_still_itself() -> None:
+    items = [None, True, 2.5, Color.RED, (), {}, [], "a string of some length", object]
+    row = "None, True, 2.5, Color.RED, (), {}, [], a string of some length, <class 'object'>"
     assert lines(transcribe(items, 1, None)) == [row]
     within = Fidelity(depth=1, lines=5, chars=4)
     assert lines(transcribe({"k": Color.RED, "s": "longer"}, 1, None, fidelity=within)) == [
         "k: Color.RED, s: lon…"
     ]
     assert lines(transcribe(Color.RED, 2, 6)) == ["Color…"]
+
+
+def test_a_list_of_records_is_a_row_for_each() -> None:
+    people = [Login("ann", "hunter2"), {"user": "bob", "groups": ["a", "b"]}, Size(1, 2)]
+    rows = ["- user: ann", "- user: bob, groups: ['a', 'b']", "- w: 1, h: 2"]
+    assert lines(transcribe(people, 1, None)) == rows
+    indented = [("people: " if n == 0 else " " * 8) + row for n, row in enumerate(rows)]
+    assert lines(transcribe({"people": people, "n": 3}, 2, None)) == [*indented, "n:      3"]
+    # The one name for all of it doesn't use up the depth asked for.
+    opened = lines(transcribe(people, 2, None))
+    assert opened == rows and lines(transcribe({"people": people}, 2, None)) == indented
+    assert lines(shape_lens([{"n": 1}, {"n": 2}], 1, 6)) == ["- n: 1", "- n: 2"]
+
+
+def test_full_leaves_nothing_out() -> None:
+    many = list(range(99))
+    assert len(lines(transcribe(many, 2, None))) == 21
+    assert len(lines(transcribe(many, 3, None))) == 99
+    assert len(lines(transcribe(many, 2, None, fidelity=Fidelity(2)))) == 99
+    assert len(lines(transcribe(many, 3, None, fidelity=Fidelity(3, lines=5)))) == 6
 
 
 def test_only_shape_lens_guesses() -> None:

@@ -245,7 +245,8 @@ latency: 340ms
 - **Only a dataclass says what its plain values are.** A dict or a NamedTuple shows what it
   holds, so give it `State.degraded`, not `"degraded"`. With `from __future__ import
   annotations`, a class made inside a function can't be read either: put it in the module.
-- **Only the showing changes, and it rounds.** Two sizes can both read `954M`. `str()`,
+- **Only the showing changes, and it rounds.** Two sizes can both read `954M`. At
+  zoom 3, which is `-vv`, the whole amount is there too: `1.8G (1,900,000,000 bytes)`. `str()`,
   `--json`, arithmetic and your own callbacks see what you put in, never the rounded one.
 - **`Vocabulary.of(State, ordered=True)`** gives the same words to whatever takes a vocabulary:
   `Thresholds`, `record_gutter`, `mark_style`. Those know a word by its own name, so look up

@@ -3028,14 +3028,14 @@ label=f"{count + 1} {noun} hidden"'''
 [[fault]]
 id = "V9"
 promise = "omission evidence"
-what = "an object in a list is cut to ten characters silently"
-caught_by = ["tests/property/test_lenses.py::test_a_value_in_its_containers_row_is_short_but_still_itself"]
+what = "a list of records is one row that shows nothing of them whole"
+caught_by = ["tests/property/test_lenses.py::test_a_list_of_records_is_a_row_for_each"]
 [[fault.edits]]
 file = "views/lens/shape.py"
 old = '''
-return truncate_ellipsis(" ".join(text_of(item).splitlines()), 10)'''
+    if zoom == 1 and not _holds_records(lst):'''
 new = '''
-return text_of(item)[:10]'''
+    if zoom == 1:'''
 
 [[fault]]
 id = "V10"
@@ -3045,9 +3045,9 @@ caught_by = ["tests/property/test_lenses.py::test_items_past_the_limit_are_count
 [[fault.edits]]
 file = "views/lens/shape.py"
 old = '''
-    truncated = len(lst) - max_items if len(lst) > max_items else 0'''
+(items[:most], len(items) - most) if'''
 new = '''
-    truncated = len(lst) - max_items - 1 if len(lst) > max_items else 0'''
+(items[:most], len(items) - most - 1) if'''
 
 [[fault]]
 id = "V11"
@@ -3930,9 +3930,9 @@ caught_by = ["tests/property/test_lenses.py::test_a_text_budget_is_for_text"]
 [[fault.edits]]
 file = "views/lens/shape.py"
 old = '''
-min(width, max_str) if isinstance(value, str) else width'''
+min(width, max_str) if isinstance(value, str) and max_str else width'''
 new = '''
-min(width, max_str)'''
+min(width, max_str) if max_str else width'''
 
 [[fault]]
 id = "M14"
@@ -4708,3 +4708,27 @@ old = '''
  - kept.width - digits)'''
 new = '''
  - kept.width)'''
+
+[[fault]]
+id = "SAY13"
+promise = "what a value means"
+what = "asked for everything, a rounded amount is only that"
+caught_by = ["tests/unit/test_meaning.py::test_full_says_all_of_an_amount_that_was_rounded"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+    return fidelity is not None and fidelity.depth >= Zoom.FULL'''
+new = '''
+    return fidelity is not None and fidelity.depth > Zoom.FULL'''
+
+[[fault]]
+id = "V29"
+promise = "omission evidence"
+what = "no limit is taken for the sample paint() shows"
+caught_by = ["tests/property/test_lenses.py::test_full_leaves_nothing_out"]
+[[fault.edits]]
+file = "views/lens/shape.py"
+old = '''
+    most = _SAMPLE_ITEMS if fidelity is None else fidelity.lines'''
+new = '''
+    most = (fidelity and fidelity.lines) or _SAMPLE_ITEMS'''

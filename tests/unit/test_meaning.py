@@ -19,7 +19,18 @@ import pytest
 
 from painted import Block, Fidelity, meaning, paint
 from painted.core.errors import DeclarationError
-from painted.meaning import Bytes, Count, Percent, Words, bad, good, reads, understood, warn
+from painted.meaning import (
+    Bytes,
+    Count,
+    Percent,
+    Words,
+    bad,
+    good,
+    exactly,
+    reads,
+    understood,
+    warn,
+)
 from painted.views import flatten, table_lens, tree_lens
 from painted.views.lens import _records
 from painted.views.lens._records import meant_fields, record_fields, record_kinds
@@ -532,3 +543,34 @@ def test_only_a_mark_left_of_a_word_has_its_style() -> None:
     row = tree_lens({"state": State.down}, 1, 11).row(1)
     assert "".join(cell.char for cell in row) == "└─ state: …"
     assert row[-1].style == meant_style(State.down) != row[-3].style
+
+
+# --- The whole amount -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("amount", "said", "all_of_it"),
+    [
+        (Bytes(1_900_000_000), "1.8G", "1,900,000,000 bytes"),
+        (Bytes(-1537), "-1.5K", "-1,537 bytes"),
+        (Bytes(1536), "1.5K", None),
+        (Bytes(5 * 1024**7), "5,120E", None),
+        (timedelta(microseconds=340_217), "340ms", "0:00:00.340217"),
+        (timedelta(seconds=65.4), "1m 5s", "0:01:05.400000"),
+        (timedelta(seconds=1.2), "1.2s", None),
+        (timedelta(microseconds=29), "0.029ms", None),
+        (timedelta(days=2, hours=3), "2d 3h", None),
+        (Percent(0.8341), "83%", "83.41%"),
+        (Percent(0.07), "7%", None),
+        (Percent(1 - 1e-16), ">99%", "99.99999999999999%"),
+        (Count(48_210), "48,210", None),
+        (State.down, "down", None),
+        (5, "5", None),
+    ],
+)
+def test_full_says_all_of_an_amount_that_was_rounded(amount, said, all_of_it) -> None:
+    assert exactly(amount) == all_of_it
+    whole = said if all_of_it is None else f"{said} ({all_of_it})"
+    # However deep it is, and only when it's asked for.
+    assert row_text(transcribe([{"n": amount}], 3, None), 0) == f"- n: {whole}"
+    assert row_text(transcribe([{"n": amount}], 2, None), 0) == f"- n: {said}"

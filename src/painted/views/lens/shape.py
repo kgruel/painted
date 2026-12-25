@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Collection, Sequence
 from datetime import timedelta
 from enum import Enum
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from ...core._text_width import (
     display_width,
@@ -24,27 +24,29 @@ from ._records import (
     whole_items,
 )
 
-if TYPE_CHECKING:
-    from ...core.fidelity import Fidelity
 from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import fit_to_width, join_horizontal, join_vertical
+from ...core.fidelity import Fidelity
 from ...core.span import Line, Span
+from ...core.zoom import Zoom
 from ...icon_set import current_icons
-from ...meaning import Words
+from ...meaning import Words, exactly
+from ...palette import current_palette
 from ...vocabulary import meant_style
 from ..components._line_ellipsis import ellipsize_line
 
-# Sampling limits for large data at zoom >= 2
-_MAX_DICT_ITEMS = 20
-_MAX_LIST_ITEMS = 20
-_MAX_STR_DISPLAY = 200
+# How much of large data a caller gets who asks for no `fidelity` and less than FULL. A
+# `Fidelity` has its own limits, and says 0 is none.
+_SAMPLE_ITEMS = 20
+_SAMPLE_CHARS = 200
 
 # Absolute recursion floor for the built-in path. Zoom-decrement already bounds
 # recursion for well-behaved data, but a high zoom on a deep (or cyclic) structure
 # defeats it — this is the hard stop. At the floor we emit a muted `…` instead of
 # descending.
 _MAX_DEPTH = 6
+EVERY_LEVEL = _MAX_DEPTH + 1  # the zoom that opens all of them
 
 # Container markers, rendered in the palette's muted role.
 _CYCLE_MARKER = "↻ <cycle>"
@@ -54,8 +56,6 @@ _DEPTH_MARKER = "…"
 def _muted_marker(text: str, width: int | None) -> Block:
     """A marker in the palette's muted role (cycle/depth sentinels), width-exact
     when a width is offered and natural when it is ``None``."""
-    from ...palette import current_palette
-
     style = current_palette().muted
     if width is not None and display_width(text) > width:
         text = truncate_ellipsis(text, width)
@@ -83,9 +83,13 @@ def shape_lens(
     Zoom levels (for built-in rendering):
     - 0: minimal (type/count)
     - 1: summary (keys or truncated values)
-    - 2: full (complete representation)
+    - 2: one row for each thing in it, the first 20
+    - 3: all of it, and amounts exactly: ``1.8G (1,900,000,000 bytes)``
 
-    For nested structures, each nesting level reduces effective zoom by 1.
+    For nested structures, each nesting level reduces effective zoom by 1, except a dict
+    whose one value holds records, which is only a label for them. At zoom 1 a
+    record is one row, so a list of records is a row for each. ``fidelity`` has limits of
+    its own (``lines``, ``chars``), in place of the 20.
 
     ``width`` follows the library-wide contract: an ``int`` is exact, ``None`` is
     natural (unconstrained) sizing (the 0.10.1 width law, RENDERER_CONTRACT §4).
@@ -98,7 +102,7 @@ def shape_lens(
     shape. paint() takes it only via an explicit ``lens=shape_lens``; paint()'s
     no-lens default is ``transcribe`` (below), which never infers.
     """
-    return _shape_lens(content, zoom, width, fidelity, frozenset(), 0, infer=True)
+    return _shape_lens(content, zoom, width, _asked(zoom, fidelity), frozenset(), 0, infer=True)
 
 
 def transcribe(
@@ -120,7 +124,16 @@ def transcribe(
     core, RENDERER_CONTRACT §4) — ``None`` propagates recursively so nested values
     size to content too.
     """
-    return _shape_lens(content, zoom, width, fidelity, frozenset(), 0, infer=False)
+    return _shape_lens(content, zoom, width, _asked(zoom, fidelity), frozenset(), 0, infer=False)
+
+
+def _asked(zoom: int, fidelity: Fidelity | None) -> Fidelity | None:
+    """What the caller asked for, which zoom, going down with each level, can't say any more."""
+    return Fidelity(depth=zoom) if fidelity is None and zoom >= Zoom.FULL else fidelity
+
+
+def _asked_for_all(fidelity: Fidelity | None) -> bool:
+    return fidelity is not None and fidelity.depth >= Zoom.FULL
 
 
 def _shape_lens(
@@ -258,6 +271,10 @@ def _render_scalar(
         type_name = type(value).__name__
         return Block.text(type_name, style, width=width)
 
+    if _asked_for_all(fidelity) and exactly(value) is not None:
+        line = Line(tuple(_inline(value, fidelity)))
+        return (line if width is None else ellipsize_line(line, width)).to_block(width)
+
     if zoom == 1:
         # Truncated value
         text = _cut(value, fidelity) if isinstance(value, str) else format_value(value)
@@ -268,13 +285,13 @@ def _render_scalar(
     # zoom >= 2: full value (with length indicator for long strings). The
     # `max_str` cap is a char budget (fidelity.chars), not a width — it applies
     # under natural sizing too; only the final display-width clip is width-gated.
-    max_str = fidelity.chars if fidelity and fidelity.chars > 0 else _MAX_STR_DISPLAY
+    max_str = _SAMPLE_CHARS if fidelity is None else fidelity.chars
     whole = text = format_value(value)
-    if isinstance(value, str) and display_width(text) > max_str:
+    if isinstance(value, str) and 0 < max_str < display_width(text):
         text = truncate(whole, max_str) + f"... [{len(value)} chars]"
     if width is not None and display_width(text) > width:
         # Without the count: cut, it would be a wrong one. Only text has a budget.
-        limit = min(width, max_str) if isinstance(value, str) else width
+        limit = min(width, max_str) if isinstance(value, str) and max_str else width
         text = truncate_ellipsis(whole, limit)
     return Block.text(text, style, width=width)
 
@@ -330,20 +347,17 @@ def _render_dict(
             key_text = truncate_ellipsis(key_text, key_col_width)
         val_col_width = None if width is None else max(1, width - key_col_width)
         key_block = Block.text(key_text, key_style, width=key_col_width)
+        # The one name for what are records is no level of its own.
+        nested_zoom = zoom if _holds_records(value) else max(1, zoom - 1)
         val_block = _shape_lens(
-            value, max(0, zoom - 1), val_col_width, fidelity, seen, depth, infer=infer
+            value, nested_zoom, val_col_width, fidelity, seen, depth, infer=infer
         )
         return join_horizontal(key_block, val_block)
 
     rows: list[Block] = []
     key_style = Style(bold=True)
 
-    # Sample items if too many
-    max_items = fidelity.lines if fidelity and fidelity.lines > 0 else _MAX_DICT_ITEMS
-    items = list(d.items())
-    truncated = len(items) - max_items if len(items) > max_items else 0
-    if truncated:
-        items = items[:max_items]
+    items, left_out = _sampled(list(d.items()), fidelity)
 
     # Calculate key column width (max key length + 2 for ": "). Natural sizing
     # keeps the whole key column (no half-budget cap) and renders values natural.
@@ -366,8 +380,8 @@ def _render_dict(
         row = join_horizontal(key_block, val_block)
         rows.append(row)
 
-    if truncated:
-        footer = _footer(f"... +{truncated} more", width)
+    if left_out:
+        footer = _footer(f"... +{left_out} more", width)
         rows.append(footer)
 
     if not rows:
@@ -400,28 +414,23 @@ def _render_list(
         text = truncate_count(f"{label}[{len(lst)}]", width)
         return Block.text(text, style, width=width)
 
-    if zoom == 1:
-        # First N items inline, comma-separated
-        if not lst:
-            return Block.text("[]", style, width=width)
+    if not lst:
+        return Block.text("[]", style, width=width)
+
+    # One row, unless there are records in it: those are a row each.
+    if zoom == 1 and not _holds_records(lst):
         shown, more = _within_lines(lst, fidelity)
         items: list[Span] = []
         columns = 0
         for item in shown:
-            items.append(Span(_summarize_item(item, fidelity), meant_style(item)))
+            items += _inline(item, fidelity)
             columns += items[-1].width + 2 * (len(items) > 1)  # ", "
             if width is not None and columns > width:
                 return _whole_items(items, width).to_block(width)
         return _with_count(_joined(items), more, width).to_block(width)
 
-    # zoom >= 2: vertical list
-    if not lst:
-        return Block.text("[]", style, width=width)
-
-    # Sample items if too many
-    max_items = fidelity.lines if fidelity and fidelity.lines > 0 else _MAX_LIST_ITEMS
-    truncated = len(lst) - max_items if len(lst) > max_items else 0
-    visible = lst[:max_items] if truncated else lst
+    # A vertical list
+    visible, left_out = _sampled(lst, fidelity)
 
     rows: list[Block] = []
     prefix_width = 2  # "- "
@@ -429,7 +438,9 @@ def _render_list(
 
     for item in visible:
         # Render item recursively with reduced zoom
-        nested_zoom = max(0, zoom - 1)
+        # A record in its one row is what it says. A chart of it would be a guess.
+        infer = infer and zoom > 1
+        nested_zoom = max(1, zoom - 1)
         item_block = _shape_lens(item, nested_zoom, item_width, fidelity, seen, depth, infer=infer)
 
         # Prefix with "- "
@@ -452,8 +463,8 @@ def _render_list(
                 indent_cells.extend(item_block.row(row_idx))
                 rows.append(Block([indent_cells], len(indent_cells)))
 
-    if truncated:
-        footer = _footer(f"... +{truncated} more", width)
+    if left_out:
+        footer = _footer(f"... +{left_out} more", width)
         rows.append(footer)
 
     # Fit to exact width: the "- " prefix can push a row past its budget at narrow
@@ -526,6 +537,17 @@ def _with_count(spans: list[Span], more: str, width: int | None) -> Line:
     return ellipsize_line(line, width, whole_numbers=True)
 
 
+def _holds_records(value: Any) -> bool:
+    """Whether there is anything in ``value`` that has something in it."""
+    return any(child_count(child.value) for child in child_items(value))
+
+
+def _sampled(items: list[Any], fidelity: Fidelity | None) -> tuple[list[Any], int]:
+    """The items that are shown, and how many are not."""
+    most = _SAMPLE_ITEMS if fidelity is None else fidelity.lines
+    return (items[:most], len(items) - most) if 0 < most < len(items) else (items, 0)
+
+
 def _footer(marker: str, width: int | None) -> Block:
     """The row that counts what is left out."""
     text = marker if width is None else fit_marker(marker, width)
@@ -579,25 +601,6 @@ def _inline(value: Any, fidelity: Fidelity | None) -> list[Span]:
             words = sorted(value) if kind is set else value
             end = f",{end}" if kind is tuple and len(value) == 1 else end
             return [Span(start), *_joined([said(word) for word in words]), Span(end)]
+    if _asked_for_all(fidelity) and (exact := exactly(value)) is not None:
+        return [said(value), Span(f" ({exact})", current_palette().muted)]
     return [said(value)]
-
-
-def _summarize_item(item: Any, fidelity: Fidelity | None) -> str:
-    """Create a short summary string for a list item."""
-    if item is None or isinstance(item, (Enum, int, float, timedelta)):
-        return format_value(item)
-    if isinstance(item, str):
-        if fidelity is not None and fidelity.has_char_limit:
-            return _cut(item, fidelity)
-        return truncate_ellipsis(item, 10)
-    if isinstance(item, dict):
-        return f"dict[{len(item)}]"
-    if isinstance(item, list):
-        return f"list[{len(item)}]"
-    if isinstance(item, tuple):
-        # Mirror the list summary; a bare tuple item must not fall through to a
-        # raw repr byte-sliced to 10 chars.
-        return f"tuple[{len(item)}]"
-    if isinstance(item, (set, frozenset)):
-        return f"set[{len(item)}]"
-    return truncate_ellipsis(" ".join(text_of(item).splitlines()), 10)

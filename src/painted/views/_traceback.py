@@ -36,6 +36,7 @@ from ..core._text_width import display_width, truncate_count, truncate_ellipsis
 from ..core.block import Block
 from ..core.cell import Style
 from ..core.compose import fit_to_width, join_horizontal, join_vertical
+from ..core.fidelity import Fidelity
 from ..core.span import Line, Span
 from ..core.zoom import Zoom
 from ..icon_set import current_icons
@@ -335,8 +336,12 @@ def _render_value(value: object, width: int | None) -> Block:
     """
     from .lens.shape import shape_lens
 
+    offered = 40 if width is None else width
     try:
-        return shape_lens(value, int(Zoom.SUMMARY), width if width is not None else 40)
+        block = shape_lens(value, Zoom.SUMMARY, offered)
+        if block.height > 4:  # a list of records, and this is one local of many
+            block = shape_lens(value, Zoom.SUMMARY, offered, fidelity=Fidelity(lines=3))
+        return block
     except Exception:
         return Block.text(_UNREPRESENTABLE, current_palette().muted)
 

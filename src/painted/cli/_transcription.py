@@ -27,12 +27,23 @@ def transcription_renderer(state: object, fidelity: Fidelity, width: int | None)
     It is a *default renderer, not a ``paint()`` call*: ``paint()`` re-derives
     its own width and ANSI from ambient state, which would discard the compiled
     Fidelity and the offered width — painted fabricating facts against itself
-    (§4). This does fidelity adaptation only — maps ``fidelity.depth`` onto the
-    zoom argument and passes the compiled spec through the existing ``fidelity=``
-    keyword *intact*, never decomposed into loose facet kwargs (§1).
+    (§4). This does fidelity adaptation only: it passes the compiled spec through
+    the existing ``fidelity=`` keyword *intact* (§1) and picks the zoom.
+
+    Each depth opens one more level of the data. The default shows what ``paint()``
+    does, ``-v`` a level more, and ``-vv`` every level. ``-q`` is one row: how many
+    there are of a collection, and anything else itself.
+
     ``transcribe`` already carries the ``width: int | None`` law, so a ``None``
     offer (a pipe) transcribes natural. The import is lazy so ``import painted.cli``
     never pays for the views layer on this account."""
-    from ..views.lens.shape import transcribe
+    from ..core.zoom import Zoom
+    from ..views.lens.shape import EVERY_LEVEL, transcribe
 
-    return transcribe(state, fidelity.depth, width, fidelity=fidelity)
+    if fidelity.depth <= Zoom.MINIMAL:
+        zoom = 0 if type(state) in (list, tuple, set, frozenset) else 1
+    elif fidelity.depth < Zoom.FULL:
+        zoom = fidelity.depth + 1
+    else:
+        zoom = max(fidelity.depth, EVERY_LEVEL)
+    return transcribe(state, zoom, width, fidelity=fidelity)
