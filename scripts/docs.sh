@@ -25,7 +25,7 @@ DOCS_ROOTS=(
     src
     demos/CLAUDE.md tests/CLAUDE.md
     docs/PRIMITIVES.md docs/DATA_PATTERNS.md docs/ARCHITECTURE.md
-    docs/ZOOM_PATTERNS.md docs/MODE_RESOLUTION.md docs/DEMO_PATTERNS.md
+    docs/MODE_RESOLUTION.md
 )
 # Dedicated snippet store, kept separate from the orphaned docs/.extract/snippets.v1.json.
 DOCS_STORE="docs/.extract/docs-system.v1.json"

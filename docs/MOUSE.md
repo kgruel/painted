@@ -119,33 +119,6 @@ SGR (1006) mouse mode is widely supported:
 tmux/screen multiplexers which pass through mouse sequences but may need
 configuration.
 
-## How Other Frameworks Handle This
-
-### Textual (Python)
-
-- Unified event model: `MouseDown`, `MouseUp`, `Click`, `MouseMove`, `MouseScrollUp/Down`
-- Events contain: `x`, `y`, `button`, `shift`, `meta`, `ctrl`
-- `Click` includes `chain` for double/triple click detection
-- Mouse capture: `widget.capture_mouse()` routes all events to one widget
-- Scroll events auto-handled by scrollable containers
-
-### Blessed (Python)
-
-- Events come through same `inkey()` as keyboard input
-- Button names include modifiers: `"LEFT"`, `"CTRL_LEFT"`, `"LEFT_RELEASED"`
-- Scroll: `"SCROLL_UP"`, `"SCROLL_DOWN"`
-- Motion: `"MOTION"`, `"LEFT_MOTION"` (drag)
-- `MouseEvent` class with `x`, `y`, `button_value`, `released`, `is_wheel`, `is_motion`
-
-### Common Patterns
-
-1. **Unified input stream** — mouse and keyboard events interleave on stdin
-2. **Event types** — Click, Press, Release, Move, Scroll (not raw button codes)
-3. **Modifiers as flags** — shift/meta/ctrl as booleans, not baked into button
-4. **Coordinates** — 0-indexed for application use (protocol uses 1-indexed)
-5. **Capture mode** — one widget can claim all mouse events temporarily
-6. **Scroll → deltas** — scroll events become +1/-1 deltas for Viewport
-
 ## Implementation in painted
 
 ### Module Locations
@@ -223,6 +196,4 @@ See [HOST_RUNG_DESIGN.md](HOST_RUNG_DESIGN.md) §6 for the `Viewport` API.
 ## References
 
 - [XTerm Control Sequences](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html) — canonical protocol documentation
-- [Textual Input Guide](https://textual.textualize.io/guide/input/) — Textual's mouse handling
-- [Blessed Mouse Docs](https://blessed.readthedocs.io/en/latest/mouse.html) — Blessed's approach
 - [ESPTerm Overview](https://espterm.github.io/docs/espterm-xterm.html) — clear mode summary
