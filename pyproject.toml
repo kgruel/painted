@@ -1,6 +1,6 @@
 [project]
 name = "painted"
-version = "0.15.0"
+version = "0.16.0"
 description = "A semantic renderer for the terminal — declare what output means; flags, help, zoom, and format derive"
 readme = "README.md"
 license = "MIT"
