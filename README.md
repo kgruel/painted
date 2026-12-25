@@ -112,7 +112,7 @@ Zoom (what to show)
   -v, --verbose  Detailed (-v) or full (-vv)
 
 Mode (how to deliver)
-  -i, --interactive  Interactive TUI mode
+  -i, --interactive  Full screen, to scroll through
   --static           Static output, no animation
 
 Format (serialization)
@@ -225,8 +225,9 @@ print_block(card)
 
 ### CLI harness
 
-One render function, three output modes. Pipe gets static, TTY gets live updates,
-`-i` gets full interactive.
+One render function, delivered three ways. A pipe or a terminal gets the output
+printed once; `-i` opens it full screen, where you can scroll it; with a
+`fetch_stream=` (below), a terminal gets live updates.
 
 ```python
 from painted import Block, Fidelity

@@ -3,8 +3,8 @@
 **Status: RATIFIED** (design discussion 2026-07-04; store:
 `sl read project decision/design/declared-vocabularies` and
 `roadmap/vocabularies-doc`). **Build sequence items 1–3 implemented 2026-07-05**
-(the 0.6 arc, branch `declared-vocabularies`); items 4–5 ride the 0.8 paint()
-release and the consumers' own schedules. This is the design of record for the fourth
+(the 0.6 arc, branch `declared-vocabularies`); item 4 was superseded by
+`PAINT_DESIGN.md` §4 (§10), item 5 follows the consumers' own schedules. This is the design of record for the fourth
 meaning channel (**mark**) and for the rule that every color in a painted
 program traces to a declaration. Companion to `docs/FIDELITY_DESIGN.md` —
 that document gave *disclosure* its declaration grammar; this one does the
@@ -23,6 +23,11 @@ the value level**. Four channels:
 | arrangement | `lens=` | how to structure it | painted's (lens contract) |
 | denotation | `ref=` | what it refers to | **app's** (ref schemes) |
 | mark | `mark=` | where it stands | **app's** (declared vocabularies) |
+
+> **Amendment (2026-12-24).** The kwarg column is the proposal. `paint()` takes `zoom=`,
+> `lens=` and `file=`: there is no `paint(mark=)` or `paint(ref=)` (`PAINT_DESIGN.md` §4).
+> A ref rides the subject, on `Span`s and `Block`s, and a lens stamps a mark with
+> `mark_style`.
 
 Adding a channel is a ratification event, not an API addition. Two channels
 take app-open vocabularies; painted owns the *mechanism* — declaration,
@@ -186,7 +191,7 @@ One resolution mechanism, used at every grain:
 ```python
 from painted import mark_style, paint
 
-# entry point — whole-datum marking
+# entry point — whole-datum marking (proposed; never built, §10 item 4)
 paint(record, mark=("freshness", "stale"))
 paint("migration failed", mark="error")       # bare value → built-in severity
 
@@ -204,7 +209,7 @@ if FRESHNESS.cmp(value, "stale") >= 0: ...     # ordered comparison
   the *current palette* (palette/theme override first, declared default
   second). This is the single point meaning becomes color — the analogue of
   `fidelity.shows()`.
-- `paint(x, mark=...)` takes a `(vocabulary, value)` tuple; a bare string is
+- *(Never built, §10 item 4.)* `paint(x, mark=...)` takes a `(vocabulary, value)` tuple; a bare string is
   shorthand into the built-in severity vocabulary only. Explicit over
   implicit: no search across declared vocabularies for a bare value.
 - **Thresholds** generalize `DEFAULT_THRESHOLDS`: a mapping from a numeric

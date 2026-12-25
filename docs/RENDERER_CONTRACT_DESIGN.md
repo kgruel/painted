@@ -274,6 +274,14 @@ the default: transcription consumes depth and the budget facets. The
 budgets apply at every depth that shows values or items; `-q` shows only a
 count.
 
+> **Amendment (2026-12-24): each depth opens one more level.** Depth went straight to the
+> zoom argument, so the default was zoom 1: `run_cli` printed `dict[2], dict[2]` for two
+> records that `paint()`, at zoom 2, showed. Now the default is what `paint()` shows, `-v`
+> opens a level more, and `-vv` every level, with amounts exactly:
+> `1.8G (1,900,000,000 bytes)`. `-q` is one row: how many there are in a list or a set, and anything else
+> itself. And `lines` and `chars` at 0 are no limit, as `Fidelity` says: the 20 items and 200
+> characters `transcribe` stops at are for a caller who gives it no `Fidelity`.
+
 Consequences:
 
 - **A contract-shaped wrapper is mandatory — and it is not sufficient.**

@@ -30,26 +30,24 @@ See also:
 
 Join blocks horizontally or vertically, optionally with alignment and gaps.
 
-<!-- docgen:begin py:painted.compose:Align#definition -->
+<!-- docgen:begin py:painted.core.compose:Align#definition -->
 ```python
 class Align(Enum):
-    START = "start"    # top or left
+    START = "start"  # top or left
     CENTER = "center"
-    END = "end"        # bottom or right
+    END = "end"  # bottom or right
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.compose:join_horizontal#signature -->
+<!-- docgen:begin py:painted.core.compose:join_horizontal#signature -->
 ```python
-def join_horizontal(*blocks: Block, gap: int = 0,
-                    align: Align = Align.START) -> Block:
+def join_horizontal(*blocks: Block, gap: int = 0, align: Align = Align.START) -> Block:
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.compose:join_vertical#signature -->
+<!-- docgen:begin py:painted.core.compose:join_vertical#signature -->
 ```python
-def join_vertical(*blocks: Block, gap: int = 0,
-                  align: Align = Align.START) -> Block:
+def join_vertical(*blocks: Block, gap: int = 0, align: Align = Align.START) -> Block:
 ```
 <!-- docgen:end -->
 
@@ -57,18 +55,31 @@ def join_vertical(*blocks: Block, gap: int = 0,
 
 Padding adds empty space. Borders wrap content, optionally with a title.
 
-<!-- docgen:begin py:painted.compose:pad#signature -->
+<!-- docgen:begin py:painted.core.compose:pad#signature -->
 ```python
-def pad(block: Block, *, left: int = 0, right: int = 0,
-        top: int = 0, bottom: int = 0, style: Style = Style()) -> Block:
+def pad(
+    block: Block,
+    *,
+    left: int = 0,
+    right: int = 0,
+    top: int = 0,
+    bottom: int = 0,
+    style: Style = Style(),
+) -> Block:
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.compose:border#signature -->
+<!-- docgen:begin py:painted.core.compose:border#signature -->
 ```python
-def border(block: Block, chars: BorderChars = ROUNDED,
-           style: Style = Style(), title: str | None = None,
-           title_style: Style | None = None) -> Block:
+def border(
+    block: Block,
+    chars: BorderChars = ROUNDED,
+    style: Style = Style(),
+    title: str | None = None,
+    title_style: Style | None = None,
+    ref: str | None = None,
+    id: object = _ALIAS_UNSET,
+) -> Block:
 ```
 <!-- docgen:end -->
 
@@ -78,13 +89,13 @@ Truncation is the simplest “responsive layout”: cap width, show an ellipsis,
 
 Slicing (`vslice`) is the bridge to scrollable UIs: build a full block, then window into it.
 
-<!-- docgen:begin py:painted.compose:truncate#signature -->
+<!-- docgen:begin py:painted.core.compose:truncate#signature -->
 ```python
-def truncate(block: Block, width: int, ellipsis: str = "…") -> Block:
+def truncate(block: Block, width: int, ellipsis: str | None = None) -> Block:
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.compose:vslice#signature -->
+<!-- docgen:begin py:painted.core.compose:vslice#signature -->
 ```python
 def vslice(block: Block, offset: int, height: int) -> Block:
 ```

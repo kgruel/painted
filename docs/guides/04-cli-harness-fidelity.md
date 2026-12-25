@@ -21,20 +21,48 @@ The fidelity layer standardizes a common CLI UI spectrum:
 
 - **STATIC**: print once and exit (scrolls away)
 - **LIVE**: in-place updates with cursor control
-- **INTERACTIVE**: a full TUI loop (alt screen + keyboard input)
+- **INTERACTIVE**: full screen, to scroll through (`?` lists the keys)
 
 It also standardizes:
 - **Zoom** (`-q`, `-v`, `-vv`) as “detail level”
 - **Format** (`--plain`, `--json`) as “serialization”
 
 See also:
-- `CLAUDE.md`: current API reference (`../../CLAUDE.md`)
+- `src/painted/README.md`: the consumer guide, Level 2 (`../../src/painted/README.md`)
+- `docs/MODE_RESOLUTION.md`: how the delivery mode is chosen (`../MODE_RESOLUTION.md`)
 
 ---
 
+## The renderer
+
+You write two functions. `fetch()` returns your data; `renderer(data, fidelity, width)`
+turns it into a `Block`. `fidelity` says how much to show and `width` is the room on
+offer (`None` off a terminal).
+
+```python
+import sys
+
+from painted import Block, Fidelity
+from painted.cli import run_cli
+
+def fetch() -> dict:
+    return {"status": "ok", "replicas": 3}
+
+def renderer(data: dict, fidelity: Fidelity, width: int | None) -> Block:
+    text = data["status"]
+    if fidelity.depth >= 2:
+        text += f"  {data['replicas']} replicas"
+    return Block.text(text, width=width)
+
+run_cli(sys.argv[1:], renderer=renderer, fetch=fetch)
+```
+
+The older `render=(ctx, data)` form, which reads a `CliContext`, is deprecated and
+removed at 1.0.
+
 ## Core types
 
-<!-- docgen:begin py:painted.fidelity:Zoom#definition -->
+<!-- docgen:begin py:painted.core.zoom:Zoom#definition -->
 ```python
 class Zoom(IntEnum):
     """Detail level for rendering."""
@@ -46,7 +74,7 @@ class Zoom(IntEnum):
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.fidelity:OutputMode#definition -->
+<!-- docgen:begin py:painted.cli.types:OutputMode#definition -->
 ```python
 class OutputMode(Enum):
     """Delivery mechanism."""
@@ -58,7 +86,7 @@ class OutputMode(Enum):
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.fidelity:Format#definition -->
+<!-- docgen:begin py:painted.cli.types:Format#definition -->
 ```python
 class Format(Enum):
     """Serialization format."""
@@ -70,38 +98,36 @@ class Format(Enum):
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.fidelity:CliContext#definition -->
-```python
-@dataclass(frozen=True)
-class CliContext:
-    """Resolved runtime context."""
-
-    zoom: Zoom
-    mode: OutputMode  # Resolved (never AUTO)
-    format: Format  # Resolved (never AUTO)
-    is_tty: bool
-    width: int
-    height: int
-```
-<!-- docgen:end -->
-
 ## Entry point
 
 `run_cli()` is the intended “one call” entry point.
 
-<!-- docgen:begin py:painted.fidelity:run_cli#signature -->
+<!-- docgen:begin py:painted.cli.runner:run_cli#signature -->
 ```python
 def run_cli(
     args: list[str],
-    render: Callable[[CliContext, T], "Block"],
-    fetch: Callable[[], T],
+    render: Callable[[CliContext, T], Block] | None = None,
+    fetch: Callable[..., T] | None = None,
     *,
-    fetch_stream: Callable[[], "AsyncIterator[T]"] | None = None,
+    renderer: Renderer[T] | None = None,
+    height_renderer: HeightRenderer[T] | None = None,
+    fetch_stream: Callable[..., AsyncIterator[T]] | None = None,
     handlers: dict[OutputMode, Callable[[CliContext], R]] | None = None,
     default_zoom: Zoom = Zoom.SUMMARY,
+    default_mode: OutputMode = OutputMode.LIVE,
+    live_delivery: str = "inplace",
+    live_meter: bool = False,
     description: str | None = None,
     prog: str | None = None,
     add_args: Callable[[argparse.ArgumentParser], None] | None = None,
+    help_args: list[HelpArg] | None = None,
+    tags: list[Tag] | None = None,
+    depth_aliases: dict[str, int] | None = None,
+    prompts: list[Prompt] | None = None,
+    budgets: bool = False,
+    build_fidelity: Callable[[argparse.Namespace, Fidelity], Fidelity] | None = None,
+    ref_schemes: Sequence[RefScheme] | Callable[[T], Sequence[RefScheme]] | None = None,
+    on_host_event: HostEventSink | None = None,
 ) -> int:
 ```
 <!-- docgen:end -->
@@ -113,7 +139,7 @@ def run_cli(
 The harness keeps a strict separation:
 
 - your code owns *state fetching* (`fetch` / `fetch_stream`)
-- your code owns *rendering* (`render(ctx, state) -> Block`)
+- your code owns *rendering* (`renderer(data, fidelity, width) -> Block`)
 - painted owns *delivery* (static/live/interactive formatting and terminal behavior)
 
 ## Demo output (fidelity.py)

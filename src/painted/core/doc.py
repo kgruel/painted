@@ -56,7 +56,7 @@ from ._row_ops import cells_from_text
 from ._text_width import display_width
 from .block import Block, Wrap
 from .cell import Style
-from .compose import join_vertical, pad
+from .compose import fit_to_width, join_horizontal, join_vertical, pad
 from .errors import ContractError
 from .fidelity import Fidelity
 from .span import Line, Span
@@ -235,6 +235,7 @@ Node = Section | Prose | Defs | Items | Code | Figure
 
 _INDENT = 2  # spaces a Section indents its body
 _BULLET = "- "
+_READABLE = 16  # columns a definition needs beside its term to be worth wrapping there
 
 
 def _eff(node: Node, depth: int, fidelity: Fidelity) -> int | None:
@@ -382,7 +383,18 @@ def _render_defs(defs: Defs, eff: int, fidelity: Fidelity, width: int | None) ->
     rows: list[Block] = []
     for d in items:
         term = d.term + " " * (col - display_width(d.term))
-        rows.append(_line(d.summary, Style(), width, lead=term))
+        room = None if width is None else width - col
+        if width is None or room is None or _width_of(d.summary) <= room:
+            rows.append(_line(d.summary, Style(), width, lead=term))
+        elif room < _READABLE:  # under its term, then
+            rows.append(Block.text(d.term, Style(), width=width, wrap=Wrap.WORD))
+            inside = max(1, width - _INDENT)
+            summary = _line(d.summary, Style(), inside, wrap=Wrap.WORD)
+            rows.append(fit_to_width(pad(summary, left=_INDENT), width))
+        else:
+            summary = _line(d.summary, Style(), room, wrap=Wrap.WORD)
+            head = Block.text(term, Style(), width=col)
+            rows.append(join_horizontal(head, summary))
         if show_detail and d.detail:
             detail_width = None if width is None else max(0, width - col)
             rows.append(
@@ -463,6 +475,10 @@ def _line(
         # a newline, where line.width would count the break as a column.
         return line.to_block(None)
     return line.wrap(width, wrap=wrap)
+
+
+def _width_of(content: Inline) -> int:
+    return Line(_spans(content, Style())).width
 
 
 def _with_marker(block: Block, marker: str) -> Block:

@@ -9,6 +9,6 @@ Current set:
 - `05-tui-core-surface-layers.md`
 
 Notes:
-- Code blocks in these guides are synced from `src/painted/` via `tools/docgen.py`.
-- `docs/.extract/snippets.v1.json` is the shared artifact for both docs and (later) `demos/tour.py`.
+- Code blocks between `docgen` markers are copied from `src/painted/` by `./dev docs`;
+  `./dev check` fails when one is stale. The tour's slides (`demos/slides/`) are too.
 

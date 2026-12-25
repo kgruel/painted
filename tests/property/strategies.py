@@ -108,7 +108,7 @@ Pair = namedtuple("Pair", "left right")
 
 
 @st.composite
-def nested_data(draw: st.DrawFn, *, numbers: bool = False, flat_lists: bool = False) -> object:
+def nested_data(draw: st.DrawFn, *, numbers: bool = False) -> object:
     """Dicts, lists, tuples and records of values found nowhere else in the data: words
     such as ``w7w``, or ``numbers``. With ``flat_lists``, a list holds only values."""
     count = 100
@@ -120,7 +120,7 @@ def nested_data(draw: st.DrawFn, *, numbers: bool = False, flat_lists: bool = Fa
             count += 1
             return count if numbers else f"w{count}w"
         if kind in ("list", "tuple"):
-            items = [value(0 if flat_lists else depth - 1) for _ in range(draw(st.integers(1, 4)))]
+            items = [value(depth - 1) for _ in range(draw(st.integers(1, 4)))]
             return items if kind == "list" else tuple(items)
         if kind == "dict":
             keys = [value(0) for _ in range(draw(st.integers(1, 3)))]

@@ -90,6 +90,7 @@ STABLE_CORE_SURFACE = frozenset(
         "BudgetFit",
         # Measurement
         "display_width",
+        "truncate_ellipsis",
         # Borders
         "BorderChars",
         "ROUNDED",

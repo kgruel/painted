@@ -10,7 +10,7 @@ atoms (data)  →  engine (runtime)  →  painted (surface)  →  apps (CLI)
 Fact, Spec        Tick, Vertex         Block, Lens          loops/hlab/strange-loops
 ```
 
-Below painted in the monorepo: `libs/atoms/` defines Facts and Specs; `libs/engine/` produces Ticks and stores. Above: `apps/loops/`, `apps/hlab/`, and `apps/strange-loops/` use painted's entry points and lenses for all display. painted renders whatever comes out — it doesn't know about loops concepts, just declared meaning (roles, tags, severities), zoom levels, and terminal cells.
+painted is a library of its own: `atoms`, `engine` and the apps (`loops`, `hlab`, `strange-loops`) live outside this repository. painted renders whatever comes out of them — it doesn't know about loops concepts, just declared meaning (roles, tags, severities), zoom levels, and terminal cells.
 <!-- docgen:end -->
 
 **Two audiences**: If you're *using* painted in an app, see `src/painted/CLAUDE.md` for the consumer API guide. This file is for *contributing to* painted itself.
@@ -225,9 +225,9 @@ docs/
   DATA_PATTERNS.md    # Frozen state + pure functions patterns
   MOUSE.md            # Terminal mouse protocol + painted's mouse API (shipped)
   HOST_RUNG_DESIGN.md # The interactive rung: dual allocation contract, viewport adapter, inward host-event seam, absorbed VIEWPORT_DESIGN.md (implemented 0.13)
-  ZOOM_PATTERNS.md    # Lens zoom propagation patterns
   MODE_RESOLUTION.md  # AUTO mode collapse rules, capability filtering
-  DEMO_PATTERNS.md    # TUI app pattern, demo organization
+  PROFILING.md        # profile() + flame_lens on a painted app
+  DOC_IR_DESIGN.md    # The document tree behind help and `painted docs`, and its HTML publisher (implemented)
   LIVE_DELIVERY_DESIGN.md  # Two-tier live contract; alt-screen LIVE path; giving the terminal back (implemented)
   FIDELITY_DESIGN.md  # Disclosure grammar: Tag declarations, consumption ladder (ratified, implemented)
   COMPLETION_DESIGN.md  # Shell completion: argcomplete reads app_parser/build_parser; what the parser holds and leaves out (implemented)
@@ -241,4 +241,5 @@ docs/
   THINGS_DESIGN.md    # One front door: a dataclass and a finder are the declaration, the command line is their words (PLANNED, drafted 2026-12-23; slice 0, `painted.meaning`, built)
   RENDER_MODEL.md     # The umbrella: semantic-renderer ladder, dual allocation contract, the eight laws, the interaction boundary (RATIFIED 2026-07-10 — design of record; amendments go against its laws)
   RENDER_MODEL_AUDIT.md  # Full evidence tables for the render-model law audit — commit-pinned, reproducible (companion to RENDER_MODEL.md §8)
+  guides/             # Narrative guides, published on the site
 ```

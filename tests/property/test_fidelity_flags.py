@@ -100,18 +100,12 @@ def _words_shown(data):
 
 
 @fewer_examples
-@given(nested_data(flat_lists=True))  # test_a_record_in_a_list_is_shown_at_v
+@given(nested_data())
 def test_more_depth_never_shows_less_of_the_data(data):
     shown = _words_shown(data)
     for less, more in zip(shown, shown[1:], strict=False):
         assert less <= more
     assert shown[-1] == set(re.findall(r"w\d+w", repr(data)))
-
-
-@pytest.mark.xfail(strict=True, reason="-v prints `w1w: dict[1]`; no flag prints its value")
-def test_a_record_in_a_list_is_shown_at_v():
-    _, default, detailed, _ = _words_shown({"w1w": [{"w2w": "w3w"}]})
-    assert default <= detailed
 
 
 @fewer_examples

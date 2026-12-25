@@ -124,6 +124,15 @@ Concretely, a 124-column row carves as `60 + gutter + 60`, and the pieces tile w
 
 **Connects to:** Composed via `join_horizontal`, `join_vertical`, `pad`, `border`, `truncate`, `fit_to_width`. Paints to Buffer/BufferView.
 
+**Text that isn't a Block yet** is measured and cut the same way:
+
+```python
+from painted.core import display_width, truncate_ellipsis
+
+display_width("日本")                       # 4, where len() is 2
+truncate_ellipsis("billing-service", 8)    # "billing…"
+```
+
 ---
 
 ## Span / Line

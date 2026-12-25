@@ -10,7 +10,7 @@ atoms (data)  →  engine (runtime)  →  painted (surface)  →  apps (CLI)
 Fact, Spec        Tick, Vertex         Block, Lens          loops/hlab/strange-loops
 ```
 
-Below painted in the monorepo: `libs/atoms/` defines Facts and Specs; `libs/engine/` produces Ticks and stores. Above: `apps/loops/`, `apps/hlab/`, and `apps/strange-loops/` use painted's entry points and lenses for all display. painted renders whatever comes out — it doesn't know about loops concepts, just declared meaning (roles, tags, severities), zoom levels, and terminal cells.
+painted is a library of its own: `atoms`, `engine` and the apps (`loops`, `hlab`, `strange-loops`) live outside this repository. painted renders whatever comes out of them — it doesn't know about loops concepts, just declared meaning (roles, tags, severities), zoom levels, and terminal cells.
 <!-- docgen:end -->
 
 **Two concerns, one contract.** painted has a rendering library (Block, Style, compose, lenses, writer) and a CLI framework (run_cli, CliRunner, context detection, mode dispatch). The contract between them is `Block` — your lens produces Blocks, the framework delivers them. Levels 0-1 below are pure renderer. Level 2 is the CLI framework. Levels 3-4 are specialized delivery mechanisms.
@@ -117,7 +117,7 @@ The other two axes:
 - **Format** (`--json`/`--plain`): ANSI (TTY default), PLAIN (pipe default), JSON
 - **Mode** (`-i`/`--static`/`--live`): AUTO detects from TTY
 
-Streaming: add `fetch_stream` for live updates. Mode flags follow the honesty rule too: `--live` exists only when `fetch_stream` is declared. `-i` is universal since 0.13 — the **host rung** (`docs/HOST_RUNG_DESIGN.md`) mounts *any* renderer binding into an interactive alt-screen `Surface`, so `-i` always delivers on a TTY (falling back to LIVE off one). A custom INTERACTIVE handler still overrides it, and a `live_delivery="surface"` stream still converges `-i` onto the alt-screen surface.
+Streaming: add `fetch_stream` for live updates. Mode flags follow the honesty rule too: `--live` exists only when `fetch_stream` is declared. `-i` is universal since 0.13 — without a stream, the **host rung** (`docs/HOST_RUNG_DESIGN.md`) mounts *any* renderer binding into an interactive alt-screen `Surface`, so `-i` always delivers on a TTY (falling back to LIVE off one). With a `fetch_stream`, `-i` is the live delivery, on the alt screen under `live_delivery="surface"`. A custom INTERACTIVE handler overrides all of it.
 
 **Don't reach for yet**: Surface, Layer, InPlaceRenderer (unless you need custom animation outside the CLI harness).
 
@@ -245,7 +245,8 @@ latency: 340ms
 - **Only a dataclass says what its plain values are.** A dict or a NamedTuple shows what it
   holds, so give it `State.degraded`, not `"degraded"`. With `from __future__ import
   annotations`, a class made inside a function can't be read either: put it in the module.
-- **Only the showing changes, and it rounds.** Two sizes can both read `954M`. `str()`,
+- **Only the showing changes, and it rounds.** Two sizes can both read `954M`. At
+  zoom 3, which is `-vv`, the whole amount is there too: `1.8G (1,900,000,000 bytes)`. `str()`,
   `--json`, arithmetic and your own callbacks see what you put in, never the rounded one.
 - **`Vocabulary.of(State, ordered=True)`** gives the same words to whatever takes a vocabulary:
   `Thresholds`, `record_gutter`, `mark_style`. Those know a word by its own name, so look up

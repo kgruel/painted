@@ -270,7 +270,10 @@ to it. What components still lack is law-6 evidence for their own windows
   (which owe their own law-6 evidence, e.g. the forcing consumer's
   Dashboard, §8) consume the same vocabulary instead of inventing one;
   only the `ListState`/`TableState` *integration* waits for 0.14 (§9).
-  Glyphs and styling deferred to appearance review.
+  Glyphs and styling deferred to appearance review. *(Amended 2026-12-24: the host also
+  draws `q quit  ? keys` at the end of the last row, and `?` lists the keys over the frame.
+  It is drawn on top and takes no row: only the evidence row or padding has it, so geometry,
+  tokens and hit testing don't know of it.)*
 - **Intent, then geometry**: viewing intent — at-bottom/following,
   cursor-following, top-anchored — is captured *before* mutating `visible`
   or `content`, then reapplied. Testing `is_at_bottom` after the mutation is

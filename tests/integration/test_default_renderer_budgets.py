@@ -1,5 +1,5 @@
 """``--max-chars`` and ``--max-lines`` limit the default renderer's output at every
-depth that shows values or items. ``-q`` shows only a count, so it has none to limit."""
+depth that shows values or items, and nothing else does."""
 
 from __future__ import annotations
 
@@ -84,14 +84,13 @@ def test_max_lines_limits_every_collection(shape, depth, capsys):
 @pytest.mark.parametrize("shape", [*LONG_STRINGS, *LONG_COLLECTIONS])
 def test_a_budget_the_data_fits_changes_nothing(shape, depth, capsys):
     fetch = {**LONG_STRINGS, **LONG_COLLECTIONS}[shape]
-    if shape == "list" and not depth:
-        fetch = lambda: ["short", "ones"]  # noqa: E731
     unbudgeted = _output(depth, fetch, capsys)
     assert _output([*depth, "--max-chars", "60", "--max-lines", "9"], fetch, capsys) == unbudgeted
 
 
 def test_a_string_under_max_chars_keeps_it_all_in_an_inline_list(capsys):
-    assert _output(["--max-chars", "60"], lambda: [LONG], capsys).strip() == LONG
+    out = _output(["--max-chars", "60"], lambda: {"a": [LONG], "b": 1}, capsys)
+    assert out == f"a: {LONG}\nb: 1\n"
 
 
 def test_an_enum_is_its_name_whatever_its_value(capsys):
@@ -109,3 +108,23 @@ def test_a_limited_row_still_fits_the_terminal():
         for width in (1, 5, 12, 20, 40):
             block = transcribe(fetch(), 1, width, fidelity=budget)
             assert (block.width, block.height) == (width, 1), row_text(block, 0)
+
+
+class Records(list):
+    """An app's own list."""
+
+
+@pytest.mark.parametrize(
+    ("data", "row"),
+    [
+        ([{"n": 1}, {"n": 2}], "list[2]"),
+        (Records([{"n": 1}, {"n": 2}]), "list[2]"),
+        ({"n": 1, "tags": ["a", "b"]}, "n: 1, tags: ['a', 'b']"),
+        ({"error": "one\ntwo"}, "error: one two"),
+        ("one\ntwo", "one two"),
+        (Point("here"), "label: here"),
+        (None, "None"),
+    ],
+)
+def test_q_is_one_row(data, row, capsys):
+    assert _output(["-q"], lambda: data, capsys) == f"{row}\n"

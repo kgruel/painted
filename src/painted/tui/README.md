@@ -73,7 +73,8 @@ frame):
   and the scroll wheel route through the adapter; follow / at-bottom intent is
   tracked; the reserved evidence row appears on overflow. A **height-only resize
   re-slices with no renderer call** (the §6 matrix); a width change re-renders and
-  reconciles the anchor.
+  reconciles the anchor. `?` lists the keys, and `q quit  ? keys` says so at the end of
+  the last row when that row is free.
 - **Offered arm** — the renderer takes `height=H` and owns its own internal
   chrome/body-scroll (the hybrid shape, §6). HostSurface treats the returned Block
   as opaque, verifies exactness, and paints it.
@@ -126,6 +127,64 @@ hands a key to the top layer and `render_layers` draws the stack, both reading t
 layers from wherever your app state keeps them.
 
 Actions: `Stay` | `Pop(result)` | `Push(layer)` | `Quit`. Base layer never pops.
+
+## An app with layers
+
+The app owns the stack as a field of its frozen state, and hands `handle_key` and
+`render_layers` two functions that read and write it. (This goes on from the two examples
+above, with their imports.)
+
+```python
+from dataclasses import dataclass, replace
+
+from painted.tui import render_layers
+
+@dataclass(frozen=True)
+class State:
+    count: int = 0
+    layers: tuple[Layer, ...] = ()
+
+def get_layers(state):
+    return state.layers
+
+def set_layers(state, layers):
+    return replace(state, layers=layers)
+
+def base_keys(key, layer_state, state):
+    if key == "q":
+        return layer_state, state, Quit()
+    if key == "r":
+        return layer_state, state, Push(confirm)  # the layer above
+    if key == " ":
+        state = replace(state, count=state.count + 1)
+    return layer_state, state, Stay()
+
+def base_view(layer_state, state, view):
+    Block.text(f"Count: {state.count}", Style()).paint(view, 0, 2)
+
+class LayeredApp(Surface):
+    def __init__(self):
+        super().__init__()
+        self.state = State(layers=(Layer("base", None, base_keys, base_view),))
+
+    def render(self):
+        self._buf.fill(0, 0, self._buf.width, self._buf.height, " ", Style())
+        render_layers(self.state, self._buf, get_layers)
+
+    def on_key(self, key: str):
+        self.state, should_quit, result = self.handle_key(key, self.state, get_layers, set_layers)
+        if result:  # the dialog was answered with "y"
+            self.state = replace(self.state, count=0)
+        if should_quit:
+            self.quit()
+
+asyncio.run(LayeredApp().run())
+```
+
+`handle_key` is `process_key` plus an observation of what happened. `update()` runs
+on every tick: an animation changes state there and calls `mark_dirty()`. An app
+with no dialogs needs no layers: paint in `render()` and switch on the key in
+`on_key()`, as in the first example.
 
 ## Focus
 

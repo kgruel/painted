@@ -1,4 +1,4 @@
-# painted._components — Internal Implementation
+# painted.views.components — Internal Implementation
 
 **Import from `painted.views`, not here.** This is the internal implementation of stateful view components.
 

@@ -34,18 +34,11 @@ block.paint(buf, x=10, y=5)  # copy into buffer
 [spacer]
 
 ```python
-@dataclass(frozen=True)
-class Block:
-    rows: list[list[Cell]]
-    width: int
+block = Block.text("hello", Style(fg="cyan"), width=8)
+block.width, block.height   # 8, 1
+block.row(0)                # a row of Cells
 
-    @classmethod
-    def text(cls, text: str, style: Style) -> Block:
-        # create block from string
-
-    @classmethod
-    def empty(cls, width: int, height: int) -> Block:
-        # create blank block
+blank = Block.empty(8, 2)   # space-filled
 ```
 
 [spacer]
@@ -54,26 +47,40 @@ compose via `join`, `pad`, `border`
 
 [zoom:2]
 
-from `painted/block.py`
+from `painted/core/block.py`
 
 [spacer]
 
-<!-- docgen:begin py:painted.block:Block.text#signature -->
+<!-- docgen:begin py:painted.core.block:Block.text#signature -->
 ```python
     @staticmethod
-    def text(content: str, style: Style, *, width: int | None = None,
-             wrap: Wrap = Wrap.NONE, id: str | None = None) -> Block:
+    def text(
+        content: str,
+        style: Style = Style(),
+        *,
+        width: int | None = None,
+        wrap: Wrap = Wrap.NONE,
+        ref: str | None = None,
+        id: object = _ALIAS_UNSET,
+    ) -> Block:
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.block:Block.empty#signature -->
+<!-- docgen:begin py:painted.core.block:Block.empty#signature -->
 ```python
     @staticmethod
-    def empty(width: int, height: int, style: Style = Style(), *, id: str | None = None) -> Block:
+    def empty(
+        width: int | None,
+        height: int,
+        style: Style = Style(),
+        *,
+        ref: str | None = None,
+        id: object = _ALIAS_UNSET,
+    ) -> Block:
 ```
 <!-- docgen:end -->
 
-<!-- docgen:begin py:painted.block:Block.paint#signature -->
+<!-- docgen:begin py:painted.core.block:Block.paint#signature -->
 ```python
     def paint(self, buffer: Buffer | BufferView, x: int = 0, y: int = 0) -> None:
 ```

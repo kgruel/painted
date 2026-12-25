@@ -38,6 +38,7 @@ from __future__ import annotations
 from datetime import timedelta
 from enum import Enum, EnumType, StrEnum
 from math import isfinite
+from re import findall
 from typing import Any
 
 from .core.errors import DeclarationError
@@ -170,6 +171,30 @@ def reads(value: object) -> str | None:
     return None
 
 
+def exactly(value: object) -> str | None:
+    """All of an amount that ``reads`` rounded, or None if there is no more to say."""
+    said = reads(value)
+    if said is None:
+        return None
+    if isinstance(value, Bytes):
+        size, number = abs(int(value)), said.strip("-")[:-1].replace(",", "")
+        unit = 1 << 10 * _SIZES.index(said[-1])
+        tenths = int(number.replace(".", "")) * (1 if "." in number else 10)
+        whole = tenths * unit == size * 10
+        return None if whole else f"{int(value):,} bytes"
+    if isinstance(value, timedelta):
+        us = abs(value) // _MICROSECOND
+        parts = findall(r"([\d.]+)([a-z]+)", said)
+        whole = us < 1_000 or us == sum(round(float(n) * _LENGTHS[unit]) for n, unit in parts)
+        return None if whole else timedelta.__str__(value)
+    if isinstance(value, Percent) and isfinite(100 * float(value)):
+        share = float(value)
+        text = f"{100 * share:.15g}"  # 0.07 is 7%, and a hundred times the float is not
+        text = text if float(text) / 100 == share else repr(100 * share)
+        return None if f"{text}%" == said else f"{text}%"
+    return None
+
+
 KINDS = (Words, Bytes, Count, Percent)
 
 
@@ -210,6 +235,8 @@ def _spelled(word: Words, text: str) -> Words:
 # --- Reading ----------------------------------------------------------------------------
 
 _MICROSECOND = timedelta(microseconds=1)
+_LENGTHS = {"ms": 1_000, "s": 10**6, "m": 60 * 10**6, "h": 3_600 * 10**6, "d": 86_400 * 10**6}
+_SIZES = "BKMGTPE"
 
 
 def _sign(amount: float) -> str:
@@ -222,7 +249,7 @@ def _short(amount: float) -> str:
 
 
 def _size(size: int) -> str:
-    for power, unit in enumerate("BKMGTPE"):
+    for power, unit in enumerate(_SIZES):
         # Whole numbers first: a float can't hold every int, and the last unit has no end.
         whole = size >> (10 * power)
         text = _short(size / (1 << 10 * power)) if whole < 1024 else ""

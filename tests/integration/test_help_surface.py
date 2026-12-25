@@ -37,7 +37,7 @@ def _spellings(parser) -> set[str]:
 def _listed(node) -> set[str]:
     """Every flag spelled in a ``-h --json`` document."""
     if isinstance(node, dict):
-        spelled = {s for s in node.get("term", "").split(", ") if s.startswith("-")}
+        spelled = {s.split()[0] for s in node.get("term", "").split(", ") if s.startswith("-")}
         return spelled.union(*map(_listed, node.values()))
     return set().union(*map(_listed, node)) if isinstance(node, list) else set()
 
@@ -145,3 +145,104 @@ def test_a_clustered_h_is_help_for_the_whole_app(capsys):
     clustered = capsys.readouterr().out
     run_app(["-h", "-v"], commands)
     assert clustered == capsys.readouterr().out
+
+
+def _deploy_args(parser):
+    parser.add_argument("env", choices=["prod", "staging"], help="Which one")
+    parser.add_argument("files", nargs="*")
+    parser.add_argument("--limit", type=int, default=20, help="How many at once")
+    parser.add_argument("--since", default="1h", help="From %(default)s ago")
+    parser.add_argument("--region", required=True, metavar="NAME")
+    parser.add_argument("--size", choices=["s", "m", "l"], default="m")
+    parser.add_argument("--fast", action="store_true", help="100%% of them")
+    either = parser.add_mutually_exclusive_group()
+    either.add_argument("--now", action="store_true")
+    either.add_argument("--at", metavar="TIME")
+
+
+_USAGE = (
+    "tool [--limit LIMIT] [--since SINCE] --region NAME [--size SIZE] [--fast] "
+    "[--now | --at TIME] env [files ...]"
+)
+
+
+def test_help_says_what_the_parser_knows_of_an_argument(capsys):
+    code, out = _help(["-h", "--json"], capsys, add_args=_deploy_args)
+    usage, arguments = json.loads(out)["body"][:2]
+    assert (code, usage["content"]) == (0, f"Usage: {_USAGE}")
+    assert {row["term"]: row["summary"] for row in arguments["items"]} == {
+        "env": "Which one (prod or staging)",
+        "files": "",
+        "--limit LIMIT": "How many at once (default: 20)",
+        "--since SINCE": "From 1h ago",
+        "--region NAME": "(required)",
+        "--size SIZE": "(s, m or l; default: m)",
+        "--fast": "100% of them",
+        "--now": "",
+        "--at TIME": "",
+    }
+
+
+def test_a_mistake_is_answered_with_the_apps_own_arguments(capsys):
+    with pytest.raises(SystemExit) as exit:
+        _help(["prod"], capsys, add_args=_deploy_args)
+    assert exit.value.code == 2
+    assert capsys.readouterr().err == (
+        f"usage: {_USAGE}\ntool: error: the following arguments are required: --region\n"
+    )
+
+
+@pytest.mark.parametrize("columns", [12, 24, 40, 80])
+def test_help_is_cut_at_no_width(columns, monkeypatch, capsys):
+    words = "how much of the fleet to touch before it has to settle"
+    monkeypatch.setenv("COLUMNS", str(columns))
+    _, out = _help(["-h"], capsys, add_args=lambda p: p.add_argument("--size", help=words))
+    assert " ".join(words.split()) in " ".join(out.split())
+    assert max(map(len, out.splitlines())) <= columns
+
+
+class Uncomparable:
+    def __eq__(self, other):
+        raise TypeError("ask me something else")
+
+    def __str__(self):
+        return "whatever it was"
+
+
+def _odd_args(parser):
+    parser.add_argument("route", nargs=2, metavar=("FROM", "TO"))
+    parser.add_argument("--n", type=int, choices=range(10**9), metavar="N")
+    parser.add_argument("--code", choices=[str(n) for n in range(99)])
+    parser.add_argument("--mode", default=Uncomparable())
+    parser.add_argument("--timeout", default=5, help="Override the default timeout")
+    parser.add_argument("--only", choices=["a", "e", "h"], help="Choose what to enable")
+
+
+def test_help_can_say_any_argument_argparse_takes(capsys):
+    _, out = _help(["-h", "--json"], capsys, add_args=_odd_args)
+    assert {row["term"]: row["summary"] for row in json.loads(out)["body"][1]["items"]} == {
+        "FROM TO": "",
+        "--n N": "(0 to 999999999)",
+        "--code CODE": "(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, ...)",
+        "--mode MODE": "(default: whatever it was)",
+        "--timeout TIMEOUT": "Override the default timeout (default: 5)",
+        "--only ONLY": "Choose what to enable (a, e or h)",
+    }
+
+
+def test_subcommands_and_an_apps_own_usage_are_as_argparse_has_them(capsys):
+    def nested(parser):
+        sub = parser.add_subparsers(required=True)
+        sub.add_parser("start")
+        sub.add_parser("stop")
+
+    def own(parser):
+        parser.usage = "%(prog)s [custom]"
+        parser.add_argument("--n")
+
+    for add_args, usage in ((nested, "tool {start,stop} ..."), (own, "tool [custom]")):
+        _, out = _help(["-h"], capsys, add_args=add_args)
+        assert f"Usage: {usage}\n" in out.replace("\n\n", "\n") + "\n" and "SUPPRESS" not in out
+        with pytest.raises(SystemExit):
+            _help(["--nope"], capsys, add_args=add_args)
+        assert capsys.readouterr().err.startswith(f"usage: {usage}\n")

@@ -585,7 +585,7 @@ class HostSurface(Surface):
         self._content_id = content_id
         self._inputs = inputs
         self._evidence_label = evidence_label
-        self._quit_keys = frozenset(quit_keys)
+        self._quit_keys = quit_keys
         # The inward host-event sink (§7): host viewing-state reaching the app as
         # input. On the *host* constructor, never on the renderer binding — the
         # semantic renderer stays unchanged across the four rungs. On the offered
@@ -637,6 +637,7 @@ class HostSurface(Surface):
                     content_id=self._content_id,
                     on_event=self._on_host_event,
                     evidence_label=self._evidence_label,
+                    quit_keys=self._quit_keys,
                 )
                 self._vp.set_geometry(width, height)
                 self._vp.install(self._render_frame(width, None), reason=None)
@@ -678,11 +679,17 @@ class HostSurface(Surface):
         its token as the hit-test anchor for the *displayed* frame (§6)."""
         if self._vp is None:
             return
-        self._vp.frame().block.paint(buf, 0, 0)
+        frame = self._vp.frame().block
+        frame.paint(buf, 0, 0)
+        for block, x, y in self._vp.over(frame):
+            block.paint(buf, x, y)
 
     # --- Input routing (through the shared controller) -------------------------
 
     def on_key(self, key: str) -> None:
+        if self._vp is not None and self._vp.close_keys():
+            self.mark_dirty()
+            return
         if key in self._quit_keys:
             if self._vp is not None:  # omitted arm only — offered arm fires nothing
                 self._vp.route_quit()
@@ -695,6 +702,9 @@ class HostSurface(Surface):
 
     def on_mouse(self, event: MouseEvent) -> None:
         if self._accepts_height or self._vp is None:
+            return
+        if (event.is_scroll or event.is_click) and self._vp.close_keys():
+            self.mark_dirty()
             return
         if event.is_scroll:
             # The controller maps the wheel button to a vertical delta (a

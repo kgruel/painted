@@ -56,6 +56,7 @@ T = TypeVar("T")
 
 # Poll interval while paused — how fast resume is noticed. Cheap; not a frame rate.
 _PAUSE_POLL = 0.05
+_QUIT_KEYS = ("q", "escape")
 
 
 class StreamSurface(Surface, Generic[T]):
@@ -143,6 +144,8 @@ class StreamSurface(Surface, Generic[T]):
             on_event=on_host_event,
             evidence_label=evidence_label,
             follow_start=True,
+            keys=[("space", "hold still, and go on")],
+            quit_keys=_QUIT_KEYS,
         )
         # Resolved hits, newest last — the outward observability seam (host.hit
         # emissions), beside the inward HostHitEvent on the sink (§7).
@@ -374,10 +377,12 @@ class StreamSurface(Surface, Generic[T]):
             self._vp.publish_stream(content)
         # The viewport frame is exactly the reserved height; the gauge row (when
         # metering) lands it back at buf.height.
-        block = self._vp.frame().block
+        frame = block = self._vp.frame().block
         if self._live_meter:
             block = self.meter.dress(block)
         block.paint(self._buf, 0, 0)
+        for over, x, y in self._vp.over(frame):
+            over.paint(self._buf, x, y)
 
     def _flush(self) -> None:
         # The loop runs render() then _flush(); stopping here closes the
@@ -386,7 +391,10 @@ class StreamSurface(Surface, Generic[T]):
         self.meter.stop()
 
     def on_key(self, key: str) -> None:
-        if key in ("q", "\x03"):
+        if key != "\x03" and self._vp.close_keys():
+            self.mark_dirty()
+            return
+        if key in (*_QUIT_KEYS, "\x03"):
             self._vp.route_quit()  # inward HostQuitEvent (§7) before the loop exits
             self.quit()
             return
@@ -400,6 +408,9 @@ class StreamSurface(Surface, Generic[T]):
             self.mark_dirty()
 
     def on_mouse(self, event: MouseEvent) -> None:
+        if (event.is_scroll or event.is_click) and self._vp.close_keys():
+            self.mark_dirty()
+            return
         if event.is_scroll:
             if self._vp.route_wheel(event.button):
                 self.mark_dirty()

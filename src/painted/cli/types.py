@@ -579,7 +579,57 @@ def build_parser(
         prompts=prompts,
         modes=modes,
     )
+    if add_args is not None and parser.usage is None and (own := own_actions(parser)):
+        # What argparse prints with a mistake: the arguments it can be in, not every flag
+        # that painted adds.
+        parser.usage = usage(parser, own).replace("%", "%%")
     return parser
+
+
+class _ByName(argparse.HelpFormatter):
+    """An argument by its name, where argparse has its choices: ``--to ENV``."""
+
+    def __init__(self, prog: str) -> None:
+        super().__init__(prog, width=10_000)  # one row, for whoever prints it to wrap
+
+    def _metavar_formatter(self, action: argparse.Action, default_metavar: str) -> Any:
+        named = default_metavar != argparse.SUPPRESS  # subcommands may have no name
+        if action.choices is not None and action.metavar is None and named:
+            return lambda count: (default_metavar,) * count
+        return super()._metavar_formatter(action, default_metavar)
+
+    def term(self, action: argparse.Action) -> str:
+        if not action.option_strings:
+            if isinstance(action.metavar, tuple):
+                return " ".join(action.metavar)
+            return str(self._metavar_formatter(action, action.dest)(1)[0])
+        flags = ", ".join(action.option_strings)
+        if action.nargs == 0:
+            return flags
+        return (
+            f"{flags} {self._format_args(action, self._get_default_metavar_for_optional(action))}"
+        )
+
+
+def term(action: argparse.Action) -> str:
+    """An argument as its row in help is headed: ``-n, --limit LIMIT``, or ``env``."""
+    return _ByName("").term(action)
+
+
+def own_actions(parser: argparse.ArgumentParser) -> list[argparse.Action]:
+    """The arguments the app declared itself. painted's own are in its groups, before them."""
+    names = [action.dest for action in parser._actions]
+    return parser._actions[names.index("help") + 1 :] if "help" in names else parser._actions
+
+
+def usage(parser: argparse.ArgumentParser, actions: list[argparse.Action]) -> str:
+    """How a command is written, on one row: ``deploys [--limit LIMIT] env``."""
+    formatter = _ByName(parser.prog)
+    set_color: Any = getattr(formatter, "_set_color", None)  # Python 3.14
+    if set_color is not None:
+        set_color(False)
+    formatter.add_usage(parser.usage, actions, parser._mutually_exclusive_groups, prefix="")
+    return formatter.format_help().strip()
 
 
 def populate_parser(
@@ -720,11 +770,12 @@ def add_cli_args(
     if has_live or has_interactive:
         mode_group = parser.add_argument_group("Mode").add_mutually_exclusive_group()
         if has_interactive:
+            streams = modes is not None and has_live
             mode_group.add_argument(
                 "-i",
                 "--interactive",
                 action="store_true",
-                help="Interactive TUI mode",
+                help="The same as --live" if streams else "Full screen, to scroll through",
             )
         # --static is the "force no animation" escape hatch
         mode_group.add_argument(

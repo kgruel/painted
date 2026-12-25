@@ -66,7 +66,29 @@ def test_an_unknown_word_is_the_defaults_or_an_error(argv):
         assert ran.code == 0 and "emit" in ran.out
     else:
         assert (ran.code, ran.out) == (1, "")
-        assert f"Unknown command: {argv[0]}" in ran.err and "emit" in ran.err
+        instead = "Did you mean tool log?" if argv == ["lo"] else "tool has: log, emit"
+        assert ran.err.startswith(f"Unknown command: {argv[0]}\n{instead}")
+
+
+@pytest.mark.parametrize(
+    ("typed", "instead"),
+    [
+        ("statsu", "Did you mean ops status?"),
+        ("lgo", "Did you mean ops log?"),
+        ("jrnal", "Did you mean ops log?"),  # an alias, for the command it is
+        ("--json", "It goes after the command: ops status --json"),
+        ("--version", "ops has: status, log"),
+        ("zzz", "ops has: status, log"),
+    ],
+)
+def test_an_unknown_word_says_what_to_type_instead(typed, instead):
+    commands = [
+        AppCommand("status", "Now", lambda argv: 0),
+        AppCommand("log", "Before", lambda argv: 0, aliases=("journal",)),
+    ]
+    ran = run([typed], main=run_app, commands=commands, prog="ops")
+    kind = "option" if typed.startswith("-") else "command"
+    assert (ran.code, ran.out, ran.err) == (1, "", f"Unknown {kind}: {typed}\n{instead}\n")
 
 
 @pytest.mark.parametrize("default", [False, True])

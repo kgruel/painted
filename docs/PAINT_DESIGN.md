@@ -186,6 +186,12 @@ is design-intent above, not yet implemented):
   them back out; broadening waits on a consumer holding a genuine custom
   container.
 
+**One row each (amendment, 2026-12-24).** At zoom 1 a record is one row, `name: api, up: True`,
+and a list of records is a row for each. It was one row for all of them, which had room only
+for `dict[2], dict[2]`. So `paint({"services": [...], "n": 2})` shows the services too. A dict
+whose one value holds records takes no zoom, since it's only a name for them. Zoom 3 leaves
+nothing out: no limit of 20 items, and an amount that was rounded is there exactly too.
+
 ### Explicit table arrangement — consumer contract amendment (2026-09-26)
 
 `table_lens` is the explicit, static projection onto `table()`, not a change to

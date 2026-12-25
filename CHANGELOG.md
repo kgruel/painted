@@ -28,6 +28,9 @@ breaking changes.
   the warning color, `1.8G`, `48,210` or `83%`; `--json` and `str()` keep the whole value. A
   dataclass field can also hold the plain value, such as `"degraded"` from JSON.
   `Vocabulary.of(State)` makes a vocabulary of one. ([bcd4a1b](https://github.com/kgruel/painted/commit/bcd4a1b))
+- **`painted.core` has `truncate_ellipsis`**, beside `display_width`, so an app can cut text to
+  columns without importing a private module.
+  ([7096081](https://github.com/kgruel/painted/commit/7096081))
 
 ### Changed
 
@@ -75,6 +78,28 @@ breaking changes.
 - **`paint()` and the lenses show a `timedelta` as `340ms`, `1m 5s` or `2d 3h`**, not
   `0:00:00.340000`, and it lines up on the right in a table. It rounds; format it yourself
   where every digit matters. ([bcd4a1b](https://github.com/kgruel/painted/commit/bcd4a1b))
+
+- **`run_cli` without a renderer shows your data.** It printed `dict[2], dict[2]` for two
+  records and never more than 20 of them, also in a pipe. Now it shows what `paint()` does and
+  all of it. `-v` opens one more level, `-vv` every level, and `-q` is one row. `--max-lines`
+  still limits it. ([3297508](https://github.com/kgruel/painted/commit/3297508))
+- **A list of records inside something else is a row for each**, not `dict[2], dict[2]`, in
+  `paint()` and `shape_lens`, and strings in a list are no longer cut to 10 characters.
+  ([3297508](https://github.com/kgruel/painted/commit/3297508))
+- **`-vv` and `zoom=3` say all of an amount:** `1.8G (1,900,000,000 bytes)`,
+  `340ms (0:00:00.340217)`. There is no limit of 20 items there either.
+  ([3297508](https://github.com/kgruel/painted/commit/3297508))
+
+- **`-h` says what the parser knows:** a usage line, what is required, the choices, the
+  defaults and the name of a flag's value. Long help wraps beside its term where it was cut
+  off. A mistake prints the app's own arguments, without every flag painted adds.
+  ([82c8e06](https://github.com/kgruel/painted/commit/82c8e06))
+- **`run_app` answers an unknown command with what to type instead:** `Did you mean ops ls?`,
+  or the commands there are, and no longer the whole help page.
+  ([82c8e06](https://github.com/kgruel/painted/commit/82c8e06))
+- **The full screen of `-i` shows its keys.** `q quit  ? keys` is at the end of the last row where there's room,
+  and `?` lists them. Escape quits a full-screen stream too.
+  ([82c8e06](https://github.com/kgruel/painted/commit/82c8e06))
 
 ### Fixed
 

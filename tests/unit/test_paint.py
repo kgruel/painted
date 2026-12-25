@@ -93,7 +93,7 @@ def test_a_subject_is_written_as_what_it_declares(subject, written):
 def test_low_zoom_names_what_it_leaves_out():
     subjects = {"tuple[3]": (1, 2, 3), "list[3]": [1, 2, 3], "dict[1]": {"a": 1}}
     assert all(_painted(subject, zoom=0) == f"{name}\n" for name, subject in subjects.items())
-    assert _painted([(1, 2), frozenset({3})], zoom=1) == "tuple[2], set[1]\n"
+    assert _painted([(1, 2), frozenset({3})], zoom=1) == "- 1, 2\n- [3]\n"
     assert _painted({"a": 1, "b": 2}, zoom=1) == "a: 1, b: 2\n"
 
 

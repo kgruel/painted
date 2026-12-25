@@ -50,7 +50,7 @@ Two distinct identities, deliberately kept apart (the review's P1a/P1b):
 
 from __future__ import annotations
 
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
 from typing import TYPE_CHECKING
@@ -764,6 +764,14 @@ def _scroll_for_key(adapter: ViewportAdapter, key: str) -> ViewportAdapter | Non
     return None
 
 
+# What those keys and the wheel do, for someone who presses ``?``.
+_SCROLL_KEYS = (
+    ("up, down, j, k", "a row"),
+    ("page up, page down", "a page"),
+    ("home, end, g, G", "the first row, the last"),
+)
+
+
 class HostViewport:
     """The shared omitted-arm host controller (HOST_RUNG_DESIGN §6–7).
 
@@ -808,7 +816,16 @@ class HostViewport:
         on_event: HostEventSink | None = None,
         evidence_label: str | None = None,
         follow_start: bool = False,
+        keys: Sequence[tuple[str, str]] = (),
+        quit_keys: Sequence[str] = (),
     ) -> None:
+        # The surface's own keys, and what each does. ``?`` shows them.
+        self._keys = (*_SCROLL_KEYS, *keys)
+        self._hints = ["? keys"]  # the first that fits
+        if quit_keys:
+            self._keys += ((", ".join(quit_keys), "quit"),)
+            self._hints.insert(0, f"{quit_keys[0]} quit  ? keys")
+        self._keys_open = False
         # ``follow_start`` seeds the tail-follow intent so a stream tracks the
         # bottom from its first overflow (the ``follow`` shape); a single-fetch
         # document starts top-anchored (False).
@@ -894,11 +911,20 @@ class HostViewport:
         either side of the transition, else ``ScrollChange``) — even for a clamped
         move (its ``current`` equals ``observed`` only when it installed no change
         relative to the displayed frame; mid-batch it may still differ)."""
+        if key == "?":
+            self._keys_open = True
+            return True
         moved = _scroll_for_key(self.adapter, key)
         if moved is None:
             return False
         self._apply_scroll(moved)
         return True
+
+    def close_keys(self) -> bool:
+        """Close the list of keys, if it's open. Whatever closes it does only that, so a
+        surface asks this first about a key, a click or the wheel."""
+        was_open, self._keys_open = self._keys_open, False
+        return was_open
 
     def route_wheel(self, button: MouseButton) -> bool:
         """Route a wheel button to a vertical viewport delta (a horizontal wheel
@@ -967,6 +993,43 @@ class HostViewport:
         frame = self.adapter.frame(evidence_label=self._evidence_label)
         self.last_token = frame.token
         return frame
+
+    def over(self, frame: Block) -> list[tuple[Block, int, int]]:
+        """What the surface draws on top of ``frame``, each with its ``x`` and ``y``: the
+        keys once ``?`` is pressed, and until then where to find them. That goes at the end
+        of the last row, and only if there's nothing in it but how much more there is."""
+        from .core.block import Block
+        from .core.borders import ASCII, current_borders
+        from .core.cell import Style
+        from .core.compose import border, join_horizontal, pad, vslice
+        from .icon_set import ASCII_ICONS, current_icons
+        from .palette import current_palette
+
+        muted = current_palette().muted
+        if self._keys_open:
+            names = Block.text("\n".join(name for name, _ in self._keys), Style(bold=True))
+            does = Block.text("\n".join(what for _, what in self._keys), Style())
+            inside = pad(join_horizontal(names, does, gap=3), left=1, right=1)
+            lines = ASCII if current_icons() is ASCII_ICONS else current_borders()
+            card = border(inside, lines, muted)
+            if card.height > self._height:
+                card = vslice(inside, 0, self._height)
+            x, y = (self._width - card.width) // 2, (self._height - card.height) // 2
+            return [(card, max(0, x), max(0, y))]
+        content = self.adapter.content
+        if content is None or content.height == self._height or not frame.height:
+            return []
+        last = self._height - 1
+        blank = 0
+        for cell in reversed(frame.row(last)):
+            if cell.char != " ":
+                break
+            blank += 1
+        for text in self._hints:
+            hint = Block.text(text, muted)
+            if hint.width + 2 <= blank:
+                return [(hint, self._width - hint.width, last)]
+        return []
 
     # --- Event minting ---------------------------------------------------------
 

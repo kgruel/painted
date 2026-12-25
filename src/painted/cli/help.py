@@ -27,11 +27,12 @@ import argparse
 import re
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import islice
 from typing import TYPE_CHECKING, Any
 
 from ..core.zoom import Zoom
 from ..core.doc import Def, Defs, Doc, Node, Prose, Section
-from .types import BASE_MODES, Format, OutputMode, Tag, build_parser
+from .types import BASE_MODES, Format, OutputMode, Tag, build_parser, term, usage
 
 if TYPE_CHECKING:
     from .prompts import Prompt
@@ -79,13 +80,15 @@ def _action_defs(
 
     def summary(action: argparse.Action) -> str:
         try:
-            return formatter._expand_help(action) if action.help else ""
+            said = formatter._expand_help(action) if action.help else ""
         except (ValueError, TypeError, KeyError):
-            return action.help or ""
+            said = action.help or ""
+        notes = "; ".join(_notes(action, said))
+        return f"{said} ({notes})".strip() if notes else said
 
     return tuple(
         Def(
-            term=", ".join(a.option_strings) or a.dest,
+            term=term(a),
             summary=summary(a),
             detail=details.get(a.dest),
         )
@@ -94,22 +97,82 @@ def _action_defs(
     )
 
 
-def command_defs(
+def _notes(action: argparse.Action, said: str) -> list[str]:
+    """What the parser knows of an argument that its help doesn't say."""
+    if action.nargs == 0:  # a flag: it's there or it isn't
+        return []
+    notes = []
+    if action.option_strings and action.required and "required" not in said.lower():
+        notes.append("required")
+    written = action.help or ""
+    if action.choices is not None and "%(choices)" not in written:
+        if choices := _choices(action, said):
+            notes.append(choices)
+    default = action.default
+    # By identity and type: an app's own value may refuse to be compared.
+    if (
+        default is None
+        or default is False
+        or default is argparse.SUPPRESS
+        or "%(default)" in written
+    ):
+        return notes
+    if isinstance(default, (str, list, tuple, dict, set)) and not default:
+        return notes
+    if not ("default" in said.lower() and _is_said(_text(default), said)):
+        notes.append(f"default: {_text(default)}")
+    return notes
+
+
+_FEW = 12  # choices worth listing
+
+
+def _choices(action: argparse.Action, said: str) -> str:
+    """``a, b or c``, or nothing if the argument is headed by them or its help has them."""
+    choices = action.choices
+    if isinstance(action, argparse._SubParsersAction) or choices is None:
+        return ""
+    if isinstance(choices, range) and choices.step == 1 and len(choices) > 2:
+        return f"{choices[0]} to {choices[-1]}"
+    some = [_text(choice) for choice in islice(choices, _FEW + 1)]
+    if len(some) > _FEW:
+        return f"{', '.join(some[:_FEW])}, ..."
+    if not some or all(_is_said(choice, said) for choice in some):
+        return ""
+    return f"{', '.join(some[:-1])} or {some[-1]}" if some[1:] else f"only {some[0]}"
+
+
+def _text(value: object) -> str:
+    try:
+        return str(value)
+    except Exception:
+        return "<unrepresentable>"
+
+
+def _is_said(word: str, said: str) -> bool:
+    return re.search(rf"(?<!\w){re.escape(word)}(?!\w)", said) is not None
+
+
+def command_nodes(
+    prog: str | None,
     help_args: Sequence[HelpArg] | None,
     add_args_fn: Callable[[argparse.ArgumentParser], None] | None,
-) -> tuple[Def, ...]:
-    """The command's own args as Defs, from declared HelpArgs and/or add_args.
+) -> list[Node]:
+    """The command's own arguments: how to write them, if the parser knows, and what each is.
 
     Public so the sibling app_runner can build subcommand help from the same
     adapter (run_cli and run_app share one HelpArg → Def path)."""
-    defs: list[Def] = []
-    if help_args is not None:
-        defs.extend(_arg_def(a) for a in help_args)
+    defs = [_arg_def(arg) for arg in help_args or ()]
+    nodes: list[Node] = []
     if add_args_fn is not None:
-        parser = argparse.ArgumentParser(add_help=False)
+        parser = argparse.ArgumentParser(prog=prog, add_help=False)
         add_args_fn(parser)
-        defs.extend(_action_defs(parser, parser._actions))
-    return tuple(defs)
+        if parser._actions and not defs:
+            nodes.append(Prose(f"Usage: {usage(parser, parser._actions)}"))
+        defs += _action_defs(parser, parser._actions)
+    if defs:
+        nodes.append(Defs(tuple(defs)))
+    return nodes
 
 
 # =============================================================================
@@ -221,14 +284,12 @@ def help_doc(runner) -> Doc:  # runner: CliRunner (avoid import cycle)
     the framework groups subordinate to ``min_depth=SUMMARY`` so they collapse to
     a terse line at the default view while the command args lead.
     """
-    cmd_defs = command_defs(runner.help_args, runner.add_args)
+    own = command_nodes(runner.prog, runner.help_args, runner.add_args)
     # When the command has its own args, the framework options step back one tier.
-    framework_depth = Zoom.SUMMARY if cmd_defs else Zoom.MINIMAL
+    framework_depth = Zoom.SUMMARY if own else Zoom.MINIMAL
 
     title, body = _header(runner.prog, runner.description)
-    if cmd_defs:
-        body.append(Defs(cmd_defs))
-
+    body.extend(own)
     body.extend(
         framework_sections(
             framework_depth,

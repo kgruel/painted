@@ -61,6 +61,7 @@ __all__ = [
     "Line",
     # Measurement
     "display_width",
+    "truncate_ellipsis",
     # Rendering constraint
     "Zoom",
     # The framework-seam renderer contract (0.11) — (data, fidelity, width) → Block
@@ -125,6 +126,7 @@ _LAZY_IMPORTS: dict[str, tuple[str, str]] = {
     "Span": (".span", "Span"),
     "Line": (".span", "Line"),
     "display_width": ("._text_width", "display_width"),
+    "truncate_ellipsis": ("._text_width", "truncate_ellipsis"),
     "Zoom": (".zoom", "Zoom"),
     "Renderer": (".renderer", "Renderer"),
     "HeightRenderer": (".renderer", "HeightRenderer"),
