@@ -1,102 +1,119 @@
 # painted
 
-A semantic renderer for the terminal. You declare what your output *means* —
-which fields matter at a glance, which are detail, which facets a reader
-would ask for by name — and painted derives how to show it: how much detail,
-what format, styled or plain, and which CLI flags exist at all. One dependency.
+Tell painted what your data is, and it works out how to show it in a terminal: the
+colors, the units, how much detail, plain text in a pipe, JSON, and the help. One
+dependency.
 
-## What "semantic" means, concretely
+## Say what your data is
 
-Here's a deploy-status tool. The render function declares meaning in three
-places: each service's *state* maps to a severity style, per-service latency
-is a named facet called `timings`, and error detail belongs to zoom level 2.
-It never mentions flags, pipes, JSON, or help text.
+Here's a deploy-status tool. It says that `degraded` is a warning, that memory is a size,
+and how to fetch the services. It mentions no color, flag, pipe or terminal.
 
 ```python
 import sys
-from painted import Block, Fidelity, Style, join_vertical
-from painted.cli import Tag, run_cli
+from dataclasses import dataclass
+from datetime import timedelta
 
-STATE_STYLE = {
-    "ok": Style(fg="green"),
-    "degraded": Style(fg="yellow"),
-    "down": Style(fg="red", bold=True),
-}
+from painted.cli import run_cli
+from painted.meaning import Bytes, Words, bad, good, warn
 
-def fetch() -> dict:
-    return {"services": [
-        {"name": "api-gateway", "state": "ok", "replicas": "3/3", "ms": 12},
-        {"name": "billing", "state": "degraded", "replicas": "2/3", "ms": 340},
-        {"name": "search", "state": "ok", "replicas": "2/2", "ms": 28},
-    ]}
+class State(Words):
+    ok = good
+    degraded = warn
+    down = bad
 
-def renderer(data: dict, fidelity: Fidelity, width: int | None) -> Block:
-    rows = []
-    for svc in data["services"]:
-        line = f"{svc['state']:<9} {svc['name']:<14} {svc['replicas']}"
-        if fidelity.shows("timings"):                    # a named facet
-            line += f"  {svc['ms']:>4}ms"
-        rows.append(Block.text(line, STATE_STYLE[svc["state"]]))
-        if fidelity.depth >= 2 and svc["state"] != "ok": # detail level
-            rows.append(Block.text("          last error: upstream timeout (2m ago)", Style(dim=True)))
-    return join_vertical(*rows)
+@dataclass
+class Service:
+    name: str
+    state: State
+    memory: Bytes
+    latency: timedelta
 
-run_cli(
-    sys.argv[1:], renderer=renderer, fetch=fetch,
-    prog="deploys", description="Deployment status",
-    tags=[Tag("timings", "Show per-service latency", implied_at=2)],
-)
+def fetch() -> list[Service]:
+    return [
+        Service("api-gateway", State.ok, Bytes(512_000_000), timedelta(milliseconds=12)),
+        Service("billing", State.degraded, Bytes(1_900_000_000), timedelta(milliseconds=340)),
+    ]
+
+run_cli(sys.argv[1:], fetch=fetch, prog="deploys", description="Deployment status")
 ```
 
-That's the whole program. Now watch the rendering decisions derive — every
-output below is real captured output of the code above.
-
-The default view shows what you declared to matter at a glance (on a TTY,
-`ok` is green and `degraded` is yellow — the severity styles):
+That's the whole program, and everything below is its real output. In a terminal `ok` is
+green and `degraded` is yellow:
 
 ```console
 $ deploys
-ok        api-gateway    3/3
-degraded  billing        2/3
-ok        search         2/2
+- name: api-gateway, state: ok, memory: 488M, latency: 12ms
+- name: billing, state: degraded, memory: 1.8G, latency: 340ms
 ```
 
-`-v` means zoom 2 — so the error detail you gated appears, and `timings`
-switches on because you declared it implied at that depth:
+`-v` opens it up, and `-vv` leaves nothing out:
 
 ```console
-$ deploys -v
-ok        api-gateway    3/3    12ms
-degraded  billing        2/3   340ms
-          last error: upstream timeout (2m ago)
-ok        search         2/2    28ms
+$ deploys -vv
+- name:    api-gateway
+  state:   ok
+  memory:  488M (512,000,000 bytes)
+  latency: 12ms
+- name:    billing
+  state:   degraded
+  memory:  1.8G (1,900,000,000 bytes)
+  latency: 340ms
 ```
 
-`--timings` exists as a flag *because* the Tag was declared — a reader can
-ask for that one facet by name without the rest of the verbosity:
-
-```console
-$ deploys --timings
-ok        api-gateway    3/3    12ms
-degraded  billing        2/3   340ms
-ok        search         2/2    28ms
-```
-
-The same declaration serializes — `renderer` isn't even called for this:
-
-```console
-$ deploys --json
-{"services": [{"name": "api-gateway", "state": "ok", "replicas": "3/3", "ms": 12}, ...]}
-```
-
-A pipe gets plain text automatically — no ANSI garbage in `grep`:
+A pipe gets plain text, and another program can have JSON, where a size is still a number:
 
 ```console
 $ deploys | grep degraded
-degraded  billing        2/3
+- name: billing, state: degraded, memory: 1.8G, latency: 340ms
 ```
 
-And the help documents the surface you declared — nothing more:
+```console
+$ deploys --json
+[{"name": "api-gateway", "state": "ok", "memory": 512000000, ...
+```
+
+## Say what matters
+
+When you want a say in the picture, write a function from your data to a `Block`. This one
+makes a table, and calls latency something a reader asks for by name:
+
+```python
+from painted import Block, Fidelity
+from painted.cli import Tag
+from painted.views import table_lens
+
+def renderer(services: list[Service], fidelity: Fidelity, width: int | None) -> Block:
+    rows = [vars(service) for service in services]
+    if not fidelity.shows("latency"):
+        rows = [{k: v for k, v in row.items() if k != "latency"} for row in rows]
+    return table_lens(rows, fidelity.depth, width)
+
+run_cli(
+    sys.argv[1:], fetch=fetch, renderer=renderer,
+    prog="deploys", description="Deployment status",
+    tags=[Tag("latency", "How long each takes to answer", implied_at=2)],
+)
+```
+
+```console
+$ deploys
+name       │state   │memory
+───────────┼────────┼──────
+api-gateway│ok      │  488M
+billing    │degraded│  1.8G
+```
+
+`--latency` exists because the tag was declared, and `-v` turns it on because you said it
+belongs at that depth. The help has it too:
+
+```console
+$ deploys --latency
+name       │state   │memory│latency
+───────────┼────────┼──────┼───────
+api-gateway│ok      │  488M│   12ms
+billing    │degraded│  1.8G│  340ms
+```
 
 ```console
 $ deploys -h
@@ -105,7 +122,7 @@ deploys
 Deployment status
 
 Layers (named facets)
-  --timings  Show per-service latency
+  --latency  How long each takes to answer
 
 Zoom (what to show)
   -q, --quiet    Minimal output
@@ -121,69 +138,30 @@ Format (serialization)
 ...
 ```
 
-Nothing was written twice, and none of it can drift: the flag under `-h` is
-the flag that parses, because both read the one declaration. TAB completion
-can read it too: hand [argcomplete](https://github.com/kislyuk/argcomplete)
-the parser from `app_parser` or `build_parser`.
-That's the library's governing rule — the **honesty rule**: a flag exists
-only because a capability was declared, and a declared capability must
-change output. Nothing invented, nothing dead.
+A flag exists only because you declared something, and what you declared has to change the
+output. painted calls that the honesty rule. Shell completion reads the same declarations:
+hand [argcomplete](https://github.com/kislyuk/argcomplete) the parser from `build_parser`
+or `app_parser`.
 
-Styling toolkits make output beautiful; app frameworks compose widgets.
-painted's job is the layer between: zoom, format, delivery mode, and the
-flag surface itself all derive from what you declared the output to mean.
+## Look at a value
 
-## Explore first
-
-Zero declarations also works. `paint()` is **transcription** — it renders
-what a value already declares (dict → key/value, list → items, a
-dataclass/Enum → its fields) and never invents a shape a value didn't
-declare (a bare list is items, not a chart; that claim needs
-`lens=chart_lens`):
+`paint()` is the same thing without a tool around it. It shows what a value already says it
+is, and guesses nothing: a list is a list until you ask for `lens=chart_lens`.
 
 ```python
 from painted import paint
 
 paint({"cpu": 67, "mem": 82, "disk": 45})
-```
-
-A TTY gets styled key/value lines; a pipe gets plain text. Same data, same
-function — and it's the same verb every layer up the stack renders through.
-Your own classes can say what their fields mean. No color is mentioned, and none has to be:
-`degraded` is a word you said is a warning, so it comes out in the warning color.
-
-```python
-from dataclasses import dataclass
-from datetime import timedelta
-
-from painted import paint
-from painted.meaning import Bytes, Words, bad, good, warn
-
-class State(Words):
-    ok = good
-    degraded = warn
-    down = bad
-
-@dataclass
-class Service:
-    name: str
-    state: State
-    memory: Bytes
-    latency: timedelta
-
 paint(Service("billing", State.degraded, Bytes(1_900_000_000), timedelta(milliseconds=340)))
 ```
 
-```console
-name:    billing
-state:   degraded
-memory:  1.8G
-latency: 340ms
-```
+And to see painted itself at work:
 
-The transcript is a starting point for poking at data, not the API — when
-output matters, declare more: compose the Block yourself, or declare the
-CLI's capabilities and let the surfaces derive.
+```bash
+painted tour          # an interactive walk through the parts
+painted demos         # small programs to run and read
+painted docs          # these documents, in the terminal
+```
 
 ## Enter anywhere
 

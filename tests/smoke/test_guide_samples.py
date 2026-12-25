@@ -104,26 +104,40 @@ def test_a_signature_in_prose_is_the_real_one(guide):
     assert wrong == []
 
 
-def _run_deploys(arguments: list[str], capsys, monkeypatch) -> str:
-    monkeypatch.setattr(sys, "argv", ["deploys", *arguments])
-    exec(_samples("README.md")[0][1], {"__name__": "guide"})
-    return capsys.readouterr().out
+def _run_deploys(line: int, arguments: list[str], capsys, monkeypatch) -> str:
+    """What the last sample above ``line`` prints. It goes on from those before it."""
+    namespace: dict[str, object] = {"__name__": "guide"}
+    out = ""
+    for at, source in _samples("README.md"):
+        if at < line:
+            monkeypatch.setattr(sys, "argv", ["deploys", *arguments])
+            try:
+                exec(compile(source, "README.md", "exec", dont_inherit=True), namespace)
+            except SystemExit:
+                pass  # a flag that only a later sample declares
+            out = capsys.readouterr().out
+    return out
 
 
-_SESSIONS = re.findall(
-    r"^```console\n\$ deploys(.*?)\n(.*?)^```",
-    (REPO_ROOT / "README.md").read_text(encoding="utf-8"),
-    re.S | re.M,
-)
+def _sessions() -> list[tuple[int, str, str]]:
+    """Each ``$ deploys`` of README.md: its line, what follows the name, and what it shows."""
+    text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    found = re.finditer(r"^```console\n\$ deploys(.*?)\n(.*?)^```", text, re.S | re.M)
+    return [(text.count("\n", 0, m.start()) + 1, m[1], m[2]) for m in found]
+
+
+_SESSIONS = _sessions()
 
 
 @pytest.mark.parametrize(
-    "command, shown", _SESSIONS, ids=[s[0].strip() or "bare" for s in _SESSIONS]
+    "line, command, shown",
+    _SESSIONS,
+    ids=[f"{line}{command}" for line, command, _ in _SESSIONS],
 )
-def test_the_readmes_terminal_sessions_are_real(command, shown, capsys, monkeypatch):
-    """What README.md says ``deploys`` prints is what its first sample prints."""
+def test_the_readmes_terminal_sessions_are_real(line, command, shown, capsys, monkeypatch):
+    """What README.md says ``deploys`` prints is what the sample above prints."""
     arguments, _, pattern = command.partition(" | grep ")
-    out = _run_deploys(arguments.split(), capsys, monkeypatch)
+    out = _run_deploys(line, arguments.split(), capsys, monkeypatch)
     if pattern:
         out = "".join(line for line in out.splitlines(keepends=True) if pattern in line)
     start = 0
