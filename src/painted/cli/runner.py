@@ -57,6 +57,9 @@ R = TypeVar("R")  # Return type
 
 
 def _json_default(value: Any) -> Any:
+    if (views := sys.modules.get("painted.views.pictures._picture")) is not None:
+        if isinstance(value, views.Picture):
+            return value.data
     if is_dataclass(value) and not isinstance(value, type):
         return {f.name: getattr(value, f.name) for f in fields(value)}
     return str(value)
@@ -78,12 +81,32 @@ def _legacy_render_stacklevel() -> int:
     return level
 
 
+def _drawn(picture: Callable[[T], object] | None) -> Renderer[T]:
+    """The renderer for data that painted draws itself, as ``picture`` or as what it is."""
+
+    def renderer(data: T, fidelity: Fidelity, width: int | None) -> Block:
+        # Lazy, so `import painted.cli` loads no views until a command has something to show.
+        from ..views.pictures._default import draw
+
+        if picture is None:
+            return draw(data, width, fidelity)
+        made = picture(data)
+        if made is None:
+            raise ContractError(
+                f"picture= returned None; {getattr(picture, '__name__', 'it')} has to return "
+                "what to show: a Table or another picture, a Block, or a value"
+            )
+        return draw(made, width, fidelity)
+
+    return renderer
+
+
 @dataclass(frozen=True)
 class _RendererBinding(Generic[T]):
     """The normalized renderer declaration (docs/HOST_RUNG_DESIGN.md §3–4).
 
     All four authored forms — legacy ``render=``, ``renderer=``,
-    ``height_renderer=``, and the transcription default — collapse to one record
+    ``height_renderer=``, and what painted draws itself — collapse to one record
     at construction, and dispatch consults *this*, never the callable's arity.
     The design rationale (§3): a future runtime view-selection picks between
     pre-declared bindings, and the acceptance flag it selects on must be a
@@ -100,7 +123,7 @@ class _RendererBinding(Generic[T]):
         form. Mutually exclusive with ``accepts_height``.
 
     Neither flag set is the ``(data, fidelity, width)`` contract (``renderer=``
-    or the transcription default).
+    or painted's own).
     """
 
     # Widened to Callable[..., Block] deliberately: the record's whole point is
@@ -148,6 +171,8 @@ class CliRunner(Generic[T]):
     # (§4) never leaks through the generated repr — the default renderer stays
     # private; its callable identity is not API.
     renderer: Renderer[T] | None = field(default=None, kw_only=True, repr=False)
+    # A function from the data to what painted should draw of it. Exclusive with the renderers.
+    picture: Callable[[T], object] | None = field(default=None, kw_only=True, repr=False)
 
     # The height-aware acceptance declaration (docs/HOST_RUNG_DESIGN.md §4): a
     # renderer with the keyword-only `height` parameter that honors the offered
@@ -316,36 +341,26 @@ class CliRunner(Generic[T]):
                 DeprecationWarning,
                 stacklevel=_legacy_render_stacklevel(),
             )
+        if self.picture is not None and (self.render or self.renderer or self.height_renderer):
+            raise DeclarationError(
+                "declare either picture= (a picture of the data, which painted draws) or a "
+                "renderer that draws it itself, not both"
+            )
         if self.render is None and self.renderer is None and self.height_renderer is None:
-            # Nothing declared: render by transcription (§4). The *neither* form
-            # is a real call form now — install painted's default renderer so
-            # dispatch has always exactly one renderer, no special no-render branch.
-            #
-            # The fence: transcription cannot consume fidelity.visible (no way to
-            # map app-domain facet names onto arbitrary data), yet every declared
-            # Tag mints a --{name} flag — so tags= under the default renderer
-            # would be a dead public flag, the honesty violation FIDELITY_DESIGN §1
-            # calls structurally impossible. tags= with no renderer therefore
-            # faults here, taking the old *neither* fault's place (§4). A declared
-            # renderer= or height_renderer= *can* consume facets, so the fence is
-            # scoped to this transcription branch only.
+            # painted draws: the picture that is declared, or the one the data asks for. Neither
+            # has a use for a tag, so its --{name} flag would do nothing.
             if self.tags:
                 raise DeclarationError(
-                    "tags= requires render=, renderer=, or height_renderer=: the "
-                    "transcription default cannot consume declared facets "
-                    "(fidelity.visible), so each --{tag} flag would be dead "
+                    "tags= requires renderer= or height_renderer=: a picture shows more by depth "
+                    "(-v), so each --{tag} flag would do nothing "
                     "(docs/RENDERER_CONTRACT_DESIGN.md §4)"
                 )
-            # Lazy, so `import painted.cli` stays views-free until a bare tool runs
-            # (docs/RENDERER_CONTRACT_DESIGN.md §4).
-            from ._transcription import transcription_renderer
-
-            self.renderer = transcription_renderer
+            self.renderer = _drawn(self.picture)
 
         # Normalize the four forms into the one record dispatch consults (§3–4).
         # Order mirrors the declaration precedence: an explicit height_renderer=
         # first (the only accepting arm), then the (data, fidelity, width) forms
-        # (an authored renderer= or the transcription default installed just
+        # (an authored renderer= or painted's own, installed just
         # above), then the legacy (ctx, data) render=. Dispatch never inspects
         # the callable's arity — the arm is this standing fact.
         if self.height_renderer is not None:
@@ -355,7 +370,7 @@ class CliRunner(Generic[T]):
         elif self.renderer is not None:
             self._binding = _RendererBinding(self.renderer, accepts_height=False, legacy=False)
         else:
-            assert self.render is not None  # transcription filled renderer otherwise
+            assert self.render is not None  # painted's own is in renderer otherwise
             self._binding = _RendererBinding(self.render, accepts_height=False, legacy=True)
 
         if self.live_delivery not in ("inplace", "surface"):
@@ -721,7 +736,7 @@ class CliRunner(Generic[T]):
         differ in exactly one place:
 
           * the ``(data, fidelity, width)`` contract (``renderer=`` or the
-            transcription default, §1) — state, the compiled Fidelity intact, and
+            painted's own, §1) — state, the compiled Fidelity intact, and
             the ``offered`` width the caller resolved through ``_offered_width``;
           * the height-aware contract (``height_renderer=``, §4) — the same three
             plus a keyword-only ``height`` *offer*, always passed explicitly so
@@ -742,6 +757,15 @@ class CliRunner(Generic[T]):
         loop re-reads geometry each frame; the alt-screen adapter passes the
         surface buffer's current width (§6). This seam only forwards it.
         """
+        block = self._called(ctx, state, offered, height)
+        if type(block).__name__ != "Block":  # a renderer can return a picture
+            from ..views.pictures._picture import Picture
+
+            if isinstance(block, Picture):
+                block = block.block(offered, ctx.fidelity)
+        return block
+
+    def _called(self, ctx: CliContext, state: T, offered: int | None, height: int | None) -> Block:
         binding = self._binding
         if binding.accepts_height:
             # §5: a negative offer is a host bug — fail loudly *before* the
@@ -1415,8 +1439,8 @@ class CliRunner(Generic[T]):
 # sees `fetch` as optional even though the runtime signature says None (the
 # requiredness lives in construction). One overload per call form: the three
 # authored-renderer contracts (legacy positional `render`; keyword `renderer=`;
-# keyword `height_renderer=`, HOST_RUNG_DESIGN §4) and the *neither* form (the
-# transcription default, §4). Each requires `fetch`, and no overload lists more
+# keyword `height_renderer=`, HOST_RUNG_DESIGN §4) and the one painted draws itself
+# (`picture=`, or nothing, §4). Each requires `fetch`, and no overload lists more
 # than one renderer keyword — so declaring two at once matches none, the type
 # analog of the construction-time mutual-exclusion DeclarationError. See
 # RENDERER_CONTRACT_DESIGN.md §§3, 12.
@@ -1501,13 +1525,12 @@ def run_cli(
 ) -> int: ...
 
 
-# The *neither* form — no render=, no renderer=: the framework transcribes the
-# fetched data through the (data, fidelity, width) contract (§4). `fetch` stays
-# required, keyword-only like every other input on this form.
+# What painted draws itself: `picture=`, or the picture the data asks for (§4).
 @overload
 def run_cli(
     args: list[str],
     *,
+    picture: Callable[[T], object] | None = ...,
     fetch: Callable[..., T],
     fetch_stream: Callable[..., AsyncIterator[T]] | None = ...,
     handlers: dict[OutputMode, Callable[[CliContext], R]] | None = ...,
@@ -1534,6 +1557,7 @@ def run_cli(
     render: Callable[[CliContext, T], Block] | None = None,
     fetch: Callable[..., T] | None = None,
     *,
+    picture: Callable[[T], object] | None = None,
     renderer: Renderer[T] | None = None,
     height_renderer: HeightRenderer[T] | None = None,
     fetch_stream: Callable[..., AsyncIterator[T]] | None = None,
@@ -1556,7 +1580,13 @@ def run_cli(
 ) -> int:
     """Run a CLI tool with zoom/mode/format handling.
 
-    Declare at most one renderer contract:
+    Without one, painted draws what ``fetch`` returned: several of a class of yours are a
+    table, and other data is written out as what it is. ``picture=`` says which picture
+    instead: ``picture=Table``, or a function from the data to a ``Table``, a ``Tree``,
+    any other picture, a ``Block`` or a value. ``tags=`` is for your own drawing, so with
+    these it raises ``DeclarationError``.
+
+    To draw it all yourself, declare one renderer contract:
 
       * ``renderer=`` — the contract (§1): ``(data, fidelity, width) → Block``,
         the semantic renderer given only its three inputs. Keyword-only.
@@ -1567,17 +1597,14 @@ def run_cli(
       * ``render=`` — legacy ``(ctx, data) → Block``, optional-positional so
         existing ``run_cli(args, render, fetch)`` call sites keep working.
         Raises a ``DeprecationWarning``; removed at 1.0 (§3).
-      * *neither* — the framework renders by **transcription** (§4): the fetched
-        data is transcribed through the same contract. ``tags=`` is unavailable
-        on this form (transcription cannot consume declared facets), and
-        declaring it raises ``DeclarationError``.
 
-    Passing more than one renderer form raises ``DeclarationError`` at
+    A renderer may return a picture too. Passing more than one of these raises ``DeclarationError`` at
     construction — as does a missing ``fetch``.
 
     Args:
         args: Command-line arguments (sys.argv[1:])
         render: Deprecated render callback ``(ctx, data) → Block``
+        picture: What to show of the data, ``(data) → picture``
         renderer: The renderer contract ``(data, fidelity, width) → Block`` (§1)
         height_renderer: The height-aware renderer contract
             ``(data, fidelity, width, *, height) → Block`` (HOST_RUNG_DESIGN §4)
@@ -1618,6 +1645,7 @@ def run_cli(
     """
     return CliRunner(
         render=render,
+        picture=picture,
         renderer=renderer,
         height_renderer=height_renderer,
         fetch=fetch,

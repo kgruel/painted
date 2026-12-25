@@ -6,7 +6,6 @@ from ._meter import cost_meter
 from .progress import ProgressState, progress_bar
 from ._sparkline import sparkline, sparkline_with_range
 from ._spinner import BRAILLE, DOTS, LINE, SpinnerFrames, SpinnerState, spinner
-from ._table import AUTO, Column, Fill, TableState, table
 from ._text_input import TextInputState, text_input
 
 __all__ = [
@@ -22,11 +21,6 @@ __all__ = [
     "list_view",
     "TextInputState",
     "text_input",
-    "Column",
-    "AUTO",
-    "Fill",
-    "TableState",
-    "table",
     "sparkline",
     "cost_meter",
     "sparkline_with_range",

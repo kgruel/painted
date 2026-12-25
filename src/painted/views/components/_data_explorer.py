@@ -16,7 +16,7 @@ from ...meaning import understood
 from ...viewport import Viewport, _scroll_into_capacity, frame_capacity
 from ...vocabulary import meant_style
 from .._frame import evidence_row
-from ..lens._records import child_count, child_items, format_value
+from ..pictures._records import child_count, child_items, format_value
 from ._line_ellipsis import ellipsize_line
 
 _MAX_CHILDREN = 50

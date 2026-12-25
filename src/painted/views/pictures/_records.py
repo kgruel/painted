@@ -1,30 +1,30 @@
-"""Declared-schema vocabulary, shared by the lenses that read records.
+"""What a value declares, and how it's written: the one reader of values every picture uses.
 
-Two lenses ask the same question of a subject — *what fields does this value
-declare?* — and must answer it identically: ``shape.py`` (transcription, the
-``paint()`` base case) walks one record's fields, and ``table.py`` projects a
-sequence of them into columns. Were they to disagree, the same data would name
-different fields depending on which lens you reached for.
-
-The module is private; its names are not, so public siblings may import them
-(``painted/views/_frame.py`` sets the precedent). The rule enforcing that is
-``test_public_modules_do_not_import_private_symbols_from_siblings``.
+The table that puts records in columns, the fields of a single one, a tree and a chart ask the
+same questions here, so the same data has the same names, words and units in all of them.
 """
 
 from __future__ import annotations
 
 import ast
 from collections.abc import Mapping, Sequence
-from dataclasses import fields, is_dataclass
+from dataclasses import fields as fields_of
+from dataclasses import is_dataclass
+from datetime import timedelta
 from enum import Enum
+from math import inf, isfinite
+from re import findall
 from sys import modules
 from types import MappingProxyType, ModuleType, NoneType, UnionType
 from typing import Annotated, Any, ForwardRef, NamedTuple, Optional, Union, get_args, get_origin
 from weakref import ref
 
-from ...core._text_width import display_width
+from ...core._text_width import display_width, truncate_ellipsis
+from ...core.fidelity import Fidelity
 from ...core.span import Span
-from ...meaning import KINDS, reads, understood
+from ...core.zoom import Zoom
+from ...meaning import KINDS, Words, exactly, reads, understood
+from ...palette import current_palette
 from ...vocabulary import meant_style
 
 
@@ -98,7 +98,7 @@ def record_fields(item: Any) -> dict[Any, Any] | None:
         return dict(item._asdict())
     if is_dataclass(item) and not isinstance(item, type):
         # repr=False is declared suppression, as in transcribe().
-        return {f.name: getattr(item, f.name) for f in fields(item) if f.repr}
+        return {f.name: getattr(item, f.name) for f in fields_of(item) if f.repr}
     return None
 
 
@@ -150,6 +150,171 @@ def child_count(value: Any) -> int:
     return len(record_fields(value) or ())
 
 
+# --- A value on one row -----------------------------------------------------------------
+
+# The most values one row writes out.
+_ROW_VALUES = 10_000
+_MAX_DEPTH = 6
+
+
+def cut_text(text: str, fidelity: Fidelity) -> str:
+    """A string inside the ``chars`` budget."""
+    if not fidelity.has_char_limit:
+        return text
+    return truncate_ellipsis(text, fidelity.chars)
+
+
+def joined(items: Sequence[Span]) -> list[Span]:
+    return [span for item in items for span in (Span(", "), item)][1:]
+
+
+def _fits(value: Any, fidelity: Fidelity, level: int = 0, seen: dict | None = None) -> bool:
+    """Whether every string and collection in ``value`` is inside the budgets. What is too
+    deep to look at is not."""
+    if isinstance(value, Enum):
+        return True
+    if isinstance(value, str):
+        return not fidelity.has_char_limit or display_width(value) <= fidelity.chars
+    if fidelity.has_line_limit and child_count(value) > fidelity.lines:
+        return False
+    if not child_count(value):
+        return True
+    if level >= _MAX_DEPTH:
+        return False
+    # One list can be in many places, itself included. Keeping it keeps its id its own.
+    seen = {} if seen is None else seen
+    if (id(value), level) in seen:
+        return True
+    seen[id(value), level] = value
+    return all([_fits(child.meant, fidelity, level + 1, seen) for child in child_items(value)])
+
+
+def values_in(value: Any, known: dict[int, int]) -> int:
+    """How many values it takes to write all of ``value``. A list in two places is written
+    twice, so a small one can take more than there is room for."""
+    if not any(type(value) is kind for kind in (dict, list, tuple, set, frozenset)):
+        return 1  # an app's own is written by itself
+    if id(value) not in known:
+        known[id(value)] = 1  # for one that is inside itself
+        try:
+            inside = [values_in(child.value, known) for child in child_items(value)]
+            known[id(value)] = 1 + sum(inside)
+        except RecursionError:
+            pass
+    return known[id(value)]
+
+
+def whole_amount(value: Any) -> str | None:
+    try:
+        return exactly(value)
+    except Exception:  # an int too long to write in decimal
+        return None
+
+
+# How Python writes each container around what's in it.
+_AROUND = ((list, "[", "]"), (tuple, "(", ")"), (set, "{", "}"))
+
+
+def inline(value: Any, fidelity: Fidelity) -> list[Span]:
+    """A value on its container's one row. A nested container has no row of its own
+    to cut, so one that goes over a budget becomes its count, and one that doesn't is written
+    as Python writes it, except that words in it are the words and not ``State.ok``. A record is its fields, and
+    several of them are how many."""
+    if isinstance(value, str) and not isinstance(value, Enum):
+        return [Span(cut_text(" ".join(value.splitlines()) if "\n" in value else value, fidelity))]
+    limited = fidelity.has_char_limit or fidelity.has_line_limit
+    if limited and not _fits(value, fidelity):
+        return [Span(f"{type(value).__name__}[{child_count(value)}]")]
+    for kind, start, end in _AROUND:
+        # `is`, because an app's own class can refuse to be a key, or be read at all.
+        if type(value) is kind and value and all(isinstance(item, Words) for item in value):
+            words = sorted(value) if kind is set else value
+            end = f",{end}" if kind is tuple and len(value) == 1 else end
+            return [Span(start), *joined([said(word) for word in words]), Span(end)]
+    if type(value) in (list, tuple, set) and any(_unwritten(item) for item in value):
+        return [Span(f"[{len(value)}]")]
+    if _unwritten(value):
+        spans = [Span("{")]
+        for name, held in (meant_fields(value) or {}).items():
+            spans.append(Span(f"{', ' if len(spans) > 1 else ''}{text_of(name)}: "))
+            # A record in a record in a row is more than a row is for.
+            spans += [Span("{\u2026}")] if _unwritten(held) else inline(held, fidelity)
+        return [*spans, Span("}")]
+    if values_in(value, {}) > _ROW_VALUES:
+        return [Span(f"{type(value).__name__}[{child_count(value)}]")]
+    if asked_for_all(fidelity) and (exact := whole_amount(value)) is not None:
+        return [said(value), Span(f" ({exact})", current_palette().muted)]
+    return [said(value)]
+
+
+def _unwritten(value: Any) -> bool:
+    """Whether ``value`` is a record whose class doesn't say how to write one in a row."""
+    declares = is_namedtuple(value) or (is_dataclass(value) and not isinstance(value, type))
+    return declares and type(value).__str__ is object.__str__
+
+
+def holds_records(value: Any) -> bool:
+    """Whether there is anything in ``value`` that has something in it."""
+    return any(child_count(child.value) for child in child_items(value))
+
+
+def asked_for_all(fidelity: Fidelity) -> bool:
+    return fidelity.depth >= Zoom.FULL
+
+
+def number(value: Any) -> float | None:
+    """What a value is on a scale: bytes, seconds, or the number itself. None for what has no
+    place on one."""
+    if isinstance(value, timedelta):
+        return value.total_seconds()
+    if isinstance(value, (str, bytes)) or not hasattr(type(value), "__float__"):
+        return None
+    try:
+        return float(value)
+    except OverflowError:
+        return inf if value > 0 else -inf
+    except Exception:  # an array of several
+        return None
+
+
+def amount(value: Any, fidelity: Fidelity) -> str:
+    """A number as a chart writes it beside its mark: with its unit, and short."""
+    if asked_for_all(fidelity):
+        return whole_amount(value) or format_value(value)
+    if type(value) is not float or not isfinite(value):
+        return format_value(value)
+    return f"{value:.0f}" if 1e4 <= abs(value) < 1e15 else f"{value:.4g}"
+
+
+class Kind(NamedTuple):
+    """The field a record holds more of its own kind in, and those it holds."""
+
+    name: Any
+    held: Sequence[Any]
+
+
+def holds_its_kind(value: Any) -> Kind | None:
+    """A folder's folders. None for a record whose class has no such field."""
+    if isinstance(value, dict) or (fields := record_fields(value)) is None:
+        return None
+    cls = type(value)
+    for name, held in fields.items():
+        if isinstance(held, (list, tuple)) and held and all(type(item) is cls for item in held):
+            return Kind(name, held)
+    if is_dataclass(cls):
+        for f in fields_of(cls):
+            if f.repr and fields.get(f.name) in ([], ()) and _names(f.type, cls):
+                return Kind(f.name, ())
+    return None
+
+
+def _names(annotation: Any, cls: type) -> bool:
+    """Whether an annotation such as ``list[Folder]``, or the text of it, has ``cls`` in it."""
+    if isinstance(annotation, str):
+        return cls.__name__ in findall(r"\w+", annotation)
+    return annotation is cls or any(_names(part, cls) for part in get_args(annotation))
+
+
 # --- What a class says about its fields ----------------------------------------------------
 #
 # Only a dataclass says it here. It has its annotations ready, where Python 3.14 has to run
@@ -173,7 +338,7 @@ def record_kinds(cls: type) -> Mapping[str, type]:
     if known is not None and known[0]() is cls:
         return known[1]
     if is_dataclass(cls):
-        kinds = {f.name: _kind(f.type, _wrote(cls, f)) for f in fields(cls) if f.repr}
+        kinds = {f.name: _kind(f.type, _wrote(cls, f)) for f in fields_of(cls) if f.repr}
     else:
         kinds = {}
     found = MappingProxyType({name: kind for name, kind in kinds.items() if kind is not None})

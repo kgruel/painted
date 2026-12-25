@@ -1,18 +1,23 @@
-"""Flame lens: proportional horizontal segments (flame graph style)."""
+"""Parts of a whole, each as wide as its share."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
-
-if TYPE_CHECKING:
-    from ...core.fidelity import Fidelity
+from dataclasses import dataclass
+from datetime import timedelta
+from math import isfinite
+from typing import Any
 
 from ...core._text_width import display_width, truncate, truncate_ellipsis
 from ...core.block import Block
 from ...core.cell import Style
 from ...core.compose import fit_to_width, join_horizontal, join_vertical
-from ...palette import series_index
-from ._records import text_of
+from ...core._normalize import freeze_fields
+from ...core.fidelity import Fidelity
+from ...core.zoom import Zoom
+from ...icon_set import current_icons
+from ...palette import current_palette, series_index
+from ._picture import Picture
+from ._records import amount, meant_fields, number, text_of
 
 
 def _flame_color_for_label(label: str, prev_idx: int, palette: tuple[Style, ...]) -> int:
@@ -30,49 +35,81 @@ def _flame_color_for_label(label: str, prev_idx: int, palette: tuple[Style, ...]
     return idx
 
 
-def flame_lens(
-    data: Any,
-    zoom: int,
-    width: int | None = None,
-    *,
-    height: int | None = None,
-    colors: tuple[str, ...] | None = None,
-    fidelity: Fidelity | None = None,
-) -> Block:
-    """Render hierarchical data as proportional segments (flame graph style).
+@dataclass(frozen=True)
+class Flame(Picture):
+    """``data`` as parts of a whole: each as wide as its share, with its own parts under it.
 
-    When height is None (default), renders horizontal rows where each depth
-    level is a row with segments filling proportional width.
+        Flame({"parse": timedelta(milliseconds=120), "render": {"diff": ..., "write": ...}})
 
-    When height is provided, renders vertical columns where each segment's
-    bar height is proportional to its value.
+    It takes dicts and records inside each other, and amounts at the ends: numbers, ``Bytes``,
+    a ``timedelta``. Parts too small for a column are one at the end that says how many.
 
-    Supports:
-    - Flat dicts {label: number}: single row/columns of proportional segments
-    - Nested dicts {label: {child: number}}: multi-row flame chart (horizontal)
+    ``-q`` leaves the total. The default has two levels, ``-v`` one more and ``-vv`` all.
 
-    Zoom levels:
-    - 0: Root label + total value as one-liner
-    - 1: Top-level segments only
-    - 2+: Expand child segments (horizontal: one row per depth; vertical: flat only)
+    With ``height`` it's columns instead of rows, that many rows tall, each part as high as
+    its amount. ``colors`` are used in place of the palette's ``series``.
 
-    Args:
-        data: Hierarchical dict with numeric leaf values.
-        zoom: Zoom level (0+).
-        width: Columns to fill exactly. A chart has no width of its own, so None is 80.
-        height: When set, render vertical columns with this total height.
-        colors: Optional per-call ramp as color strings (wrapped to Styles);
-            defaults to the ambient palette's ``series`` categorical ramp.
-
-    Returns:
-        Block with rendered flame chart.
+    A flame is as wide as the room it's given, so without a ``width`` it's 80 columns.
     """
+
+    data: Any
+    height: int | None = None
+    colors: tuple[str, ...] | None = None
+
+    def __post_init__(self) -> None:
+        if self.colors is not None:
+            freeze_fields(self, "colors")
+
+    def block(self, width: int | None = None, fidelity: Fidelity = Fidelity()) -> Block:
+        full = fidelity.depth >= Zoom.FULL
+        zoom = _EVERY_LEVEL if full else fidelity.depth + 1 if fidelity.depth > 0 else 0
+        kinds: set[type] = set()
+        parts = _parts(self.data, kinds, ())
+        return _draw_flame(parts, kinds, zoom, width, self.height, self.colors, fidelity)
+
+
+_EVERY_LEVEL = 100
+
+
+def _parts(data: Any, kinds: set[type], above: tuple[int, ...]) -> dict[Any, Any]:
+    """Every amount as a number, and the ``kinds`` they were."""
+    if id(data) in above:
+        return {}
+    above = (*above, id(data))
+    parts: dict[Any, Any] = {}
+    for name, value in (meant_fields(data) or {}).items():
+        at = None if isinstance(value, bool) else number(value)
+        if at is None:
+            parts[name] = _parts(value, kinds, above)
+        else:
+            kinds.add(type(value))
+            parts[name] = at if isfinite(at) else 0.0
+    return parts
+
+
+def _total(total: float, kinds: set[type], fidelity: Fidelity) -> str:
+    """The sum in the unit its parts have, if they all have the same."""
+    kind = next(iter(kinds)) if len(kinds) == 1 else float
+    if kind is timedelta:
+        return amount(timedelta(seconds=total), fidelity)
+    if issubclass(kind, int) and kind is not bool:
+        return amount(kind(total), fidelity)
+    return amount(total, fidelity)
+
+
+def _draw_flame(
+    data: dict[Any, Any],
+    kinds: set[type],
+    zoom: int,
+    width: int | None,
+    height: int | None,
+    colors: tuple[str, ...] | None,
+    fidelity: Fidelity,
+) -> Block:
     palette: tuple[Style, ...]
     if colors is not None:
         palette = tuple(Style(fg=c) for c in colors)
     else:
-        from ...palette import current_palette
-
         palette = current_palette().series
     # An empty ramp degrades to the bare Style — the same §5 contract as
     # Palette.series_for, never an IndexError from indexing into ().
@@ -89,7 +126,7 @@ def flame_lens(
     total = _flame_total(segments)
 
     if zoom <= 0:
-        text = f"flame: {total:.4g}"
+        text = f"{_total(total, kinds, fidelity)} in all"
         text = truncate_ellipsis(text, width)
         return Block.text(text, Style(), width=width)
 
@@ -212,7 +249,7 @@ def _flame_row_layout(
       (no remainder without loss).
 
     Allocation reasoning: the remainder's footprint is the proportional share its
-    merged members' combined value earns under the lens's existing arithmetic
+    merged members' combined value earns under the same arithmetic
     (``int(width * merged_value / total)``, floored to >= 1 as the minimal
     evidence cell). It is reserved off the top, so survivors allocate into the
     rest and surrender no more than that combined share. Determination is a fixed
@@ -266,8 +303,6 @@ def _flame_row_layout(
 
 def _flame_remainder_text(count: int, width: int) -> str:
     """The remainder marker: ``+N`` where the cells can spell it, else the ambient ellipsis."""
-    from ...icon_set import current_icons
-
     label = f"+{count}"
     return label if len(label) <= width else truncate(current_icons().ellipsis, width)
 
@@ -275,8 +310,6 @@ def _flame_remainder_text(count: int, width: int) -> str:
 def _flame_remainder_block(count: int, width: int) -> Block:
     """A muted tail segment marking the merged positives — evidence, not data
     (its own ``muted`` role, never a series color)."""
-    from ...palette import current_palette
-
     text = _flame_remainder_text(count, width)
     text = text + " " * max(0, width - display_width(text))
     return Block.text(text, current_palette().muted)
@@ -519,8 +552,6 @@ def _flame_render_vertical(
         empty_height = chart_height - bar_height
 
         if is_rem:
-            from ...palette import current_palette
-
             muted = current_palette().muted
             bar_style = muted
             label_style = muted

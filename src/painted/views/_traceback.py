@@ -70,8 +70,7 @@ def default_redact(name: str) -> bool:
 # --- Normalized model --------------------------------------------------------
 # Both input paths (a live BaseException, a captured TracebackException) collapse
 # to this frozen tree before any rendering. The only divergence is locals: the
-# live path carries real objects (rendered through the hardened shape_lens at
-# FULL); the captured path carries stdlib's pre-repr'd strings (the Fact-friendly
+# live path carries real objects (drawn at FULL); the captured path carries stdlib's pre-repr'd strings (the Fact-friendly
 # boundary — capture already happened, so we render the frozen text as-is).
 
 
@@ -84,7 +83,7 @@ class _Frame:
     end_colno: int | None
     # Locals as an immutable sorted tuple of (name, value) pairs (frozen-dataclass
     # contract). `locals_are_repr` distinguishes the two capture modes: live
-    # objects (BaseException, FULL) rendered through shape_lens, vs stdlib's
+    # objects (BaseException, FULL) drawn by painted, vs stdlib's
     # pre-repr'd strings (TracebackException — capture already happened).
     locals_pairs: tuple[tuple[str, object], ...] | None
     locals_are_repr: bool
@@ -328,19 +327,19 @@ def _source_block(frame: _Frame, zoom: Zoom, width: int | None) -> Block | None:
 
 
 def _render_value(value: object, width: int | None) -> Block:
-    """A local's value through the HARDENED shape_lens — cycle-safe, contained.
+    """A local's value as ``draw()`` has it — cycle-safe, contained.
 
     A raising ``__repr__``/``__str__`` inside the built-in path degrades to a muted
     placeholder rather than crashing the error renderer (the whole point of
     rendering an error).
     """
-    from .lens.shape import shape_lens
+    from .pictures._default import draw
 
     offered = 40 if width is None else width
     try:
-        block = shape_lens(value, Zoom.SUMMARY, offered)
+        block = draw(value, offered)
         if block.height > 4:  # a list of records, and this is one local of many
-            block = shape_lens(value, Zoom.SUMMARY, offered, fidelity=Fidelity(lines=3))
+            block = draw(value, offered, Fidelity(lines=3))
         return block
     except Exception:
         return Block.text(_UNREPRESENTABLE, current_palette().muted)
