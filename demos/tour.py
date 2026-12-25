@@ -83,8 +83,7 @@ from painted.views import (
     TextInputState,
     text_input,
     Column,
-    TableState,
-    table,
+    Table,
 )
 
 
@@ -190,7 +189,7 @@ class BenchState:
     text_state: TextInputState = field(
         default_factory=lambda: TextInputState(text="hello", cursor=5)
     )
-    table_state: TableState = field(default_factory=lambda: TableState(cursor=Cursor(count=4)))
+    table_state: ListState = field(default_factory=lambda: ListState(cursor=Cursor(count=4)))
 
     # Focus demo state
     focus_demo_item: str = "a"
@@ -206,8 +205,8 @@ class BenchState:
 
 
 @dataclass(frozen=True)
-class LensContext:
-    """Rendering context for all section lenses.
+class SectionContext:
+    """Rendering context for a slide's sections.
 
     Provides uniform context to all section renderers:
     - width: available rendering width
@@ -232,7 +231,7 @@ class LensContext:
     text_state: TextInputState = field(
         default_factory=lambda: TextInputState(text="hello", cursor=5)
     )
-    table_state: TableState = field(default_factory=lambda: TableState(cursor=Cursor(count=4)))
+    table_state: ListState = field(default_factory=lambda: ListState(cursor=Cursor(count=4)))
 
     # Focus demo state
     focus_demo_item: str = "a"
@@ -243,8 +242,8 @@ class LensContext:
     search_mode: str = "contains"
 
     @classmethod
-    def from_state(cls, state: BenchState, width: int, zoom: int | None = None) -> "LensContext":
-        """Create LensContext from BenchState.
+    def from_state(cls, state: BenchState, width: int, zoom: int | None = None) -> "SectionContext":
+        """Create SectionContext from BenchState.
 
         This factory extracts all relevant state from BenchState and packages it
         for rendering. The width parameter is the available content width.
@@ -510,254 +509,27 @@ DEMO_LIST_ITEMS = [
     Line.plain("Elderberries", Style(fg="blue")),
 ]
 
-# Demo data for table
-DEMO_TABLE_COLUMNS = [
-    Column(header=Line.plain("Name", Style(fg="cyan")), width=12),
-    Column(header=Line.plain("Type", Style(fg="cyan")), width=10),
-    Column(header=Line.plain("Size", Style(fg="cyan")), width=8),
-]
+# Demo table, kept between frames
+DEMO_TABLE = Table(
+    [
+        ("Cell", "Primitive", "tiny"),
+        ("Span", "Text", "varies"),
+        ("Block", "Layout", "varies"),
+        ("Buffer", "Canvas", "WxH"),
+    ],
+    columns=[
+        Column("name", "Name", width=12),
+        Column("type", "Type", width=10),
+        Column("size", "Size", width=8),
+    ],
+)
 
-DEMO_TABLE_ROWS = [
-    [Line.plain("Cell"), Line.plain("Primitive"), Line.plain("tiny")],
-    [Line.plain("Span"), Line.plain("Text"), Line.plain("varies")],
-    [Line.plain("Block"), Line.plain("Layout"), Line.plain("varies")],
-    [Line.plain("Buffer"), Line.plain("Canvas"), Line.plain("WxH")],
-]
+
+# -- Section rendering --
 
 
-def render_demo(section: Demo, width: int, state: BenchState) -> Block:
+def render_demo(section: Demo, ctx: SectionContext) -> Block:
     """Render an interactive demo widget."""
-    demo_id = section.demo_id
-    focused = state.focus.captured
-
-    # Border style changes based on focus
-    def demo_border_style(base_color: str) -> Style:
-        if focused:
-            return Style(fg=base_color, bold=True)
-        return Style(fg=base_color, dim=True)
-
-    if demo_id == "spinner":
-        # Show all three spinner types side by side
-        spin1 = spinner(state.spinner_state, style=Style(fg="cyan"))
-        spin2 = spinner(state.spinner_braille, style=Style(fg="magenta"))
-        spin3 = spinner(state.spinner_line, style=Style(fg="yellow"))
-
-        label1 = Block.text("dots ", Style(dim=True))
-        label2 = Block.text("braille ", Style(dim=True))
-        label3 = Block.text("line ", Style(dim=True))
-
-        row = join_horizontal(
-            label1,
-            spin1,
-            Block.text("   ", Style()),
-            label2,
-            spin2,
-            Block.text("   ", Style()),
-            label3,
-            spin3,
-        )
-        content = border(pad(row, left=1, right=1), ROUNDED, demo_border_style("cyan"))
-
-    elif demo_id == "progress":
-        bar = progress_bar(
-            state.progress_state,
-            width=30,
-            filled_style=Style(fg="green"),
-            empty_style=Style(dim=True),
-        )
-        pct = int(state.progress_state.value * 100)
-        pct_label = Block.text(f" {pct}%", Style(fg="green" if pct > 50 else "yellow"))
-        row = join_horizontal(bar, pct_label)
-        if focused:
-            hint = Block.text("  left/right adjust  esc: done", Style(fg="green"))
-        else:
-            hint = Block.text("  tab: focus", HINT_STYLE)
-        content = join_vertical(row, hint)
-        content = border(pad(content, left=1, right=1), ROUNDED, demo_border_style("green"))
-
-    elif demo_id == "list":
-        lst = list_view(
-            state.list_state,
-            items=DEMO_LIST_ITEMS,
-            visible_height=5,
-            selected_style=Style(fg="black", bg="cyan", bold=True),
-            cursor_char="*",
-        )
-        if focused:
-            hint = Block.text("  up/down navigate  esc: done", Style(fg="magenta"))
-        else:
-            hint = Block.text("  tab: focus", HINT_STYLE)
-        content = join_vertical(lst, hint)
-        content = border(pad(content, left=1, right=1), ROUNDED, demo_border_style("magenta"))
-
-    elif demo_id == "text_input":
-        inp = text_input(
-            state.text_state,
-            width=20,
-            focused=focused,  # cursor only shows when focused
-            style=Style(fg="white"),
-            cursor_style=Style(reverse=True),
-            placeholder="type here...",
-        )
-        if focused:
-            hint = Block.text("  type to edit  esc: done", Style(fg="yellow"))
-        else:
-            hint = Block.text("  tab: focus", HINT_STYLE)
-        content = join_vertical(inp, hint)
-        content = border(pad(content, left=1, right=1), ROUNDED, demo_border_style("yellow"))
-
-    elif demo_id == "table":
-        # Scroll into view before rendering
-        table_state = state.table_state.scroll_into_view(visible_height=3)
-        tbl = table(
-            table_state,
-            columns=DEMO_TABLE_COLUMNS,
-            rows=DEMO_TABLE_ROWS,
-            visible_height=3,
-            header_style=Style(fg="cyan", bold=True),
-            selected_style=Style(fg="black", bg="cyan", bold=True),
-        )
-        if focused:
-            hint = Block.text("  up/down navigate  esc: done", Style(fg="cyan"))
-        else:
-            hint = Block.text("  tab: focus", HINT_STYLE)
-        content = join_vertical(tbl, hint)
-        content = border(pad(content, left=1, right=1), ROUNDED, demo_border_style("cyan"))
-
-    elif demo_id == "focus_nav":
-        # Demo showing navigation patterns
-        items = ("a", "b", "c")
-        current = state.focus_demo_item
-        mode = state.focus_demo_mode
-
-        # Render items with highlight on current
-        item_blocks = []
-        for item in items:
-            if item == current:
-                item_blocks.append(
-                    Block.text(f" {item} ", Style(fg="black", bg="green", bold=True))
-                )
-            else:
-                item_blocks.append(Block.text(f" {item} ", Style(dim=True)))
-        items_row = join_horizontal(*item_blocks, gap=1)
-
-        # Mode indicator
-        mode_text = f"mode: {mode}"
-        mode_block = Block.text(mode_text, Style(fg="cyan"))
-
-        if focused:
-            hint = Block.text("  left/right nav  m: mode  esc: done", Style(fg="green"))
-        else:
-            hint = Block.text("  tab: focus", HINT_STYLE)
-
-        content = join_vertical(items_row, mode_block, hint)
-        content = border(pad(content, left=1, right=1), ROUNDED, demo_border_style("green"))
-
-    elif demo_id == "search":
-        # Demo showing search/filter patterns
-        all_items = ("Cell", "Style", "Span", "Line", "Block", "Buffer", "Focus", "Search")
-        search = state.search_state
-        mode = state.search_mode
-
-        # Filter based on mode
-        if mode == "contains":
-            matches = filter_contains(all_items, search.query)
-        elif mode == "prefix":
-            matches = filter_prefix(all_items, search.query)
-        else:
-            matches = filter_fuzzy(all_items, search.query)
-
-        # Query display
-        query_display = search.query if search.query else "(type to filter)"
-        query_style = Style(fg="cyan") if search.query else Style(dim=True)
-        query_block = Block.text(f"query: {query_display}", query_style)
-
-        # Render matches with selection highlight
-        match_blocks = []
-        for i, item in enumerate(matches[:5]):  # Show max 5
-            if i == search.selected:
-                match_blocks.append(
-                    Block.text(f" {item} ", Style(fg="black", bg="magenta", bold=True))
-                )
-            else:
-                match_blocks.append(Block.text(f" {item} ", Style(dim=True)))
-
-        if match_blocks:
-            matches_row = join_horizontal(*match_blocks, gap=0)
-        else:
-            matches_row = Block.text("  (no matches)", Style(dim=True))
-
-        # Mode indicator
-        mode_block = Block.text(f"mode: {mode}", Style(fg="cyan"))
-
-        if focused:
-            hint = Block.text(
-                "  type/bksp  up/down select  m: mode  esc: done", Style(fg="magenta")
-            )
-        else:
-            hint = Block.text("  tab: focus", HINT_STYLE)
-
-        content = join_vertical(query_block, matches_row, mode_block, hint)
-        content = border(pad(content, left=1, right=1), ROUNDED, demo_border_style("magenta"))
-
-    else:
-        content = Block.text(f"[unknown demo: {demo_id}]", Style(fg="red"))
-
-    # Add label if provided
-    if section.label:
-        label_block = Block.text(f" {section.label} ", Style(fg="white", bold=True))
-        content = join_vertical(label_block, Spacer(1), content)
-
-    if section.center:
-        padding = max(0, (width - content.width) // 2)
-        return pad(content, left=padding)
-    return content
-
-
-def render_section(section: Section, width: int, state: BenchState | None = None) -> Block:
-    """Dispatch to appropriate section renderer."""
-    if isinstance(section, Text):
-        return render_text(section, width)
-    elif isinstance(section, Code):
-        return render_code(section, width)
-    elif isinstance(section, Spacer):
-        return render_spacer(section, width)
-    elif isinstance(section, Demo):
-        if state is None:
-            return Block.text("[demo requires state]", Style(fg="red"))
-        return render_demo(section, width, state)
-    return Block.empty(width, 1)
-
-
-# -- Section Lenses (context-first API) --
-
-
-def text_lens(section: Text, ctx: LensContext) -> Block:
-    """Render a text section via LensContext.
-
-    Currently a passthrough to render_text; future: zoom-aware rendering.
-    """
-    return render_text(section, ctx.width)
-
-
-def code_lens(section: Code, ctx: LensContext) -> Block:
-    """Render a code section via LensContext.
-
-    Currently a passthrough to render_code; future: zoom-aware rendering.
-    """
-    return render_code(section, ctx.width)
-
-
-def spacer_lens(section: Spacer, ctx: LensContext) -> Block:
-    """Render vertical spacing via LensContext."""
-    return render_spacer(section, ctx.width)
-
-
-def demo_lens(section: Demo, ctx: LensContext) -> Block:
-    """Render an interactive demo widget via LensContext.
-
-    Extracts all needed state from the context.
-    """
     demo_id = section.demo_id
     focused = ctx.focus.captured
 
@@ -838,16 +610,8 @@ def demo_lens(section: Demo, ctx: LensContext) -> Block:
         content = border(pad(content, left=1, right=1), ROUNDED, demo_border_style("yellow"))
 
     elif demo_id == "table":
-        # Scroll into view before rendering
-        table_state = ctx.table_state.scroll_into_view(visible_height=3)
-        tbl = table(
-            table_state,
-            columns=DEMO_TABLE_COLUMNS,
-            rows=DEMO_TABLE_ROWS,
-            visible_height=3,
-            header_style=Style(fg="cyan", bold=True),
-            selected_style=Style(fg="black", bg="cyan", bold=True),
-        )
+        # Header, separator, then three rows
+        tbl = DEMO_TABLE.window(ctx.table_state, width=32, height=5)
         if focused:
             hint = Block.text("  up/down navigate  esc: done", Style(fg="cyan"))
         else:
@@ -945,28 +709,25 @@ def demo_lens(section: Demo, ctx: LensContext) -> Block:
     return content
 
 
-def section_lens(section: Section, ctx: LensContext) -> Block:
-    """Dispatch to appropriate section lens.
-
-    This is the primary entry point for rendering sections with LensContext.
-    """
+def render_section(section: Section, ctx: SectionContext) -> Block:
+    """Render any section of a slide."""
     match section:
         case Text():
-            return text_lens(section, ctx)
+            return render_text(section, ctx.width)
         case Code():
-            return code_lens(section, ctx)
+            return render_code(section, ctx.width)
         case Spacer():
-            return spacer_lens(section, ctx)
+            return render_spacer(section, ctx.width)
         case Demo():
-            return demo_lens(section, ctx)
+            return render_demo(section, ctx)
         case _:
             return Block.empty(ctx.width, 1)
 
 
-# -- Minimap Lens --
+# -- Minimap --
 
 
-def minimap_lens(
+def render_minimap(
     slides: dict[str, Slide],
     current: str,
     current_zoom: int,
@@ -1632,7 +1393,7 @@ def _render_nav(layer_state: NavLayerState, app_state: BenchState, view: BufferV
     # Calculate minimap width if shown
     minimap_width = 0
     if app_state.show_minimap:
-        minimap_block = minimap_lens(
+        minimap_block = render_minimap(
             slides, app_state.current_slide, app_state.zoom, height - 2, layer_state.nav_sequence
         )
         minimap_width = minimap_block.width + 1  # +1 for gap
@@ -1651,8 +1412,8 @@ def _render_nav(layer_state: NavLayerState, app_state: BenchState, view: BufferV
     # Content area
     content_y = header.height
 
-    # Create LensContext for section rendering (narrower when minimap shown)
-    ctx = LensContext.from_state(app_state, content_width - 4)
+    # Create SectionContext for section rendering (narrower when minimap shown)
+    ctx = SectionContext.from_state(app_state, content_width - 4)
 
     # Gather sections: common + zoom-specific
     zoom_sections = slide.zooms.get(app_state.zoom, slide.zooms.get(0, ()))
@@ -1660,7 +1421,7 @@ def _render_nav(layer_state: NavLayerState, app_state: BenchState, view: BufferV
 
     content_blocks = []
     for section in sections:
-        block = section_lens(section, ctx)
+        block = render_section(section, ctx)
         content_blocks.append(block)
 
     if content_blocks:
@@ -1912,7 +1673,7 @@ def run_quiet_mode(slides: dict[str, Slide], nav_sequence: list[str] | None = No
         zoom_levels = range(slide.max_zoom + 1) if slide.max_zoom > 0 else [0]
 
         for zoom in zoom_levels:
-            ctx = LensContext.from_state(state, 78, zoom=zoom)
+            ctx = SectionContext.from_state(state, 78, zoom=zoom)
 
             # Build slide content as a Block
             content_blocks: list[Block] = []
@@ -1931,7 +1692,7 @@ def run_quiet_mode(slides: dict[str, Slide], nav_sequence: list[str] | None = No
             sections = slide.common + zoom_sections
 
             for section in sections:
-                block = section_lens(section, ctx)
+                block = render_section(section, ctx)
                 content_blocks.append(block)
 
             content_blocks.append(Block.empty(1, 1))

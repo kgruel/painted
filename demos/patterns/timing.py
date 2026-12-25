@@ -2,7 +2,7 @@
 """Frame timing — per-phase render loop profiling with FrameTimer.
 
 FrameTimer instruments each frame's phases (input, render, diff),
-capturing wall-clock timing that flows through the lens pipeline.
+capturing wall-clock timing that is drawn as charts and flames.
 Complementary to profiler.py: timing shows *when* time is spent
 (per frame), profiler shows *where* (call tree).
 
@@ -17,13 +17,14 @@ from __future__ import annotations
 import io
 import sys
 from dataclasses import dataclass
+from datetime import timedelta
 
 from painted import Block, Fidelity, Style, border, join_vertical, pad, truncate, ROUNDED
 from painted.cli import run_cli
 from painted._timer import FrameTimer
 from painted.palette import current_palette
 from painted.tui import Buffer, Layer, Pop, Push, Quit, Stay, Surface, render_layers
-from painted.views import chart_lens, flame_lens
+from painted.views import Chart, Flame
 from painted.core.writer import Writer
 
 
@@ -269,11 +270,11 @@ def render_summary(data: TimingData, width: int | None) -> Block:
 
     rows.append(Block.text("", Style()))
     rows.append(Block.text("Frame totals:", Style(dim=True)))
-    # chart_lens needs a concrete column budget — 60 is the demo's own
+    # A Chart fills the width it is given: 60 is the demo's own
     # domain size (the cap the width-bounded case already clamps toward)
     # when no width is offered.
     sparkline_w = 60 if width is None else min(60, width - 2)
-    sparkline = chart_lens(list(data.frame_totals), 1, sparkline_w)
+    sparkline = Chart([_ms(t) for t in data.frame_totals]).block(sparkline_w)
     rows.append(sparkline)
 
     block = join_vertical(*rows)
@@ -281,6 +282,11 @@ def render_summary(data: TimingData, width: int | None) -> Block:
 
 
 # --- Zoom 2: charts + flame ---
+
+
+def _ms(ms: float) -> timedelta:
+    """A timer's milliseconds as a length of time, so a picture gives them units."""
+    return timedelta(milliseconds=ms)
 
 
 def render_detailed(data: TimingData, width: int | None) -> Block:
@@ -291,9 +297,10 @@ def render_detailed(data: TimingData, width: int | None) -> Block:
 
     # Per-frame totals as labeled bar chart (indexed labels to avoid dict collapse)
     frame_data = {
-        f"F{i} {lbl}": t for i, (lbl, t) in enumerate(zip(data.frame_labels, data.frame_totals))
+        f"F{i} {lbl}": _ms(t)
+        for i, (lbl, t) in enumerate(zip(data.frame_labels, data.frame_totals))
     }
-    chart_block = chart_lens(frame_data, 3, inner_width)
+    chart_block = Chart(frame_data).block(inner_width)
     sections.append(border(chart_block, title="Frame Totals (ms)", chars=ROUNDED))
     sections.append(Block.text("", Style()))
 
@@ -301,22 +308,22 @@ def render_detailed(data: TimingData, width: int | None) -> Block:
     write_data = {
         f"F{i} {lbl}": w for i, (lbl, w) in enumerate(zip(data.frame_labels, data.frame_writes))
     }
-    write_chart = chart_lens(write_data, 3, inner_width)
+    write_chart = Chart(write_data).block(inner_width)
     sections.append(border(write_chart, title="Cell Writes per Frame", chars=ROUNDED))
     sections.append(Block.text("", Style()))
 
     # Phase proportions as horizontal flame
     phase_data = {
-        name: data.phase_avgs[name] for name in data.phase_names if data.phase_avgs[name] > 0
+        name: _ms(data.phase_avgs[name]) for name in data.phase_names if data.phase_avgs[name] > 0
     }
     if phase_data:
-        flame_h = flame_lens(phase_data, 1, inner_width)
+        flame_h = Flame(phase_data).block(inner_width)
         sections.append(border(flame_h, title="Phase Proportions (avg)", chars=ROUNDED))
         sections.append(Block.text("", Style()))
 
     # Phase cost as vertical flame
     if phase_data:
-        flame_v = flame_lens(phase_data, 1, inner_width, height=10)
+        flame_v = Flame(phase_data, height=10).block(inner_width)
         sections.append(border(flame_v, title="Phase Cost", chars=ROUNDED))
 
     return join_vertical(*sections)
@@ -362,10 +369,10 @@ def render_full(data: TimingData, width: int | None) -> Block:
 
     # Phase flame (horizontal)
     phase_data = {
-        name: data.phase_avgs[name] for name in data.phase_names if data.phase_avgs[name] > 0
+        name: _ms(data.phase_avgs[name]) for name in data.phase_names if data.phase_avgs[name] > 0
     }
     if phase_data:
-        flame_h = flame_lens(phase_data, 1, inner_width)
+        flame_h = Flame(phase_data).block(inner_width)
         sections.append(border(flame_h, title="Phase Proportions", chars=ROUNDED))
 
     return join_vertical(*sections)

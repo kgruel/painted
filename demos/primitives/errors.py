@@ -30,7 +30,7 @@ from painted import (
 )
 from painted.cli import Tag, add_cli_args
 from painted.core.cell import Cell
-from painted.views import tree_lens
+from painted.views import Tree
 
 _WIDTH = 72
 
@@ -47,15 +47,13 @@ _CONTRACTS = {
 }
 
 
-def _hierarchy() -> tuple:
+def _hierarchy() -> dict[str, str]:
     """Introspect the real tree: subclasses and their stdlib co-parents."""
     children = {}
     for sub in sorted(PaintedError.__subclasses__(), key=lambda c: c.__name__):
-        stdlib = ", ".join(
-            b.__name__ for b in sub.__bases__ if not issubclass(b, PaintedError)
-        )
-        children[f"{sub.__name__} (also {stdlib}) — {_CONTRACTS[sub.__name__]}"] = {}
-    return ("PaintedError", children)
+        stdlib = ", ".join(b.__name__ for b in sub.__bases__ if not issubclass(b, PaintedError))
+        children[f"{sub.__name__} (also {stdlib})"] = _CONTRACTS[sub.__name__]
+    return children
 
 
 def _declaration_fault() -> tuple:
@@ -97,7 +95,7 @@ def _label(text: str) -> Block:
 
 def demo() -> None:
     print_block(_label("the hierarchy — introspected from the classes, one root to catch"))
-    print_block(tree_lens(_hierarchy(), Zoom.DETAILED, _WIDTH))
+    print_block(Tree(_hierarchy(), name="PaintedError").block(_WIDTH))
 
     print_block(_label("each contract broken for real — caught as PaintedError, logged (SUMMARY)"))
     summary = PaintedHandler(sys.stdout, zoom=Zoom.SUMMARY)

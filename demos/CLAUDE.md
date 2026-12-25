@@ -87,16 +87,16 @@ primitives/
   errors.py         Exception hierarchy: introspected class tree, each contract broken + logged ✓
   logging_handler.py PaintedHandler: declared severities, extra= payload, exc_info composition ✓
   refs.py           Refs: RefScheme + use_refs, denotation → OSC 8 link, inert cases ✓
-  paint.py          paint() transcription: scalars, dict, list, nested, declared schemas ✓
+  paint.py          paint(): scalars, dict, list, nested, dataclass, a chosen picture ✓
 
 patterns/
-  rendering.py      Rendering patterns: --explicit, --custom, --palette   ✓
-  denotation.py     Refs in a lens: refed record lines, resolve_ref table, hit probes ✓
+  rendering.py      Pictures: table, chart, tree and your own, -q → -vv     ✓
+  denotation.py     Refs in record lines: refed record lines, resolve_ref table, hit probes ✓
   palette_icons.py  Ambient config: Palette + IconSet switching           ✓
   hit_testing.py    Hit testing: Block.ref -> composition -> Buffer.hit()  ✓
   fidelity.py       CLI harness: -q → default → -v → -vv      ✓
   responsive.py     Responsive layout: join_responsive + breakpoints (-i) ✓
-  table.py          Table construction: fixed→AUTO→Fill→responsive ladder, column-drop priority, live -i reflow ✓
+  table.py          Table columns: fixed→AUTO→Fill→responsive ladder, live -i reflow ✓
   live.py           Live streaming: fetch_stream, spinners, --live        ✓
   focus.py          Focus + Cursor + Search: navigation vs capture        ✓
   testing.py        Replay testing: emit capture, observation traces      ✓
@@ -121,7 +121,6 @@ apps/               (behavior is tested in tests/unit/test_*_app.py: TestSurface
 examples/
   disk.py           Real filesystem disk usage visualization    ✓
   big_text.py       Block character rendering (multiple sizes)
-  lenses.py         Tree and chart data visualization
   theme_carnival.py Interactive palette explorer
   harmonograph_lab.py Editable four-pendulum instrument, shared showcase plate ✓
   gallery_walk.py   The gallery on foot: click a work to walk to it, step inside ✓

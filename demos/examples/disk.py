@@ -26,23 +26,22 @@ import threading
 import time
 from dataclasses import dataclass
 
-from painted import Align, Block, Line, Style
+from painted import Block, Style
 from painted.views import SpinnerState
 from painted.inplace import InPlaceRenderer
 from painted.core.buffer import BufferView
+from painted.meaning import Bytes, Percent
 from painted.tui import Region
 from painted.tui import Surface
 from painted.views import (
-    AUTO,
+    Chart,
     Column,
     Fill,
+    Flame,
+    ListState,
     ProgressState,
-    TableState,
-    chart_lens,
-    flame_lens,
+    Table,
     progress_bar,
-    table,
-    tree_lens,
 )
 
 
@@ -72,7 +71,7 @@ def _put(view: BufferView, x: int, y: int, text: str, style: Style) -> None:
 @dataclass(frozen=True, slots=True)
 class DirEntry:
     name: str
-    size_bytes: int
+    size_bytes: Bytes  # a picture reads it as 1.8G
     is_dir: bool = False
     children: tuple["DirEntry", ...] = ()
 
@@ -328,117 +327,52 @@ def _render_dir_row(
     _put(view, name_x, y, (prefix + entry.name)[:name_w], Style(dim=indent > 0))
 
 
-def _render_table_view(
-    view: BufferView,
-    entries: tuple[DirEntry, ...],
-    parent_bytes: int,
-    selected: int,
-    *,
-    focused: bool = True,
-) -> None:
-    """Directory listing as a responsive table.
-
-    Column-width math is the table's job, not the caller's: ``name`` is a
-    ``Fill`` column that sheds as the pane narrows, while the ``AUTO`` size
-    column and the fixed percent column stay right-aligned and legible. Contrast
-    ``_render_dir_row`` above, which hand-computes ``name_x``/``name_w`` to do the
-    same alignment by hand.
-    """
-    w, h = view.width, view.height
-    if not entries or w <= 0 or h < 3:
-        return
-
-    columns = [
-        Column(header=Line.plain("Name"), width=Fill(), min_width=4),
-        Column(header=Line.plain("Size"), width=AUTO, align=Align.END),
-        Column(header=Line.plain("Used"), width=6, align=Align.END),
+def _entry_table(entries: tuple[DirEntry, ...], parent_bytes: int) -> Table:
+    """The listing as a table: the name takes what the size and share leave."""
+    rows = [
+        {
+            "name": e.name + ("/" if e.is_dir else ""),
+            "size": Bytes(e.size_bytes),
+            "used": Percent(min(1.0, e.size_bytes / parent_bytes) if parent_bytes > 0 else 0.0),
+        }
+        for e in entries
     ]
-    rows: list[list[Line]] = []
-    for e in entries:
-        pct = min(1.0, e.size_bytes / parent_bytes) if parent_bytes > 0 else 0.0
-        name = e.name + ("/" if e.is_dir else "")
-        rows.append(
-            [Line.plain(name), Line.plain(e.size_human), Line.plain(f"{pct * 100:.0f}%")]
-        )
-
-    visible = max(1, h - 2)  # header + separator consume two rows
-    state = (
-        TableState()
-        .with_count(len(rows))
-        .with_visible(visible)
-        .move_to(selected)
-        .scroll_into_view(visible)
+    return Table(
+        rows,
+        columns=[
+            Column("name", width=Fill(), min_width=4),
+            Column("size"),
+            Column("used", width=6),
+        ],
     )
-    selected_style = Style(reverse=True) if focused else Style(dim=True)
-    block = table(
-        state, columns, rows, visible_height=visible, width=w, selected_style=selected_style
-    )
-    block.paint(view, 0, 0)
 
 
 # ---------------------------------------------------------------------------
-# View modes — lens-based rendering of directory entries
+# View modes — pictures of the directory entries
 # ---------------------------------------------------------------------------
 
 _VIEW_MODES = ("bars", "table", "tree", "chart", "flame")
 
 
-def _entries_to_tree(entries: tuple[DirEntry, ...]) -> dict[str, object]:
-    """Convert DirEntry list to nested dict for tree_lens."""
-    result: dict[str, object] = {}
-    for e in entries:
-        if e.children:
-            result[e.name] = _entries_to_tree(e.children)
-        else:
-            result[e.name] = e.size_bytes
-    return result
-
-
-def _tree_node_renderer(key: str, value: object, depth: int) -> Block:
-    """Show entry name with human-readable size."""
-    if isinstance(value, dict):
-        total = sum(v for v in value.values() if isinstance(v, (int, float)))
-        return Block.text(f"{key}  {_human_size(int(total))}", Style())
-    if isinstance(value, (int, float)):
-        return Block.text(f"{key}  {_human_size(int(value))}", Style())
-    return Block.text(key, Style())
-
-
-def _entries_to_chart(entries: tuple[DirEntry, ...]) -> dict[str, float]:
-    """Convert DirEntry list to {name: size} for chart_lens."""
-    return {e.name: float(e.size_bytes) for e in entries[:20]}
-
-
-def _entries_to_flame(entries: tuple[DirEntry, ...]) -> dict[str, object]:
-    """Convert DirEntry list to nested dict for flame_lens."""
-    result: dict[str, object] = {}
-    for e in entries:
-        if e.children:
-            result[e.name] = {c.name: c.size_bytes for c in e.children}
-        else:
-            result[e.name] = e.size_bytes
-    return result
-
-
-def _render_lens_view(
+def _render_picture_view(
     view: BufferView,
     entries: tuple[DirEntry, ...],
     mode: str,
 ) -> None:
-    """Render entries using a lens into the given BufferView."""
-    w, h = view.width, view.height
-    if not entries or w <= 0 or h <= 0:
+    """Draw the entries as a chart or a flame into the given BufferView."""
+    w = view.width
+    if not entries or w <= 0 or view.height <= 0:
         return
-    if mode == "tree":
-        data = _entries_to_tree(entries)
-        block = tree_lens(data, zoom=3, width=w, node_renderer=_tree_node_renderer)
-    elif mode == "chart":
-        data = _entries_to_chart(entries)
-        block = chart_lens(data, zoom=3, width=w)
-    else:  # flame
-        data = _entries_to_flame(entries)
-        block = flame_lens(data, zoom=2, width=w)
-    block.paint(view, 0, 0)
+    if mode == "chart":
+        picture = Chart(entries[:20], "size_bytes")
+    else:
+        picture = Flame(
+            {
+                e.name: {c.name: c.size_bytes for c in e.children} if e.children else e.size_bytes
+                for e in entries
+            }
+        )
+    picture.block(w).paint(view, 0, 0)
 
 
 # ---------------------------------------------------------------------------
@@ -556,6 +490,8 @@ class DiskApp(Surface):
         self.tree_expanded: set[tuple[str, ...]] = set()
         self.tree_children: dict[tuple[str, ...], tuple[DirEntry, ...]] = {}
         self.current_entries: tuple[DirEntry, ...] = ()
+        # Kept between frames, and made again when the listing changes.
+        self.entry_table: tuple[tuple[DirEntry, ...], int, Table] | None = None
         if volumes:
             self.current_entries = volumes[0].entries
 
@@ -670,13 +606,7 @@ class DiskApp(Surface):
         elif mode == "table":
             if self.current_entries:
                 self.dir_selected = min(self.dir_selected, len(self.current_entries) - 1)
-            _render_table_view(
-                self.dir_table_r.view(buf),
-                self.current_entries,
-                self._parent_bytes(vol),
-                self.dir_selected,
-                focused=self.focus == "dirs",
-            )
+            self._render_table(self.dir_table_r.view(buf), self._parent_bytes(vol))
         elif mode == "tree":
             rows = _flatten_tree(
                 self.current_entries,
@@ -692,7 +622,7 @@ class DiskApp(Surface):
                 focused=self.focus == "dirs",
             )
         else:
-            _render_lens_view(
+            _render_picture_view(
                 self.dir_table_r.view(buf),
                 self.current_entries,
                 mode,
@@ -706,6 +636,16 @@ class DiskApp(Surface):
         _put(fv, 1, 0, vol_info, Style(dim=True))
         view_label = f"[{mode}]"
         _put(fv, fv.width - len(view_label) - 1, 0, view_label, Style(fg="cyan"))
+
+    def _render_table(self, view: BufferView, parent_bytes: int) -> None:
+        entries = self.current_entries
+        if not entries:
+            return
+        kept = self.entry_table
+        if kept is None or kept[0] is not entries or kept[1] != parent_bytes:
+            kept = self.entry_table = (entries, parent_bytes, _entry_table(entries, parent_bytes))
+        state = ListState().with_count(len(entries)).move_to(self.dir_selected)
+        kept[2].window(state, view.width, view.height).paint(view, 0, 0)
 
     def on_key(self, key: str) -> None:
         if key == "q":

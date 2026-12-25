@@ -85,6 +85,7 @@ PATTERNS = [
     "palette_icons",
     "profiler",
     "prompts",
+    "rendering",
     "responsive",
     "table",
     "testing",
@@ -130,20 +131,6 @@ def test_showcase_demo_renders(name: str) -> None:
         assert block.width > 0, f"showcase/{name} rendered an empty block at {zoom.name}"
 
 
-# rendering.py is the one deviant pattern: no _fetch/_render, flag-dispatched
-# functions that print directly.
-RENDERING_DEMOS = ["demo_explicit", "demo_custom", "demo_palette", "demo_help"]
-
-
-@pytest.mark.parametrize("fn", RENDERING_DEMOS)
-def test_rendering_pattern_demo_renders(fn: str) -> None:
-    mod = _load("patterns/rendering.py")
-    buf = StringIO()
-    with redirect_stdout(buf):
-        getattr(mod, fn)()
-    assert buf.getvalue().strip(), f"patterns/rendering.{fn}() produced no output"
-
-
 # --- Apps + examples: drive a few representative keys through TestSurface ---
 # run_to_completion() is bounded by the input queue, so a trailing 'q' is courtesy,
 # not a hang-guard. Keys are a light touch of on_key; behavior coverage lives in
@@ -166,7 +153,6 @@ APPS = [
         "HarmonographLab",
         ["right", "down", "space", "?", "escape", "q"],
     ),
-    ("examples/lenses.py", "LensesApp", ["v", "q"]),
     ("examples/theme_carnival.py", "PaletteCarnival", ["q"]),
 ]
 

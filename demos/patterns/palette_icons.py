@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Palette + IconSet — ambient configuration via ContextVar switching.
 
-The lesson: same render function, different aesthetics. Components and lenses
+The lesson: same render function, different aesthetics. Components and pictures
 read from ambient Palette/IconSet; you switch the look by switching the context.
 
     uv run demos/patterns/palette_icons.py -q      # palette roles only
@@ -36,7 +36,7 @@ from painted import (
     ROUNDED,
 )
 from painted.cli import run_cli
-from painted.views import ProgressState, SpinnerState, chart_lens, progress_bar, spinner, tree_lens
+from painted.views import Chart, ProgressState, SpinnerState, Tree, progress_bar, spinner
 
 
 @dataclass(frozen=True)
@@ -135,10 +135,10 @@ def _dashboard(data: Dashboard, *, width: int) -> Block:
 
     # IconSet consumers that aren't "status icons"
     metrics_title = Block.text("  metrics", p.muted, width=width, wrap=Wrap.NONE)
-    metrics = chart_lens(data.metrics, zoom=1, width=width)
+    metrics = Chart(data.metrics).block(width)
 
     tree_title = Block.text("  tree", p.muted, width=width, wrap=Wrap.NONE)
-    tree = tree_lens(data.tree, zoom=1, width=width)
+    tree = Tree(data.tree).block(width)
 
     return join_vertical(
         phase_row,
